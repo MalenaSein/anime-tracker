@@ -1,0 +1,487 @@
+# Plan de auditoría y corrección - Anime Tracker
+
+Fecha: 2026-12-24
+Alcance: revisión estática de `backend/` y `frontend/src/`, build del frontend y tests unitarios del backend. No se realizaron pruebas contra la base de datos, Firebase ni Web Push reales.
+
+## Estado actual
+
+- Build frontend: compila correctamente con `CI=false node node_modules/react-scripts/bin/react-scripts.js build`.
+- Tests backend: 11/11 pasan (`npm --prefix backend test`).
+- Servidor backend: arranca aunque la DB falle, con reintentos cada 15 s (`DB_RETRY_MS`), `/ping` y `/health`.
+- Cambios de resiliencia del backend (`dd3e528f`) y timeout de red en `api.js` (`5038729a`) pusheados a `main`.
+- Render quedó live con el backend nuevo; la inicialización de la DB falló porque `DB_NAME` apuntaba a `sys` (base de sistema de solo lectura en TiDB). Debe configurarse `DB_NAME=test` (o la base de usuario creada en TiDB) y verificar `/health`.
+
+## Resumen ejecutivo
+
+| Prioridad | Tema | Estado |
+| --- | --- | --- |
+| Crítica | Registro Firebase pierde el username elegido | Corregir |
+| Crítica | Cambiar username falla con 500 si falta `JWT_SECRET` | Corregir |
+| Crítica | Error de DB en auth se reporta como 401 y desloguea | Corregir |
+| Crítica | Cuentas legacy sin flujo de acceso/migración claro | Decidir e implementar |
+| Crítica | Eliminar cuenta falla en cuentas legacy vinculadas | Corregir |
+| Media | Push sin toggle por horario, notifica animes terminados y queda activo al cerrar sesión | Corregir |
+| Media | Botón manual de portadas debe eliminarse y actualizarse automáticamente al crear/modificar animes | Corregir |
+| Media | Importación corta por límite 100kb y rating TSV numérico se pierde | Corregir |
+| Media | Edición móvil sin rating y otros gaps de UI | Corregir |
+| Media | Validaciones incompletas y errores DB como 500 en vez de 503 | Corregir |
+| Media | PWA: scope de manifest, offline solo shell | Corregir/documentar |
+| Baja | README/env de ejemplo desactualizados, tests insuficientes | Corregir |
+
+## Inventario de funcionalidades
+
+### Completas (según código)
+
+- Autenticación Firebase: registro email/contraseña, login, Google, logout, recuperación de contraseña, persistencia y refresco de token.
+- CRUD de animes: crear, listar, editar nombre/tipo/capítulos, eliminar con confirmación, búsqueda en Google.
+- Estados: `viendo`, `por_ver`, `pausado`, `completado`, `abandonado`; controles de capítulos; finalizar con rating; pausar, reanudar, abandonar, retomar, nueva temporada.
+- Filtros y orden: tipo, rating, nombre, episodios, rating y recientes.
+- Estadísticas: episodios totales, completados, rating promedio, top de tipos.
+- Importación JSON/TSV: deduplicación, actualización de portadas existentes, reemplazo transaccional, reparación desde JSON incluido.
+- Calendario: CRUD de horarios en desktop y móvil, suscripción push, scheduler cada minuto en hora Argentina, service worker con push y click.
+- Perfil: cambio de username y sincronización con Firebase, eliminación de cuenta.
+- PWA/música: service worker con cache del shell, instalación, reproductor de YouTube con playlist fija.
+- Infra: endpoints `/ping` y `/health`, arranque degradado con reintentos, CORS, Helmet, rate limit.
+
+### Parciales o con bugs
+
+- Registro no persiste el username elegido.
+- Cambio de username depende de `JWT_SECRET`.
+- Migración de cuentas legacy incompleta.
+- Eliminación de cuentas híbridas Firebase+legacy bloqueada.
+- Push/calendario con funciones faltantes y efectos no deseados.
+- Botón manual de portadas; debe eliminarse y actualizar portadas automáticamente al crear o modificar animes.
+- Importación con límites inconsistentes y parser TSV limitado.
+- Edición móvil sin rating y otros detalles de UX.
+- Validaciones y manejo de errores de DB incompletos.
+- PWA con scope incorrecto en GitHub Pages y offline limitado al shell.
+- Documentación y tests desactualizados.
+
+## Problemas detallados y cómo actuar
+
+### P0-1. Registro pierde el username elegido
+
+Evidencia:
+- `frontend/src/hooks/useAuth.js:45-48`: crea usuario, actualiza `displayName`, pero el listener de `onIdTokenChanged` puede ejecutarse antes y llamar a `GET /api/auth/me`.
+- `frontend/src/App.js:19-36`: en cada cambio de token llama a `authAPI.me()`.
+- `backend/middleware/authMiddleware.js:33-37`: si no existe el usuario en MySQL, lo crea con `decodedFirebase.name` o el prefijo del email.
+
+Impacto:
+- El usuario elige "otaku123" al registrarse, pero en MySQL queda, por ejemplo, "juan" (prefijo del email). Al recargar se pierde el username elegido.
+- Si el username ya existe, el backend agrega un sufijo sin avisar.
+
+Acción recomendada:
+1. En `useAuth.register`, después de `updateProfile`, forzar token nuevo:
+   ```js
+   await updateProfile(result.user, { displayName: username });
+   await result.user.getIdToken(true);
+   const me = await authAPI.me();
+   await authAPI.changeUsername(username);
+   ```
+2. En backend, `changeUsername` debe devolver error claro si el nombre está ocupado, y no debe fallar por `JWT_SECRET` (ver P0-2).
+3. Si falla `changeUsername` en el registro, mostrar el error en `Register.jsx` o deshacer el registro de Firebase. No continuar como si el username se hubiera guardado.
+4. Opcional backend: un endpoint de registro que reciba `username` además del token y haga el upsert en una sola operación, para eliminar la carrera de raíz.
+
+Criterio de aceptación:
+- Registrarse con un username nuevo, recargar la página y ver ese username.
+- Registrarse con un username tomado muestra error y no crea una cuenta con nombre silenciosamente cambiado.
+
+### P0-2. Cambiar username devuelve 500 si falta `JWT_SECRET`
+
+Evidencia:
+- `backend/controllers/authController.js:162`: `changeUsername` siempre ejecuta `signToken(updatedUser[0])`.
+- `.env.example` y `server.js` documentan `JWT_SECRET` como opcional.
+
+Impacto:
+- En un deploy Firebase-only sin `JWT_SECRET`, el cambio se aplica en MySQL y Firebase, pero la API responde 500. El frontend muestra error y el usuario cree que no se guardó.
+
+Acción recomendada:
+1. En `changeUsername`, devolver el usuario sin token o firmar solo si `process.env.JWT_SECRET` existe.
+2. Idealmente, dejar de devolver JWT legacy en endpoints usados por Firebase; el frontend no lo consume.
+3. Revisar `register`/`login` legacy: si `JWT_SECRET` no está configurado, devolver 503/401 con mensaje claro en vez de 500.
+4. Agregar test unitario de `changeUsername` con y sin `JWT_SECRET`.
+
+Criterio de aceptación:
+- Con `JWT_SECRET` vacío, cambiar username responde 200 y el nombre persiste tras recargar.
+
+### P0-3. Una caída de DB puede desloguear a todos
+
+Evidencia:
+- `backend/middleware/authMiddleware.js`: dentro del `try` de Firebase se hacen consultas a MySQL. Si MySQL falla, el `catch` solo re-lanza expirado/revocado; el resto cae al fallback JWT, que falla y devuelve 401.
+- `frontend/src/services/api.js`: ante 401 reintenta con token nuevo; si sigue 401 dispara `auth:expired`; `App.js` hace `signOut`.
+
+Impacto:
+- Si la DB se cae o reinicia, el frontend interpreta "token inválido" y cierra sesión. Se pierde la ventaja del arranque degradado.
+
+Acción recomendada:
+1. Separar la verificación del token Firebase de las operaciones de DB:
+   ```js
+   let decodedFirebase = null;
+   if (admin.apps.length) {
+     try {
+       decodedFirebase = await admin.auth().verifyIdToken(token);
+     } catch (firebaseError) {
+       if (firebaseError.code === 'auth/id-token-expired' ||
+           firebaseError.code === 'auth/id-token-revoked') {
+         return res.status(401).json({ error: 'Sesión expirada...', code: 'TOKEN_EXPIRED' });
+       }
+       // otros errores: seguir al fallback JWT legacy
+     }
+   }
+
+   if (decodedFirebase) {
+     try {
+       // búsqueda/creación de usuario en MySQL
+       req.user = { ... };
+       return next();
+     } catch (dbError) {
+       console.error('DB error en authMiddleware:', dbError);
+       return res.status(503).json({
+         error: 'Base de datos no disponible. Intentá nuevamente más tarde.',
+         code: 'DB_UNAVAILABLE'
+       });
+     }
+   }
+   ```
+2. No tocar el comportamiento de expirado/revocado.
+3. Verificar que `api.js` no dispare logout ante 503 (hoy solo lo hace ante 401; mantenerlo).
+4. Opcional: helper `isDbUnavailableError(error)` para reutilizar en controladores.
+
+Criterio de aceptación:
+- Con la DB apagada, una request autenticada responde 503 y el usuario sigue logueado; al volver la DB, la app continúa funcionando sin relogin.
+
+### P0-4. Cuentas legacy sin flujo claro de acceso/migración
+
+Evidencia:
+- La UI solo usa Firebase (`useAuth.js`, `Login.jsx`, `Register.jsx`).
+- `backend/routes/authRoutes.js` mantiene `/auth/register` y `/auth/login` legacy, pero el frontend no los usa.
+- `authMiddleware.js` vincula un usuario legacy por email solo si `email_verified === true` o el proveedor es Google.
+- El registro Firebase con email/contraseña no envía email de verificación y no hay pantalla para verificarlo.
+
+Impacto:
+- Un usuario con animes en la DB vieja y contraseña local no puede entrar desde la UI nueva. Solo puede usar Google con el mismo email (si coincide) o queda bloqueado con `EMAIL_NOT_VERIFIED`.
+- Si la base nueva está vacía, el riesgo es bajo; si se migraron datos viejos, es crítico.
+
+Opciones:
+- Opción A (mínima): agregar verificación de email al registro Firebase (`sendEmailVerification`), pantalla "Reenviar verificación" y bloquear/avisar hasta verificar; documentar que usuarios viejos deben registrarse con el mismo email y verificar, o usar Google.
+- Opción B (recomendada si hay usuarios legacy): endpoint backend `/api/auth/firebase-token` que valide email/contraseña legacy con bcrypt, cree/obtenga el usuario en Firebase Admin (o use el UID ya vinculado), genere un custom token y devuelva el token. En frontend, botón "Soy usuario antiguo" que pida email/contraseña, llame al endpoint y haga `signInWithCustomToken`. Luego actualizar `firebase_uid` en MySQL.
+- Opción C: restaurar un login legacy completo en frontend con JWT y adaptar `App.js` para sesiones JWT. Es la más invasiva.
+
+Decisión requerida: confirmar si existen usuarios/animes legacy que deban recuperarse. Si no, implementar Opción A y dejar documentado.
+
+### P0-5. Eliminar cuenta falla en cuentas híbridas y orden de borrado
+
+Evidencia:
+- `frontend/src/components/ProfileModal.jsx:16`: `isFirebaseUser = user?.authMethod === 'firebase'`.
+- `backend/controllers/authController.js:183-189`: `isFirebaseOnly = firebase_uid && password === 'FIREBASE_AUTH'`. Si no, exige contraseña.
+- `authController.js:198`: borra primero Firebase, luego MySQL; si falla MySQL queda fila huérfana.
+
+Impacto:
+- Usuario legacy vinculado a Firebase inicia sesión con Firebase; el frontend no muestra campo contraseña, manda contraseña vacía y el backend responde 400. No puede eliminar la cuenta desde la UI.
+- Si Firebase se borra y MySQL falla, el email queda asociado a una fila con `firebase_uid` viejo y un nuevo registro puede recibir `ACCOUNT_CONFLICT`.
+
+Acción recomendada:
+1. En `getMe` devolver `hasPassword` (o `authProvider`) calculado en backend: `user.password !== 'FIREBASE_AUTH'`.
+2. En `ProfileModal` mostrar campo contraseña cuando `user.hasPassword` sea true, no según `authMethod`.
+3. En backend, validar contraseña antes de tocar Firebase.
+4. Orden de borrado:
+   - Abrir transacción/eliminar datos en MySQL y hacer commit.
+   - Luego intentar borrar en Firebase.
+   - Si falla Firebase (salvo `auth/user-not-found`), loguear error crítico y responder 502 con mensaje; el usuario puede reloguear y reintentar. Alternativa más segura: borrar Firebase primero y si falla abortar sin tocar DB; si DB falla después, reintentar o dejar registro de compensación. Elegir una y documentarla.
+5. Probar con usuario solo Firebase y usuario híbrido.
+
+Criterio de aceptación:
+- Ambos tipos de cuenta pueden eliminarse desde la UI; no quedan filas huérfanas bloqueando el email.
+
+### P1-1. Notificaciones push y calendario
+
+Evidencia:
+- `ScheduleCalendar.jsx`: no hay UI para `scheduleAPI.update`; `notification_enabled` siempre se envía `true` al crear.
+- `backend/jobs/notificationScheduler.js`: el query no filtra `a.estado`, por lo que notifica animes completados/abandonados.
+- `NotificationButton.jsx`: al cerrar sesión la suscripción del navegador y la fila en DB quedan asociadas al usuario anterior hasta que otro inicie sesión.
+- `ScheduleCalendar.jsx`: `errorMsg` de `loadSchedules` solo se muestra dentro del modal; con modal cerrado no se ve.
+- Label del modal no usa `padStart` para la hora (`9:00` en vez de `09:00`).
+- Scheduler usa zona horaria fija `America/Argentina/Buenos_Aires`.
+
+Acción recomendada:
+1. Agregar en cada schedule un botón/toggle para llamar `scheduleAPI.update(id, { notification_enabled: !actual })`, actualizar estado local y mostrar error si falla.
+2. En scheduler, agregar `AND a.estado = 'viendo'` (o decisión equivalente) al query.
+3. Al hacer logout:
+   - Opción recomendada: desuscribir el navegador y llamar `DELETE /api/push/unsubscribe` antes de `signOut`. El usuario deberá reactivar notificaciones al volver a entrar.
+   - Alternativa: mantener suscripción pero desasociar en backend; requiere endpoint y aceptar que el navegador sigue suscripto.
+4. Mostrar error de carga del calendario fuera del modal con botón Reintentar.
+5. Formatear hora con `padStart(2, '0')`.
+6. Hacer configurable la zona horaria por env (`SCHEDULER_TIMEZONE`) o documentar que es Argentina.
+7. En scheduler, loguear "enviada" solo si `sendEpisodeNotification` devuelve `true`; evaluar reintento o no marcar como enviada cuando falla.
+8. Si se quiere editar horario completo, agregar edición de día/hora/minuto/anime o documentar que se elimina y recrea.
+
+### P1-2. Portadas automáticas (eliminar botón manual)
+
+Evidencia:
+- Existe un botón "Actualizar portadas" en la UI que dispara la reparación manual.
+- `backend/controllers/animeController.js:189-223`: `refreshCovers` solo busca en el map de `imports/animes.json`; no usa `obtenerImagenAnime` (AniList/Jikan) para nombres faltantes ni detecta URLs rotas.
+
+Impacto:
+- Animes agregados manualmente que no encontraron portada al crearse, o importados con nombres propios, quedan con placeholder para siempre. "Actualizar portadas" no los arregla.
+
+Cambios requeridos:
+1. Eliminar el botón "Actualizar portadas" de la UI y cualquier acción manual visible equivalente.
+2. Resolver/actualizar la portada automáticamente:
+   - Al crear un anime nuevo, buscar portada automáticamente.
+   - Al modificar cualquier dato de un anime existente, verificar/actualizar la portada automáticamente; si la edición no cambia el nombre y ya tiene portada válida, puede omitirse la llamada externa para evitar tráfico innecesario, pero la actualización debe quedar cubierta sin acción del usuario.
+   - Si se requiere que cada edición refresque, hacerlo en segundo plano o con cola/debounce para no bloquear el guardado.
+3. Para resolver portadas:
+   - Buscar primero en `bundledCovers` (sin llamadas externas).
+   - Si no está, llamar `obtenerImagenAnime(row.nombre)` con límite de concurrencia (por ejemplo 2-3) y timeout existente.
+   - Si encuentra, actualizar `imagen_url`; si no, conservar la actual/placeholder y registrar el fallo.
+4. Si falla la búsqueda externa, no impedir crear/editar el anime.
+5. Opcional: cachear resultados o guardar flag/columna para no repetir búsquedas externas innecesarias.
+6. Tests del flujo automático en creación/edición con mock de `obtenerImagenAnime`.
+
+### P1-3. Importación
+
+Evidencia:
+- `backend/server.js:63`: `express.json({ limit: '100kb' })`.
+- `backend/controllers/animeController.js:241`: permite hasta 500 animes.
+- `imports/animes.json` pesa ~36 KB para 134 animes; 500 con portadas superan 100 KB.
+- `frontend/src/components/ImportAnimeModal.jsx:26`: rating TSV solo cuenta emojis `⭐`.
+- `ImportAnimeModal.jsx:175`: input file acepta solo `.json`; TSV solo se pega.
+- UI no muestra detalle de `result.errors`.
+
+Acción recomendada:
+1. Subir límite JSON a 1-2 MB para `/api/animes/import` o global; manejar `entity.too.large` con 413 JSON claro.
+2. Parser TSV:
+   - Contar estrellas `⭐`.
+   - Si no hay estrellas, intentar `Number(rating)`; si es entero 0-5 usarlo; si viene vacío, `null`.
+   - Validar columnas después de quitar el id numérico.
+3. Aceptar archivos `.json,.tsv,.txt` en el input.
+4. Mostrar en el modal los primeros errores de importación (`result.errors`) para que el usuario sepa qué falló.
+5. Tests unitarios para parser y normalización con casos numéricos, estrellas, vacío e inválido.
+
+### P1-4. Edición móvil y UX de tarjetas
+
+Evidencia:
+- `frontend/src/components/AnimeCard.jsx` versión móvil: edición solo nombre, tipo y capítulos; no rating.
+- Estrellas solo se muestran para `completado`; un `abandonado` con rating no las muestra.
+- No hay acción para pasar un anime de `viendo` a `por_ver`.
+- `handleUpdateCapitulos` usa `anime.capitulos_vistos + delta` sin bloquear botones; clicks rápidos pueden perder incrementos.
+- `calificacion: editedData.calificacion || anime.calificacion` no permite guardar 0.
+- Modal de rating conserva selección al cancelar; no permite finalizar con 0 estrellas.
+
+Acción recomendada:
+1. Agregar selector de estrellas en edición móvil (mismo patrón que desktop) o acción "Calificar" para estados no viendo.
+2. Mostrar estrellas en `abandonado` si `calificacion > 0`.
+3. Agregar estado local `updatingCaps` que deshabilite botones mientras se guarda, o actualización optimista con cola.
+4. Usar `editedData.calificacion` directo (o `??`) y permitir 0 explícito si se define como válido.
+5. Resetear `rating` al cerrar/cancelar modal; decidir si se permite finalizar sin estrellas (si sí, habilitar botón con 0).
+6. Evaluar agregar acción "Mover a Por Ver" en el menú; es cambio de comportamiento, confirmar con el usuario.
+
+### P1-5. Validaciones y manejo de errores backend
+
+Evidencia:
+- `createAnime`/`updateAnime` no validan largo de `nombre` (255) ni `tipo` (50).
+- `isValidRating('')` devuelve `true`; `updatedCalificacion` puede quedar `''`.
+- Controladores capturan errores y devuelven siempre 500; no traducen caída de DB a 503.
+- JSON malformado y 413 terminan en 500 genérico.
+
+Acción recomendada:
+1. En validaciones:
+   - `nombre` no vacío y <= 255.
+   - `tipo` <= 50 si se envía; normalizar a `Desconocido` si vacío.
+   - `isValidRating`: aceptar `null`/`undefined`; si es string vacío convertir a `null` o rechazar según contrato; no dejar `''`.
+2. Agregar helper `dbErrorResponse(res, error)` o middleware que detecte códigos de DB (`ENOTFOUND`, `ECONNREFUSED`, `PROTOCOL_CONNECTION_LOST`, etc.) y devuelva 503 con mensaje claro.
+3. En error handler global:
+   - `SyntaxError` de body parser → 400 JSON inválido.
+   - `err.type === 'entity.too.large'` → 413.
+   - CORS → 403 (ya existe).
+   - DB → 503 (ya existe, pero los controladores la capturan antes).
+4. Tests unitarios de las validaciones nuevas.
+
+### P2-1. PWA
+
+Evidencia:
+- `frontend/public/manifest.json`: `"scope": "/"` y `"start_url": "."` en un project page de GitHub Pages (`/anime-tracker/`).
+- El service worker solo cachea shell; las requests al backend devuelven 503 offline. El README sugiere funcionamiento offline.
+- `sw-anime.js` hace `skipWaiting()` en install y el frontend ofrece recarga con `waiting`, posible carrera.
+- `index.js` registra con callback `onUpdate` usando `window.confirm`.
+
+Acción recomendada:
+1. Cambiar manifest a `"start_url": "./"` y `"scope": "./"` (o `"/anime-tracker/"` si se prefiere absoluto).
+2. Decidir alcance offline:
+   - Mínimo: documentar que offline solo carga el shell y mostrar estado sin conexión claro.
+   - Completo: cachear GET `/api/animes` y `/api/schedules` en el SW o en el cliente, con invalidación al mutar; es una funcionalidad nueva.
+3. Simplificar actualización del SW: elegir una estrategia (skipWaiting inmediato o esperar confirmación) y no mezclar ambas.
+4. Opcional: agregar botón "Actualizar" en la UI en vez de `window.confirm`.
+
+### P2-2. Reproductor de música
+
+- Recalcular posición al redimensionar y clampear para que no quede fuera de pantalla.
+- Evitar scroll de la página durante drag táctil (`touch-action: none` en el handle o `preventDefault` con listener pasivo false).
+- La playlist fija es decisión de producto; documentar.
+
+### P2-3. Documentación y tests
+
+- Actualizar `README.md`: estado real de tests (11), quitar Aiven o dejarlo como ejemplo histórico, documentar nueva DB (MySQL/TiDB), estado offline real, flujo de cuentas legacy.
+- Actualizar `backend/.env.example`: puerto 3306 por defecto o ejemplo TiDB 4000, variable de zona horaria si se agrega.
+- Evaluar agregar tests de integración con un mock de DB o base de test para auth/animes/import/schedules.
+- Evaluar tests de frontend con React Testing Library (CRA ya tiene configuración base).
+
+## Roadmap de nuevas funcionalidades
+
+### Funciones básicas
+
+- Búsqueda y descubrimiento avanzado.
+- Ficha detallada de cada anime.
+- Seguimiento de episodios.
+- Modo sin conexión.
+
+### Gestión de listas
+
+- Estados predeterminados.
+- Listas personalizadas y colecciones.
+- Calificaciones.
+- Reseñas y notas privadas.
+- Importación, exportación y sincronización.
+
+### Calendario de estrenos
+
+- Agenda semanal y cuenta regresiva.
+- Notificaciones inteligentes.
+- Vista de temporada.
+
+### Métricas y estadísticas
+
+- Panel de actividad personal.
+- Gráficos de preferencia.
+- Resumen anual y metas.
+
+### Funciones sociales
+
+- Perfiles y seguimiento de amigos.
+- Discusiones con protección anti-spoilers.
+- Recomendaciones y clubes.
+
+### Personalización y extras
+
+- Apariencia y accesibilidad.
+- Widgets para pantalla de inicio.
+- Recomendaciones personalizadas e idioma.
+
+## Plan de ejecución por fases
+
+### Fase 0: preparación
+
+1. Revisar y commitear los 4 archivos modificados actuales (cambios de resiliencia) o integrarlos al primer commit de fixes.
+2. Confirmar:
+   - Si existen usuarios/animes legacy que recuperar (decide P0-4).
+   - Si la nueva DB es MySQL o TiDB y si soporta las tablas/FK actuales (TiDB >= 6.6 soporta FK; verificar que la versión/config los aplique).
+   - Si las notificaciones deben desactivarse al cerrar sesión (recomendado sí).
+3. Crear rama de trabajo, por ejemplo `fix/auditoria`.
+
+### Fase 1: autenticación y cuentas (P0)
+
+Orden sugerido:
+1. P0-3: separar verificación Firebase de DB en `authMiddleware.js`.
+2. P0-2: `changeUsername` sin dependencia obligatoria de `JWT_SECRET`; manejo de legacy sin secreto.
+3. P0-1: sincronizar username en registro; tests/manual.
+4. P0-5: `hasPassword` en `/auth/me`, campo contraseña en `ProfileModal`, reordenar borrado.
+5. P0-4: implementar la opción acordada (A o B) para legacy.
+6. Tests unitarios y build.
+
+Checklist de verificación Fase 1:
+- Registro nuevo con username elegido; recargar y verlo igual.
+- Cambio de username con `JWT_SECRET` ausente y presente.
+- DB apagada: request autenticada da 503 sin logout; al volver DB sigue funcionando.
+- Login Google, email/contraseña, forgot password.
+- Eliminar cuenta solo Firebase y cuenta híbrida.
+- Si hay legacy: probar recuperación por la opción elegida.
+
+### Fase 2: notificaciones y calendario (P1-1)
+
+1. Toggle `notification_enabled` en `ScheduleCalendar` usando `scheduleAPI.update`.
+2. Filtrar `a.estado = 'viendo'` en scheduler.
+3. Limpiar suscripción al logout.
+4. Mostrar error de carga del calendario fuera del modal + Reintentar.
+5. Formatear hora y revisar logs del scheduler.
+6. Probar push en dispositivo real/HTTPS.
+
+### Fase 3: importación y portadas (P1-2, P1-3)
+
+1. Subir límite JSON y manejo 413/400.
+2. Mejorar parser TSV y aceptar archivo TSV/TXT.
+3. Mostrar errores de importación en modal.
+4. Eliminar botón manual de portadas y actualizar/validar portada automáticamente al crear o modificar animes, con fallback AniList/Jikan y concurrencia limitada.
+5. Tests unitarios.
+
+### Fase 4: UX móvil, validaciones y backend (P1-4, P1-5)
+
+1. Edición móvil con rating; estrellas en abandonados.
+2. Protección de clicks rápidos de capítulos.
+3. Rating 0/cancelación de modal.
+4. Validaciones de longitud/rating.
+5. Helper de errores DB → 503; error handler para 400/413.
+6. Opcional: acción "Mover a Por Ver".
+
+### Fase 5: PWA, música, documentación y tests (P2)
+
+1. Manifest scope/start_url.
+2. Decidir offline shell vs datos.
+3. Estrategia única de actualización SW.
+4. Ajustes de MusicPlayer.
+5. README, `.env.example`, tests de integración/componentes.
+
+### Fase 6: deploy y prueba E2E
+
+1. Commit y push a `main` (dispara GitHub Pages y Render si está conectado).
+2. Verificar `/ping` y `/health` en Render; `/health` debe dar 200 con DB lista.
+3. Probar en producción:
+   - Registro/login/logout/Google/reset.
+   - Crear/editar/eliminar anime; capítulos; estados; rating; filtros; estadísticas.
+   - Importar `imports/animes.json`; importar TSV; reemplazar.
+   - Calendario: crear, toggle notificación, eliminar; push real.
+   - Perfil: cambiar username; eliminar cuenta.
+   - PWA: instalar, abrir offline (según alcance definido).
+   - Música.
+4. Revisar logs de Render durante las pruebas.
+
+## Archivos clave a tocar
+
+- `backend/middleware/authMiddleware.js`: separar Firebase/DB, 503; vínculo legacy.
+- `backend/controllers/authController.js`: `changeUsername`, `deleteAccount`, `getMe` con `hasPassword`; opcional custom token legacy.
+- `backend/controllers/animeController.js`: validaciones, `refreshCovers` con fallback.
+- `backend/jobs/notificationScheduler.js`: filtro de estado, logs/dedupe.
+- `backend/routes/pushRoutes.js`: sin cambios salvo que se desasocie al logout.
+- `backend/server.js`: límite JSON, error handler 400/413/503.
+- `backend/utils/validation.js`: longitudes, rating vacío.
+- `frontend/src/hooks/useAuth.js`: registro con username; logout con push.
+- `frontend/src/App.js`: manejo de sesión/errores si cambia flujo legacy.
+- `frontend/src/components/ProfileModal.jsx`: `hasPassword`.
+- `frontend/src/components/ImportAnimeModal.jsx`: parser TSV, archivos, errores.
+- `frontend/src/components/ScheduleCalendar.jsx`: toggle notificaciones, error de carga, formato hora.
+- `frontend/src/components/AnimeCard.jsx`: edición móvil rating, estrellas abandonado, race de capítulos, rating 0.
+- `frontend/src/components/NotificationButton.jsx`: desuscripción en logout.
+- `frontend/src/services/api.js`: sin cambios funcionales obligatorios; revisar timeout de body.
+- `frontend/public/manifest.json` y `frontend/public/sw-anime.js`: scope y actualización.
+- `README.md` y `backend/.env.example`: documentación.
+
+## Comandos de verificación
+
+```bash
+npm --prefix backend test
+cd frontend && CI=false node node_modules/react-scripts/bin/react-scripts.js build
+# Si el script npm funciona en tu entorno:
+# npm --prefix frontend run build
+```
+
+Verificación manual mínima:
+- `GET https://anime-tracker-yape.onrender.com/ping`
+- `GET https://anime-tracker-yape.onrender.com/health`
+- Flujo completo en `https://malenasein.github.io/anime-tracker/`
+
+## Riesgos y notas
+
+- No probar cambios de auth/borrado de cuenta directamente contra datos de producción; usar una cuenta de prueba.
+- Antes de cambiar la DB o migrar esquema, hacer backup.
+- Los cambios de resiliencia locales no están en producción hasta commit/push.
+- El build local falló con el script `npm run build` por permisos de `node_modules/.bin/react-scripts`; usar el comando con `node` directo o reinstalar dependencias. En CI el workflow hace `rm -rf node_modules && npm install`, por lo que no debería repetirse.
+- Si se elige la opción B de legacy, requiere configurar Firebase Admin correctamente en Render (`FIREBASE_*`) y probar generación de custom tokens.
