@@ -39,8 +39,9 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
         onRegister({
           id: result.user.uid,
           authMethod: 'firebase',
-          username: formData.username.trim(),
-          email: result.user.email
+          username: result.username || formData.username.trim(),
+          email: result.user.email,
+          emailVerified: Boolean(result.user.emailVerified)
         });
       } else {
         setError(result.error);
@@ -63,6 +64,7 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
           authMethod: 'firebase',
           username: result.user.displayName || result.user.email.split('@')[0],
           email: result.user.email,
+          emailVerified: Boolean(result.user.emailVerified),
           photoURL: result.user.photoURL
         });
       } else if (!result.cancelled) {

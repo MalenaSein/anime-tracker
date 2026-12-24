@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Plus, PlayCircle, Upload, RefreshCw } from 'lucide-react';
+import { Plus, PlayCircle, Upload } from 'lucide-react';
 import { animeAPI } from '../services/api';
 import AnimeCard from '../components/AnimeCard';
 import AddAnimeModal from '../components/AddAnimeModal';
@@ -29,7 +29,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [currentUser, setCurrentUser] = useState(user);
   const [filters, setFilters] = useState({ tipo: '', rating: '', sortBy: 'updated' });
   const [message, setMessage] = useState(null);
-  const [refreshingCovers, setRefreshingCovers] = useState(false);
   const messageTimer = useRef(null);
 
   const notify = (type, text) => {
@@ -96,31 +95,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
       `Importados: ${result.imported}${result.updated ? ` · Portadas actualizadas: ${result.updated}` : ''}${result.coversUpdated ? ` · Portadas corregidas: ${result.coversUpdated}` : ''}${result.deleted ? ` · Eliminados: ${result.deleted}` : ''}${result.skipped ? ` · Ya existían: ${result.skipped}` : ''}${result.failed ? ` · Fallidos: ${result.failed}` : ''}`
     );
     return result;
-  };
-
-  const refreshCovers = async () => {
-    if (refreshingCovers) return;
-
-    setRefreshingCovers(true);
-    try {
-      const result = await animeAPI.refreshCovers();
-      await loadAnimes();
-
-      if (result.missing === 0) {
-        notify('success', 'Todas las portadas ya estaban cargadas');
-      } else {
-        notify(
-          result.updated ? 'success' : 'error',
-          `Portadas actualizadas: ${result.updated}${result.remaining ? ` · Sin coincidencia: ${result.remaining}` : ''}`
-        );
-      }
-      return result;
-    } catch (error) {
-      notify('error', error.message || 'No se pudieron actualizar las portadas');
-      return null;
-    } finally {
-      setRefreshingCovers(false);
-    }
   };
 
   const addNewSeason = async (id) => {
@@ -298,14 +272,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
                 className="btn btn-outline"
               >
                 <Upload size={17} /> Importar lista
-              </button>
-
-              <button
-                onClick={refreshCovers}
-                disabled={refreshingCovers}
-                className="btn btn-ghost"
-              >
-                <RefreshCw size={17} /> {refreshingCovers ? 'Actualizando...' : 'Actualizar portadas'}
               </button>
 
               {activeTab === 'viendo' && (

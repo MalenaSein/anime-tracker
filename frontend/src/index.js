@@ -17,13 +17,22 @@ root.render(
 // Cambiamos de unregister() a register()
 serviceWorkerRegistration.register({
   onSuccess: () => {
-    console.log('✅ PWA lista para funcionar offline');
+    console.log('✅ PWA lista (shell offline disponible)');
   },
   onUpdate: (registration) => {
     console.log('🔄 Nueva versión disponible');
-    // Puedes mostrar un mensaje al usuario aquí
-    if (window.confirm('Hay una actualización disponible. ¿Recargar?')) {
+    if (!window.confirm('Hay una actualización disponible. ¿Recargar?')) return;
+
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    }, { once: true });
+
+    if (registration.waiting) {
       registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    } else {
       window.location.reload();
     }
   }

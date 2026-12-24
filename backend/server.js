@@ -60,7 +60,7 @@ app.use(cors({
   }
 }));
 
-app.use(express.json({ limit: '100kb' }));
+app.use(express.json({ limit: '2mb' }));
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -162,6 +162,14 @@ app.use((err, req, res, next) => {
 
   if (err.message === 'Origen no permitido por CORS') {
     return res.status(403).json({ error: err.message });
+  }
+
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'El cuerpo de la petición es demasiado grande (máximo 2 MB)' });
+  }
+
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'JSON inválido en el cuerpo de la petición' });
   }
 
   const dbErrorCodes = [

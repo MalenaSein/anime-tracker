@@ -13,7 +13,7 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
 
   if (!show) return null;
 
-  const isFirebaseUser = user?.authMethod === 'firebase';
+  const needsPassword = user?.hasPassword === true;
 
   const reset = () => {
     setView('menu');
@@ -219,13 +219,13 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
               lineHeight: '1.5'
             }}>
               ⚠️ <strong>Atención:</strong> Esta acción eliminará permanentemente tu cuenta
-              {isFirebaseUser ? ' de Firebase' : ''} y todos tus animes. No se puede deshacer.
+              {needsPassword ? '' : ' de Firebase'} y todos tus animes. No se puede deshacer.
             </div>
 
             {error && <div style={errorBox}>{error}</div>}
 
             <form onSubmit={handleDeleteAccount}>
-              {!isFirebaseUser && (
+              {needsPassword && (
                 <div style={inputGroup}>
                   <label style={label}>Ingresá tu contraseña para confirmar</label>
                   <div style={{ position: 'relative' }}>
@@ -247,7 +247,7 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
                 </div>
               )}
 
-              {isFirebaseUser && (
+              {!needsPassword && (
                 <div style={{ ...inputGroup, color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: '1.5' }}>
                   Tu sesión ya está verificada. Al confirmar, se borrarán también tus datos de Firebase.
                 </div>

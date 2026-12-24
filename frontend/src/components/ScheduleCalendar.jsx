@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, Plus, X, Clock, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Bell, BellOff, Plus, X, Clock, Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { scheduleAPI } from '../services/api';
 
 const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
@@ -63,6 +63,7 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
       if (Array.isArray(data)) {
         setSchedules(data);
       }
+      setErrorMsg('');
     } catch (err) {
       console.error('Error al cargar horarios:', err);
       setErrorMsg(err.message || 'No se pudieron cargar los horarios');
@@ -92,6 +93,22 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
     } catch (err) {
       console.error('Error al agregar horario:', err);
       setErrorMsg(err.message || 'Error de conexión. Intentá de nuevo.');
+    }
+  };
+
+  const handleToggleSchedule = async (schedule) => {
+    const nextValue = !schedule.notification_enabled;
+    try {
+      const updated = await scheduleAPI.update(schedule.id, { notification_enabled: nextValue });
+      setSchedules((prev) => prev.map((s) => (
+        s.id === schedule.id
+          ? { ...s, notification_enabled: typeof updated?.notification_enabled === 'boolean' ? updated.notification_enabled : nextValue }
+          : s
+      )));
+      setErrorMsg('');
+    } catch (err) {
+      console.error('Error al actualizar notificación del horario:', err);
+      setErrorMsg(err.message || 'No se pudo actualizar la notificación');
     }
   };
 
@@ -475,7 +492,7 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
     }
   };
 
-  const ScheduleItemComponent = ({ schedule, anime, onDelete }) => {
+  const ScheduleItemComponent = ({ schedule, anime, onDelete, onToggle }) => {
     const [isHovered, setIsHovered] = useState(false);
     const [isDeleteHovered, setIsDeleteHovered] = useState(false);
 
@@ -500,10 +517,20 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
             {timeStr}
           </div>
         </div>
-        {schedule.notification_enabled && (
-          <Bell size={12} style={{ flexShrink: 0 }} />
-        )}
         <button
+          title={schedule.notification_enabled ? 'Desactivar notificación' : 'Activar notificación'}
+          aria-label={schedule.notification_enabled ? 'Desactivar notificación' : 'Activar notificación'}
+          style={styles.deleteButton}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggle(schedule);
+          }}
+        >
+          {schedule.notification_enabled ? <Bell size={12} /> : <BellOff size={12} />}
+        </button>
+        <button
+          title="Eliminar horario"
+          aria-label="Eliminar horario"
           style={{
             ...styles.deleteButton,
             ...(isDeleteHovered ? styles.deleteButtonHover : {})
@@ -589,6 +616,7 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
                           schedule={schedule}
                           anime={anime}
                           onDelete={handleDeleteSchedule}
+                          onToggle={handleToggleSchedule}
                         />
                       );
                     })}
@@ -626,6 +654,7 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
                 schedule={schedule}
                 anime={anime}
                 onDelete={handleDeleteSchedule}
+                onToggle={handleToggleSchedule}
               />
             );
           })}
@@ -675,7 +704,9 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
     if (!showAddModal) return null;
 
     const selectedDayName = selectedCell ? days[selectedCell.day] : '';
-    const selectedHourFormatted = selectedCell ? `${selectedCell.hour}:${formData.minute || '00'}` : '';
+    const selectedHourFormatted = selectedCell
+      ? `${selectedCell.hour.toString().padStart(2, '0')}:${formData.minute || '00'}`
+      : '';
 
     return (
       <div style={styles.modal} onClick={() => {
@@ -811,6 +842,28 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
           </p>
         </div>
       </div>
+
+      {errorMsg && !showAddModal && (
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem',
+          background: 'var(--danger-bg)', color: 'var(--danger)', borderRadius: '0.5rem',
+          padding: '0.75rem 1rem', marginBottom: '1rem', fontSize: '0.875rem', fontWeight: '500',
+          flexWrap: 'wrap'
+        }}>
+          <span>⚠️ {errorMsg}</span>
+          <button
+            type="button"
+            onClick={() => loadSchedules()}
+            style={{
+              background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)',
+              borderRadius: '0.375rem', padding: '0.375rem 0.75rem', cursor: 'pointer',
+              fontSize: '0.8rem', fontWeight: '600'
+            }}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
 
       {isMobile ? <MobileCalendar /> : <DesktopCalendar />}
 

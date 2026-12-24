@@ -2,8 +2,8 @@
 
 Aplicación web para gestionar tu colección de anime: estados, capítulos vistos, calificaciones, estadísticas, calendario de emisión y notificaciones push.
 
-- **Frontend:** React (Create React App), Firebase Auth, PWA con Service Worker.
-- **Backend:** Node.js + Express, MySQL, Firebase Admin, Web Push.
+- **Frontend:** React (Create React App), Firebase Auth, PWA con Service Worker (offline solo del shell).
+- **Backend:** Node.js + Express, MySQL/TiDB, Firebase Admin, Web Push.
 - **Deploy:** frontend en GitHub Pages, backend en Render.
 
 ## Estructura
@@ -16,7 +16,7 @@ frontend/  SPA React + PWA
 ## Requisitos
 
 - Node.js 20+
-- MySQL 8+ (o Aiven)
+- MySQL 8+ o TiDB (verificar que la versión soporte las tablas/FK actuales)
 - Proyecto de Firebase con Authentication habilitado
 - Claves VAPID para Web Push
 
@@ -32,9 +32,14 @@ cp .env.example .env
 npm run dev
 ```
 
-Si no configurás Firebase Admin, el backend inicia igual y solo acepta JWT legacy.
+Si no configurás Firebase Admin, el backend inicia igual y solo acepta JWT legacy
+(si `JWT_SECRET` está configurado; si falta, los endpoints legacy responden 503).
 En desarrollo podés poner el service account en `backend/firebase-service-account.json`
 (está ignorado por git).
+
+En Render, verificá que `DB_NAME` apunte a una base de usuario (por ejemplo `test`),
+no a una base de sistema como `sys`. El estado se puede consultar en `GET /health`:
+debe responder 200 con `db.ready: true`.
 
 ### Frontend
 
@@ -61,18 +66,54 @@ npm start
 La app tiene un botón **Importar lista** en el dashboard. Acepta:
 
 - El archivo `imports/animes.json` (formato `{ "animes": [...] }`, ya incluye portadas de AniList).
-- La lista original separada por tabs: `id, nombre, tipo, estado, rating, capítulos`.
+- La lista original separada por tabs (también como archivo `.tsv` o `.txt`):
+  `id, nombre, tipo, estado, rating, capítulos`.
+- Rating en la lista TSV: estrellas (`⭐`) o un número entero de 0 a 5. Vacío = sin calificar.
 
+Límites: hasta 500 animes por importación y cuerpo JSON de hasta 2 MB.
 Los animes que ya existen en la cuenta se omiten automáticamente. Si el JSON trae
 `imagen_url`, la importación también actualiza la portada de los animes existentes.
+Al importar o crear/editar animes, las portadas faltantes se resuelven automáticamente
+(primero el catálogo incluido y luego AniList/Jikan). El botón manual de portadas
+fue eliminado.
 La opción **Reemplazar mi lista actual** borra todos los animes y horarios antes de
 importar (se ejecuta en una transacción: si algo falla, no borra nada).
+Los errores de importación se muestran en el modal.
+
+## Cuentas legacy
+
+La UI actual inicia sesión con Firebase (email/contraseña o Google). Al registrarse
+con email y contraseña se envía un correo de verificación y, hasta verificar el email,
+la app muestra una pantalla con **Reenviar verificación** y **Ya verifiqué mi email**.
+
+Un usuario legacy de la base vieja debe registrarse con el mismo email y verificar su
+correo para que su cuenta se vincule automáticamente; también puede entrar con Google
+usando ese email. Sin verificación, el backend responde `EMAIL_NOT_VERIFIED` al intentar
+vincular una cuenta legacy. Los endpoints `/api/auth/register` y `/api/auth/login`
+legacy siguen existiendo pero no se usan desde el frontend y quedan deshabilitados
+si no hay `JWT_SECRET`.
+
+## PWA / offline
+
+El Service Worker cachea únicamente el shell de la app (HTML, JS/CSS e íconos).
+Los datos del backend (animes, horarios) requieren conexión: si no hay red se
+muestra un error de conexión y no se sirven datos desactualizados. La actualización
+del SW pide confirmación al usuario y recién entonces activa la nueva versión.
+
+## Notificaciones
+
+Al cerrar sesión se desuscribe el navegador y se elimina la suscripción push del
+usuario, para que otro usuario del mismo dispositivo no reciba notificaciones de
+la cuenta anterior. El scheduler notifica solo animes en estado `viendo` y usa
+`SCHEDULER_TIMEZONE` (por defecto `America/Argentina/Buenos_Aires`).
 
 ## Seguridad
 
 - No commitear `.env` ni `firebase-service-account.json`.
 - El token de Firebase se renueva automáticamente con `onIdTokenChanged`.
 - PIN de recuperación eliminado: la recuperación de contraseña usa Firebase.
+- Si la base de datos no está disponible, la API responde 503 (no 401) para no
+  cerrar la sesión del usuario.
 
 ## Scripts
 
@@ -81,7 +122,7 @@ Backend:
 ```bash
 npm start       # producción
 npm run dev     # nodemon
-npm test        # sin tests por ahora
+npm test        # tests unitarios con node --test (17 tests)
 ```
 
 Frontend:
@@ -89,5 +130,12 @@ Frontend:
 ```bash
 npm start
 npm run build
+npm test        # tests de utilidades (CRA/Jest)
 npm run deploy  # gh-pages
+```
+
+Verificación de build (si el script npm falla por permisos de `node_modules/.bin`):
+
+```bash
+cd frontend && CI=false node node_modules/react-scripts/bin/react-scripts.js build
 ```

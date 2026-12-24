@@ -11,9 +11,12 @@ import {
   signInWithPopup,
   signOut,
   updateProfile,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  sendEmailVerification
 } from 'firebase/auth';
 import { auth, googleProvider } from '../config/firebase';
+import { authAPI } from '../services/api';
+import { unsubscribeFromPush } from '../services/push';
 
 export const useAuth = () => {
   const [error, setError] = useState(null);
@@ -44,11 +47,55 @@ export const useAuth = () => {
       setError(null);
       const result = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(result.user, { displayName: username });
+      await result.user.getIdToken(true);
 
       const token = await result.user.getIdToken();
       localStorage.setItem('token', token);
 
-      return { success: true, user: result.user };
+      let finalUsername = username;
+
+      try {
+        // Asegura la fila en MySQL y persiste el username elegido (el listener
+        // de onIdTokenChanged puede haber creado el usuario con el prefijo del email).
+        await authAPI.me();
+        const updated = await authAPI.changeUsername(username);
+        finalUsername = updated?.user?.username || username;
+      } catch (syncError) {
+        // Si el email coincide con una cuenta legacy sin vincular, hay que
+        // verificarlo antes de poder asociarla. No borramos la cuenta nueva.
+        if (syncError.code !== 'EMAIL_NOT_VERIFIED') {
+          const message = syncError.message || 'No se pudo guardar el nombre de usuario';
+          try {
+            await authAPI.deleteAccount('');
+          } catch (cleanupError) {
+            console.error('No se pudo limpiar el usuario del backend:', cleanupError.message);
+          }
+          try {
+            await result.user.delete();
+          } catch (deleteError) {
+            console.error('No se pudo limpiar el usuario de Firebase:', deleteError.message);
+          }
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          setError(message);
+          return { success: false, error: message };
+        }
+      }
+
+      let emailVerificationSent = false;
+      try {
+        await sendEmailVerification(result.user);
+        emailVerificationSent = true;
+      } catch (verificationError) {
+        console.error('No se pudo enviar el email de verificación:', verificationError.message);
+      }
+
+      return {
+        success: true,
+        user: result.user,
+        username: finalUsername,
+        emailVerificationSent
+      };
     } catch (err) {
       const message = getFirebaseErrorMessage(err.code);
       setError(message);
@@ -74,6 +121,7 @@ export const useAuth = () => {
   };
 
   const logout = async () => {
+    await unsubscribeFromPush();
     await signOut(auth);
     localStorage.removeItem('token');
     localStorage.removeItem('user');

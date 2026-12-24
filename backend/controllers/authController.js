@@ -6,12 +6,16 @@ const {
   isNonEmptyString,
   isValidEmail
 } = require('../utils/validation');
+const { sendDbErrorOr500 } = require('../utils/dbErrors');
 
-const signToken = (user) => jwt.sign(
-  { id: user.id, username: user.username },
-  process.env.JWT_SECRET,
-  { expiresIn: '7d' }
-);
+const signToken = (user) => {
+  if (!process.env.JWT_SECRET) return null;
+  return jwt.sign(
+    { id: user.id, username: user.username },
+    process.env.JWT_SECRET,
+    { expiresIn: '7d' }
+  );
+};
 
 // ============================================
 // REGISTRO DE USUARIO (legacy email + password)
@@ -28,6 +32,12 @@ exports.register = async (req, res) => {
     }
     if (typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres' });
+    }
+    if (!process.env.JWT_SECRET) {
+      return res.status(503).json({
+        error: 'El registro legacy no está disponible. Usá el registro con Firebase.',
+        code: 'LEGACY_AUTH_DISABLED'
+      });
     }
 
     const trimmedUsername = username.trim();
@@ -58,7 +68,7 @@ exports.register = async (req, res) => {
 
   } catch (error) {
     console.error('❌ Error en registro:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -71,6 +81,12 @@ exports.login = async (req, res) => {
 
     if (!isValidEmail(email) || typeof password !== 'string') {
       return res.status(400).json({ error: 'Email y contraseña son obligatorios' });
+    }
+    if (!process.env.JWT_SECRET) {
+      return res.status(503).json({
+        error: 'El login legacy no está disponible. Iniciá sesión con Firebase.',
+        code: 'LEGACY_AUTH_DISABLED'
+      });
     }
 
     const [users] = await db.query(
@@ -95,7 +111,7 @@ exports.login = async (req, res) => {
 
   } catch (error) {
     console.error('❌ Error en login:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -105,18 +121,21 @@ exports.login = async (req, res) => {
 exports.getMe = async (req, res) => {
   try {
     const [users] = await db.query(
-      'SELECT id, username, email FROM usuarios WHERE id = ?',
+      'SELECT id, username, email, password FROM usuarios WHERE id = ?',
       [req.user.id]
     );
     if (users.length === 0) return res.status(404).json({ error: 'Usuario no encontrado' });
 
+    const { password, ...user } = users[0];
+
     res.json({
-      ...users[0],
+      ...user,
+      hasPassword: password !== 'FIREBASE_AUTH',
       authMethod: req.user.authMethod
     });
   } catch (error) {
     console.error('❌ Error obteniendo usuario:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -157,14 +176,17 @@ exports.changeUsername = async (req, res) => {
       'SELECT id, username, email FROM usuarios WHERE id = ?', [userId]
     );
 
+    const user = updatedUser[0];
+    const token = signToken(user);
+
     res.json({
       message: 'Nombre actualizado',
-      token: signToken(updatedUser[0]),
-      user: updatedUser[0]
+      ...(token ? { token } : {}),
+      user
     });
   } catch (error) {
     console.error('❌ Error cambiando username:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -193,20 +215,28 @@ exports.deleteAccount = async (req, res) => {
       if (!isValidPassword) return res.status(401).json({ error: 'Contraseña incorrecta' });
     }
 
+    // Primero eliminamos la fila en MySQL (commit) y luego Firebase.
+    // Si Firebase falla, no queda una fila huérfana asociada al email; el
+    // usuario puede reintentar el borrado tras volver a iniciar sesión.
+    await db.query('DELETE FROM usuarios WHERE id = ?', [userId]);
+
     if (user.firebase_uid && admin.apps.length) {
       try {
         await admin.auth().deleteUser(user.firebase_uid);
       } catch (firebaseError) {
         if (firebaseError.code !== 'auth/user-not-found') {
-          console.error('⚠️ No se pudo eliminar el usuario de Firebase:', firebaseError.message);
+          console.error('🚨 CRÍTICO: cuenta MySQL eliminada pero Firebase sigue existiendo:', firebaseError.message);
+          return res.status(502).json({
+            error: 'Se eliminaron tus datos, pero no se pudo cerrar la cuenta de Firebase. Iniciá sesión nuevamente y reintentá.',
+            code: 'FIREBASE_DELETE_FAILED'
+          });
         }
       }
     }
 
-    await db.query('DELETE FROM usuarios WHERE id = ?', [userId]);
     res.json({ message: 'Cuenta eliminada exitosamente' });
   } catch (error) {
     console.error('❌ Error eliminando cuenta:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };

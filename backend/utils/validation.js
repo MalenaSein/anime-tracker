@@ -17,7 +17,8 @@ const toInteger = (value) => {
 const isValidEstado = (value) => ESTADOS_ANIME.includes(value);
 
 const isValidRating = (value) => {
-  if (value === null || value === undefined || value === '') return true;
+  if (value === null || value === undefined) return true;
+  if (typeof value === 'string' && value.trim() === '') return false;
   const number = Number(value);
   return Number.isInteger(number) && number >= 0 && number <= 5;
 };

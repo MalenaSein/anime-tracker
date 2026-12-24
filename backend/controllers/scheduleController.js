@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const { toInteger, isValidMinute } = require('../utils/validation');
+const { sendDbErrorOr500 } = require('../utils/dbErrors');
 
 // ============================================
 // OBTENER TODOS LOS HORARIOS DE UN USUARIO
@@ -20,7 +21,7 @@ exports.getSchedules = async (req, res) => {
     res.json(schedules);
   } catch (error) {
     console.error('❌ Error obteniendo horarios:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -92,7 +93,7 @@ exports.createSchedule = async (req, res) => {
       });
     }
 
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -135,7 +136,7 @@ exports.updateSchedule = async (req, res) => {
     res.json(updatedSchedule[0]);
   } catch (error) {
     console.error('❌ Error actualizando horario:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -164,6 +165,6 @@ exports.deleteSchedule = async (req, res) => {
     res.json({ message: 'Horario eliminado exitosamente' });
   } catch (error) {
     console.error('❌ Error eliminando horario:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };

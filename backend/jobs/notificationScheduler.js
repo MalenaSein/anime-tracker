@@ -3,6 +3,7 @@ const db = require('../config/database');
 const { sendEpisodeNotification } = require('../services/pushNotificationService');
 
 const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const SCHEDULER_TIMEZONE = process.env.SCHEDULER_TIMEZONE || 'America/Argentina/Buenos_Aires';
 
 // Evita notificar dos veces si dos ejecuciones del cron se solapan
 const notifiedKeys = new Set();
@@ -17,7 +18,7 @@ const scheduleNotifications = () => {
     try {
       // Obtener hora actual en Argentina (UTC-3)
       const now = new Date();
-      const argentinaTime = new Date(now.toLocaleString('en-US', { timeZone: 'America/Argentina/Buenos_Aires' }));
+      const argentinaTime = new Date(now.toLocaleString('en-US', { timeZone: SCHEDULER_TIMEZONE }));
 
       // Convertir día de la semana (Domingo=0 -> Domingo=6)
       const currentDay = (argentinaTime.getDay() + 6) % 7; // Lunes=0, Domingo=6
@@ -34,7 +35,8 @@ const scheduleNotifications = () => {
          WHERE s.day = ?
          AND s.hour = ?
          AND s.minute = ?
-         AND s.notification_enabled = true`,
+         AND s.notification_enabled = true
+         AND a.estado = 'viendo'`,
         [currentDay, currentHour, currentMinute]
       );
 
@@ -48,13 +50,17 @@ const scheduleNotifications = () => {
           const episodeTime = `${days[schedule.day]} ${schedule.hour.toString().padStart(2, '0')}:${schedule.minute.toString().padStart(2, '0')}`;
 
           try {
-            await sendEpisodeNotification(
+            const sent = await sendEpisodeNotification(
               schedule.user_email,
               schedule.anime_nombre,
               episodeTime
             );
-            notifiedKeys.add(dedupeKey);
-            console.log(`✅ Notificación enviada para: ${schedule.anime_nombre}`);
+            if (sent) {
+              notifiedKeys.add(dedupeKey);
+              console.log(`✅ Notificación enviada para: ${schedule.anime_nombre}`);
+            } else {
+              console.warn(`⚠️ No se pudo enviar la notificación para: ${schedule.anime_nombre}`);
+            }
           } catch (error) {
             console.error(`❌ Error enviando notificación para ${schedule.anime_nombre}:`, error.message);
           }

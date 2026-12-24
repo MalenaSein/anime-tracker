@@ -23,7 +23,8 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
           id: result.user.uid,
           authMethod: 'firebase',
           username: result.user.displayName || result.user.email.split('@')[0],
-          email: result.user.email
+          email: result.user.email,
+          emailVerified: Boolean(result.user.emailVerified)
         });
       } else {
         setError(result.error);
@@ -46,6 +47,7 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
           authMethod: 'firebase',
           username: result.user.displayName || result.user.email.split('@')[0],
           email: result.user.email,
+          emailVerified: Boolean(result.user.emailVerified),
           photoURL: result.user.photoURL
         });
       } else if (!result.cancelled) {

@@ -7,6 +7,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
   const [showRating, setShowRating] = useState(false);
   const [rating, setRating] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
+  const [updatingCaps, setUpdatingCaps] = useState(false);
   const menuButtonRef = useRef(null);
   const menuRef = useRef(null);
 
@@ -15,7 +16,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     nombre: anime.nombre,
     tipo: anime.tipo,
     capitulos_vistos: anime.capitulos_vistos,
-    calificacion: anime.calificacion || 0
+    calificacion: anime.calificacion ?? null
   });
 
   // FIX: sincronizar si el anime cambia externamente
@@ -25,7 +26,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         nombre: anime.nombre,
         tipo: anime.tipo,
         capitulos_vistos: anime.capitulos_vistos,
-        calificacion: anime.calificacion || 0
+        calificacion: anime.calificacion ?? null
       });
     }
   }, [anime.nombre, anime.tipo, anime.capitulos_vistos, anime.calificacion, isEditing]);
@@ -47,14 +48,20 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
   }, [showMenu]);
 
   const handleUpdateCapitulos = async (delta) => {
-    const newCaps = Math.max(0, anime.capitulos_vistos + delta);
-    await onUpdate(anime.id, {
-      capitulos_vistos: newCaps,
-      estado: anime.estado,
-      calificacion: anime.calificacion,
-      nombre: anime.nombre,
-      tipo: anime.tipo  // FIX: siempre incluir tipo
-    });
+    if (updatingCaps) return;
+    setUpdatingCaps(true);
+    try {
+      const newCaps = Math.max(0, anime.capitulos_vistos + delta);
+      await onUpdate(anime.id, {
+        capitulos_vistos: newCaps,
+        estado: anime.estado,
+        calificacion: anime.calificacion,
+        nombre: anime.nombre,
+        tipo: anime.tipo  // FIX: siempre incluir tipo
+      });
+    } finally {
+      setUpdatingCaps(false);
+    }
   };
 
   const handleChangeEstado = async (nuevoEstado, calificacion = null) => {
@@ -67,10 +74,14 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     });
   };
 
-  const handleFinish = async () => {
-    await handleChangeEstado('completado', rating);
+  const resetRatingModal = () => {
     setShowRating(false);
     setRating(0);
+  };
+
+  const handleFinish = async () => {
+    await handleChangeEstado('completado', rating);
+    resetRatingModal();
   };
 
   // FIX CRÍTICO: handleSaveEdit envía tipo correctamente
@@ -81,7 +92,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         tipo: editedData.tipo,   // ← aquí está el fix del tipo
         capitulos_vistos: editedData.capitulos_vistos,
         estado: anime.estado,
-        calificacion: editedData.calificacion || anime.calificacion
+        calificacion: editedData.calificacion ?? anime.calificacion
       });
       setIsEditing(false);
     }
@@ -93,7 +104,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
       nombre: anime.nombre,
       tipo: anime.tipo,
       capitulos_vistos: anime.capitulos_vistos,
-      calificacion: anime.calificacion || 0
+      calificacion: anime.calificacion ?? null
     });
   };
 
@@ -259,6 +270,21 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                 >
                   {ANIME_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
+                {anime.estado !== 'por_ver' && (
+                  <div style={{ display: 'flex', gap: '0.15rem' }}>
+                    {[1,2,3,4,5].map(n => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setEditedData({ ...editedData, calificacion: n })}
+                        style={{ padding: '0.1rem', border: 'none', background: 'transparent', cursor: 'pointer' }}
+                        aria-label={`Calificar con ${n} estrella${n === 1 ? '' : 's'}`}
+                      >
+                        <Star size={18} style={{ fill: n <= (editedData.calificacion || 0) ? 'var(--star)' : 'none', color: n <= (editedData.calificacion || 0) ? 'var(--star)' : 'var(--text-subtle)' }} />
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <input
                   type="number"
                   value={editedData.capitulos_vistos}
@@ -289,7 +315,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                   {!isWatching && (
                     <span style={ms.subtext}>{anime.capitulos_vistos} caps</span>
                   )}
-                  {anime.estado === 'completado' && anime.calificacion > 0 && (
+                  {['completado', 'abandonado'].includes(anime.estado) && anime.calificacion > 0 && (
                     <div style={ms.stars}>
                       {[1,2,3,4,5].map(n => (
                         <Star key={n} size={12} style={{ fill: n <= anime.calificacion ? 'var(--star)' : 'none', color: n <= anime.calificacion ? 'var(--star)' : 'var(--border-strong)' }} />
@@ -300,11 +326,11 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
 
                 {isWatching && (
                   <div style={ms.controls}>
-                    <button onClick={() => handleUpdateCapitulos(-1)} style={ms.capBtn} aria-label="Restar capítulo">
+                    <button onClick={() => handleUpdateCapitulos(-1)} disabled={updatingCaps} style={{ ...ms.capBtn, opacity: updatingCaps ? 0.5 : 1 }} aria-label="Restar capítulo">
                       <ChevronDown size={17} />
                     </button>
                     <span style={ms.capNum}>{anime.capitulos_vistos}</span>
-                    <button onClick={() => handleUpdateCapitulos(1)} style={ms.capBtn} aria-label="Sumar capítulo">
+                    <button onClick={() => handleUpdateCapitulos(1)} disabled={updatingCaps} style={{ ...ms.capBtn, opacity: updatingCaps ? 0.5 : 1 }} aria-label="Sumar capítulo">
                       <ChevronUp size={17} />
                     </button>
                   </div>
@@ -403,7 +429,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         {/* Modal calificación */}
         {showRating && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: '1rem' }}
-            onClick={() => setShowRating(false)}>
+            onClick={resetRatingModal}>
             <div style={{ background: 'var(--surface)', borderRadius: '0.5rem', padding: '1.5rem', maxWidth: '24rem', width: '100%' }} onClick={(e) => e.stopPropagation()}>
               <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: 'var(--text-strong)', textAlign: 'center' }}>Califica "{anime.nombre}"</h3>
               <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', justifyContent: 'center' }}>
@@ -414,7 +440,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                 ))}
               </div>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button onClick={() => setShowRating(false)} style={{ flex: 1, padding: '0.75rem', background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>Cancelar</button>
+                <button onClick={resetRatingModal} style={{ flex: 1, padding: '0.75rem', background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>Cancelar</button>
                 <button onClick={handleFinish} disabled={rating === 0} style={{ flex: 1, padding: '0.75rem', background: rating === 0 ? 'var(--border-strong)' : 'var(--primary)', color: 'var(--on-primary)', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: rating === 0 ? 'not-allowed' : 'pointer' }}>Finalizar</button>
               </div>
             </div>
@@ -490,11 +516,11 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
             <input type="number" value={editedData.capitulos_vistos} onChange={(e) => setEditedData({ ...editedData, capitulos_vistos: parseInt(e.target.value) || 0 })} style={styles.capsInput} min="0" />
           ) : isWatching ? (
             <div style={styles.capitulosControls}>
-              <button onClick={() => handleUpdateCapitulos(-1)} style={styles.capitulosButton} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
+              <button onClick={() => handleUpdateCapitulos(-1)} disabled={updatingCaps} style={{ ...styles.capitulosButton, opacity: updatingCaps ? 0.5 : 1 }} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
                 <ChevronDown size={18} />
               </button>
               <span style={styles.capitulosNumber}>{anime.capitulos_vistos}</span>
-              <button onClick={() => handleUpdateCapitulos(1)} style={styles.capitulosButton} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
+              <button onClick={() => handleUpdateCapitulos(1)} disabled={updatingCaps} style={{ ...styles.capitulosButton, opacity: updatingCaps ? 0.5 : 1 }} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
                 <ChevronUp size={18} />
               </button>
             </div>
@@ -517,11 +543,11 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
               <div style={{ display: 'flex', gap: '0.2rem' }}>
                 {[1,2,3,4,5].map(n => (
                   <button key={n} onClick={() => setEditedData({ ...editedData, calificacion: n })} style={{ padding: '0.1rem', border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                    <Star size={18} style={{ fill: n <= editedData.calificacion ? 'var(--star)' : 'none', color: n <= editedData.calificacion ? 'var(--star)' : 'var(--text-subtle)' }} />
+                    <Star size={18} style={{ fill: n <= (editedData.calificacion || 0) ? 'var(--star)' : 'none', color: n <= (editedData.calificacion || 0) ? 'var(--star)' : 'var(--text-subtle)' }} />
                   </button>
                 ))}
               </div>
-            ) : anime.estado === 'completado' && anime.calificacion > 0 ? (
+            ) : ['completado', 'abandonado'].includes(anime.estado) && anime.calificacion > 0 ? (
               [1,2,3,4,5].map(n => (
                 <Star key={n} size={16} style={{ fill: n <= anime.calificacion ? 'var(--star)' : 'none', color: n <= anime.calificacion ? 'var(--star)' : 'var(--border-strong)' }} />
               ))
@@ -606,7 +632,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
 
       {/* Modal calificación */}
       {showRating && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={() => setShowRating(false)}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={resetRatingModal}>
           <div style={{ background: 'var(--surface)', borderRadius: '0.5rem', padding: '1.5rem', maxWidth: '24rem', width: '100%' }} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: 'var(--text-strong)', textAlign: 'center' }}>Califica "{anime.nombre}"</h3>
             <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', justifyContent: 'center' }}>
@@ -617,7 +643,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
               ))}
             </div>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button onClick={() => setShowRating(false)} style={{ flex: 1, padding: '0.75rem', background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>Cancelar</button>
+              <button onClick={resetRatingModal} style={{ flex: 1, padding: '0.75rem', background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>Cancelar</button>
               <button onClick={handleFinish} disabled={rating === 0} style={{ flex: 1, padding: '0.75rem', background: rating === 0 ? 'var(--border-strong)' : 'var(--primary)', color: 'var(--on-primary)', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: rating === 0 ? 'not-allowed' : 'pointer' }}>Finalizar</button>
             </div>
           </div>

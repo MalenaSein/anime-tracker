@@ -40,6 +40,9 @@ test('isValidRating acepta 0-5 y rechaza fuera de rango', () => {
   assert.equal(isValidRating(5), true);
   assert.equal(isValidRating(6), false);
   assert.equal(isValidRating(-1), false);
+  assert.equal(isValidRating(''), false);
+  assert.equal(isValidRating(null), true);
+  assert.equal(isValidRating(undefined), true);
 });
 
 test('isValidMinute solo acepta 0, 15, 30 y 45', () => {

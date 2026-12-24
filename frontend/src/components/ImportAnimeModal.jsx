@@ -1,42 +1,6 @@
 import React, { useState } from 'react';
 import { Upload, X, FileJson } from 'lucide-react';
-
-function parseList(raw) {
-  const text = raw.trim();
-  if (!text) throw new Error('Pegá una lista o seleccioná un archivo JSON');
-
-  if (text.startsWith('[') || text.startsWith('{')) {
-    const parsed = JSON.parse(text);
-    const list = Array.isArray(parsed) ? parsed : parsed.animes;
-    if (!Array.isArray(list) || list.length === 0) {
-      throw new Error('El JSON debe ser un array o tener la propiedad "animes"');
-    }
-    return list;
-  }
-
-  const list = text.split(/\r?\n/).filter((line) => line.trim()).map((line) => {
-    const columns = line.split('\t').map((column) => column.trim());
-    if (columns.length < 4) {
-      throw new Error('Cada línea debe tener: nombre, tipo, estado, rating y capítulos separados por tabs');
-    }
-
-    if (/^\d+$/.test(columns[0])) columns.shift();
-
-    const [nombre, tipo, estado, rating, capitulos] = columns;
-    const stars = (rating || '').split('⭐').length - 1;
-
-    return {
-      nombre,
-      tipo,
-      estado,
-      calificacion: stars > 0 ? stars : null,
-      capitulos_vistos: capitulos ? Number(capitulos) : 0
-    };
-  });
-
-  if (list.length === 0) throw new Error('No se encontraron animes en la lista');
-  return list;
-}
+import { parseList } from '../utils/importParser';
 
 const ImportAnimeModal = ({ show, onClose, onImport }) => {
   const [text, setText] = useState('');
@@ -171,8 +135,8 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
 
         <div style={styles.fileRow}>
           <label style={styles.fileLabel}>
-            <FileJson size={16} /> Elegir archivo JSON
-            <input type="file" accept=".json,application/json" onChange={handleFile} style={{ display: 'none' }} />
+            <FileJson size={16} /> Elegir archivo JSON, TSV o TXT
+            <input type="file" accept=".json,.tsv,.txt,application/json,text/tab-separated-values,text/plain" onChange={handleFile} style={{ display: 'none' }} />
           </label>
           {fileName && <span style={styles.fileName}>{fileName}</span>}
         </div>
@@ -206,12 +170,26 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
 
         {error && <div style={styles.error}>{error}</div>}
         {result && (
-          <div style={styles.success}>
-            Importados: {result.imported} · Portadas actualizadas: {result.updated || 0}
-            {result.coversUpdated ? ` · Portadas corregidas: ${result.coversUpdated}` : ''}
-            {result.deleted ? ` · Eliminados: ${result.deleted}` : ''} · Ya existían: {result.skipped} · Fallidos: {result.failed}
-            {result.coversRemaining ? ` · Sin portada: ${result.coversRemaining}` : ''}
-          </div>
+          <>
+            <div style={styles.success}>
+              Importados: {result.imported} · Portadas actualizadas: {result.updated || 0}
+              {result.coversUpdated ? ` · Portadas corregidas: ${result.coversUpdated}` : ''}
+              {result.deleted ? ` · Eliminados: ${result.deleted}` : ''} · Ya existían: {result.skipped} · Fallidos: {result.failed}
+              {result.coversRemaining ? ` · Sin portada: ${result.coversRemaining}` : ''}
+            </div>
+            {Array.isArray(result.errors) && result.errors.length > 0 && (
+              <div style={styles.error}>
+                {result.errors.slice(0, 5).map((item, index) => (
+                  <div key={index}>
+                    {item.nombre ? `${item.nombre}: ` : ''}{item.error}
+                  </div>
+                ))}
+                {result.errors.length > 5 && (
+                  <div>... y {result.errors.length - 5} error(es) más</div>
+                )}
+              </div>
+            )}
+          </>
         )}
 
         <div style={styles.actions}>

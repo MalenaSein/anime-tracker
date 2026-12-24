@@ -28,10 +28,10 @@
       "purpose": "maskable"
     }
   ],
-  "start_url": ".",
+  "start_url": "./",
   "display": "standalone",
   "theme_color": "#8e3a4b",
   "background_color": "#f4eee4",
   "orientation": "portrait-primary",
-  "scope": "/"
+  "scope": "./"
 }

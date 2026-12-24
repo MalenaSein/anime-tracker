@@ -3,6 +3,7 @@ const path = require('path');
 const db = require('../config/database');
 const { obtenerImagenAnime, obtenerImagenPorDefecto } = require('../services/imageService');
 const { normalizeAnimeImport } = require('../utils/animeImport');
+const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const {
   ESTADOS_ANIME,
   isNonEmptyString,
@@ -41,6 +42,56 @@ function loadBundledCovers() {
   }
 }
 
+let bundledCoversCache = null;
+const failedCoverNames = new Map();
+const COVER_FAILURE_TTL_MS = 60 * 60 * 1000;
+const COVER_CONCURRENCY = 3;
+
+function getBundledCovers() {
+  if (!bundledCoversCache) {
+    bundledCoversCache = loadBundledCovers();
+  }
+  return bundledCoversCache;
+}
+
+// Busca primero en las portadas incluidas y luego en AniList/Jikan.
+// Nunca lanza: si falla la búsqueda externa se conserva la portada actual.
+async function resolveCover(nombre) {
+  const key = (nombre || '').trim().toLowerCase();
+  if (!key) return null;
+
+  const bundled = getBundledCovers().get(key);
+  if (bundled) return bundled;
+
+  const failedAt = failedCoverNames.get(key);
+  if (failedAt && Date.now() - failedAt < COVER_FAILURE_TTL_MS) return null;
+
+  try {
+    const cover = await obtenerImagenAnime(nombre.trim());
+    if (cover) {
+      failedCoverNames.delete(key);
+      return cover;
+    }
+  } catch (error) {
+    console.warn(`⚠️ No se pudo buscar portada para "${nombre}":`, error.message);
+  }
+
+  failedCoverNames.set(key, Date.now());
+  return null;
+}
+
+async function processWithConcurrency(items, limit, worker) {
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      await worker(items[index]);
+    }
+  });
+  await Promise.all(runners);
+}
+
 // ============================================
 // OBTENER TODOS LOS ANIMES DE UN USUARIO
 // ============================================
@@ -54,7 +105,7 @@ exports.getAnimes = async (req, res) => {
     res.json(animes);
   } catch (error) {
     console.error('❌ Error obteniendo animes:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -68,6 +119,12 @@ exports.createAnime = async (req, res) => {
 
     if (!isNonEmptyString(nombre)) {
       return res.status(400).json({ error: 'El nombre del anime es obligatorio' });
+    }
+    if (nombre.trim().length > 255) {
+      return res.status(400).json({ error: 'El nombre del anime no puede superar los 255 caracteres' });
+    }
+    if (tipo !== undefined && tipo !== null && typeof tipo === 'string' && tipo.trim().length > 50) {
+      return res.status(400).json({ error: 'El tipo no puede superar los 50 caracteres' });
     }
 
     const caps = capitulos_vistos === undefined ? 0 : toInteger(capitulos_vistos);
@@ -85,7 +142,7 @@ exports.createAnime = async (req, res) => {
     const tipoValido = isNonEmptyString(tipo) ? tipo.trim() : 'Desconocido';
     const nombreAnime = nombre.trim();
 
-    let imagen_url = await obtenerImagenAnime(nombreAnime);
+    let imagen_url = await resolveCover(nombreAnime);
     if (!imagen_url) {
       imagen_url = obtenerImagenPorDefecto();
     }
@@ -104,7 +161,7 @@ exports.createAnime = async (req, res) => {
     res.status(201).json(newAnime[0]);
   } catch (error) {
     console.error('❌ Error creando anime:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -125,10 +182,17 @@ exports.updateAnime = async (req, res) => {
     if (nombre !== undefined && !isNonEmptyString(nombre)) {
       return res.status(400).json({ error: 'El nombre del anime no puede estar vacío' });
     }
+    if (nombre !== undefined && nombre.trim().length > 255) {
+      return res.status(400).json({ error: 'El nombre del anime no puede superar los 255 caracteres' });
+    }
+    if (tipo !== undefined && tipo !== null && typeof tipo === 'string' && tipo.trim().length > 50) {
+      return res.status(400).json({ error: 'El tipo no puede superar los 50 caracteres' });
+    }
+    const normalizedCalificacion = calificacion === '' ? null : calificacion;
     if (estado !== undefined && !isValidEstado(estado)) {
       return res.status(400).json({ error: `Estado inválido. Valores permitidos: ${ESTADOS_ANIME.join(', ')}` });
     }
-    if (!isValidRating(calificacion)) {
+    if (!isValidRating(normalizedCalificacion)) {
       return res.status(400).json({ error: 'La calificación debe ser un entero entre 0 y 5' });
     }
     if (capitulos_vistos !== undefined) {
@@ -153,13 +217,20 @@ exports.updateAnime = async (req, res) => {
     const updatedTipo = tipo !== undefined ? (isNonEmptyString(tipo) ? tipo.trim() : 'Desconocido') : current.tipo;
     const updatedCaps = capitulos_vistos !== undefined ? toInteger(capitulos_vistos) : current.capitulos_vistos;
     const updatedEstado = estado !== undefined ? estado : current.estado;
-    const updatedCalificacion = calificacion !== undefined ? calificacion : current.calificacion;
+    const updatedCalificacion = normalizedCalificacion !== undefined ? normalizedCalificacion : current.calificacion;
+
+    let updatedImagen = current.imagen_url;
+    const nameChanged = updatedNombre.trim().toLowerCase() !== (current.nombre || '').trim().toLowerCase();
+    if (nameChanged || isPlaceholderImage(current.imagen_url)) {
+      const cover = await resolveCover(updatedNombre);
+      if (cover) updatedImagen = cover;
+    }
 
     const [result] = await db.query(
       `UPDATE animes
-       SET nombre = ?, tipo = ?, capitulos_vistos = ?, estado = ?, calificacion = ?, updated_at = CURRENT_TIMESTAMP
+       SET nombre = ?, tipo = ?, capitulos_vistos = ?, estado = ?, calificacion = ?, imagen_url = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id = ? AND user_id = ?`,
-      [updatedNombre, updatedTipo, updatedCaps, updatedEstado, updatedCalificacion, animeId, userId]
+      [updatedNombre, updatedTipo, updatedCaps, updatedEstado, updatedCalificacion, updatedImagen, animeId, userId]
     );
 
     if (result.affectedRows === 0) {
@@ -174,7 +245,7 @@ exports.updateAnime = async (req, res) => {
     res.json(updatedAnime[0]);
   } catch (error) {
     console.error('❌ Error actualizando anime:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -191,17 +262,16 @@ exports.refreshCovers = async (req, res) => {
     );
 
     const missing = rows.filter((row) => isPlaceholderImage(row.imagen_url));
-    const bundledCovers = loadBundledCovers();
     const notFound = [];
 
     let updated = 0;
 
-    for (const row of missing) {
-      const cover = bundledCovers.get(row.nombre.trim().toLowerCase());
+    await processWithConcurrency(missing, COVER_CONCURRENCY, async (row) => {
+      const cover = await resolveCover(row.nombre);
 
       if (!cover) {
         notFound.push(row.nombre);
-        continue;
+        return;
       }
 
       await db.query(
@@ -209,7 +279,7 @@ exports.refreshCovers = async (req, res) => {
         [cover, row.id, userId]
       );
       updated += 1;
-    }
+    });
 
     res.json({
       total: rows.length,
@@ -220,7 +290,7 @@ exports.refreshCovers = async (req, res) => {
     });
   } catch (error) {
     console.error('❌ Error actualizando portadas:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -354,7 +424,7 @@ exports.importAnimes = async (req, res) => {
       }
     }
     console.error('❌ Error importando animes:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   } finally {
     if (connection) connection.release();
   }
@@ -385,6 +455,6 @@ exports.deleteAnime = async (req, res) => {
     res.json({ message: 'Anime eliminado exitosamente' });
   } catch (error) {
     console.error('❌ Error eliminando anime:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 };

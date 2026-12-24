@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { onIdTokenChanged } from 'firebase/auth';
 import { auth } from './config/firebase';
 import { authAPI } from './services/api';
+import { unsubscribeFromPush } from './services/push';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import ForgotPassword from './pages/ForgotPassword';
+import VerifyEmail from './pages/VerifyEmail';
 
 const App = () => {
   const [currentUser, setCurrentUser] = useState(null);
@@ -27,18 +29,29 @@ const App = () => {
             username: firebaseUser.displayName || firebaseUser.email.split('@')[0],
             email: firebaseUser.email,
             photoURL: firebaseUser.photoURL,
-            authMethod: 'firebase'
+            authMethod: 'firebase',
+            emailVerified: Boolean(firebaseUser.emailVerified)
           };
 
           // El username canónico vive en MySQL; Firebase puede tener un
           // displayName viejo si el usuario lo cambió desde el perfil.
-          try {
-            const me = await authAPI.me();
-            if (me?.username) {
-              user = { ...user, username: me.username, dbId: me.id };
+          // Con el email sin verificar no consultamos la DB: el registro
+          // sincroniza el username explícitamente y la verificación se
+          // exige antes de entrar al dashboard.
+          if (firebaseUser.emailVerified) {
+            try {
+              const me = await authAPI.me();
+              if (me?.username) {
+                user = {
+                  ...user,
+                  username: me.username,
+                  dbId: me.id,
+                  hasPassword: me.hasPassword === true
+                };
+              }
+            } catch (profileError) {
+              console.error('No se pudo obtener el perfil del backend:', profileError.message);
             }
-          } catch (profileError) {
-            console.error('No se pudo obtener el perfil del backend:', profileError.message);
           }
 
           localStorage.setItem('user', JSON.stringify(user));
@@ -75,9 +88,49 @@ const App = () => {
   }, []);
 
   const handleLogout = async () => {
+    await unsubscribeFromPush();
     const { signOut } = await import('firebase/auth');
     await signOut(auth);
     setScreen('login');
+  };
+
+  const handleVerified = async () => {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser) return;
+
+    try {
+      const freshToken = await firebaseUser.getIdToken(true);
+      localStorage.setItem('token', freshToken);
+
+      let user = {
+        ...(currentUser || {}),
+        id: firebaseUser.uid,
+        username: firebaseUser.displayName || firebaseUser.email.split('@')[0],
+        email: firebaseUser.email,
+        photoURL: firebaseUser.photoURL,
+        authMethod: 'firebase',
+        emailVerified: true
+      };
+
+      try {
+        const me = await authAPI.me();
+        if (me?.username) {
+          user = {
+            ...user,
+            username: me.username,
+            dbId: me.id,
+            hasPassword: me.hasPassword === true
+          };
+        }
+      } catch (profileError) {
+        console.error('No se pudo obtener el perfil tras verificar:', profileError.message);
+      }
+
+      localStorage.setItem('user', JSON.stringify(user));
+      setCurrentUser(user);
+    } catch (error) {
+      console.error('Error al confirmar la verificación:', error);
+    }
   };
 
   const handleUserUpdated = (updatedUser) => {
@@ -110,6 +163,16 @@ const App = () => {
         onLogin={(user) => setCurrentUser(user)}
         onSwitchToRegister={() => setScreen('register')}
         onForgotPassword={() => setScreen('forgot')}
+      />
+    );
+  }
+
+  if (currentUser.authMethod === 'firebase' && currentUser.emailVerified === false) {
+    return (
+      <VerifyEmail
+        user={currentUser}
+        onVerified={handleVerified}
+        onLogout={handleLogout}
       />
     );
   }

@@ -96,75 +96,14 @@ const authMiddleware = async (req, res, next) => {
 
     // ============================================
     // INTENTAR PRIMERO: Firebase ID Token
+    // La verificación del token se separa de las consultas a DB para que una
+    // caída de MySQL devuelva 503 y no un 401 que desloguee al usuario.
     // ============================================
+    let decodedFirebase = null;
+
     if (admin.apps.length) {
       try {
-        const decodedFirebase = await admin.auth().verifyIdToken(token);
-        const firebaseUid = decodedFirebase.uid;
-        const email = decodedFirebase.email;
-
-        if (!email) {
-          return res.status(401).json({ error: 'El token de Firebase no incluye un email' });
-        }
-
-        const [users] = await db.query(
-          'SELECT id, username, email, firebase_uid FROM usuarios WHERE firebase_uid = ?',
-          [firebaseUid]
-        );
-
-        let user = users[0];
-
-        if (!user) {
-          // No encontrado por firebase_uid — buscar por email antes de crear uno nuevo.
-          const [usersByEmail] = await db.query(
-            'SELECT id, username, email, firebase_uid FROM usuarios WHERE email = ?',
-            [email]
-          );
-
-          if (usersByEmail.length > 0) {
-            const existing = usersByEmail[0];
-
-            if (existing.firebase_uid && existing.firebase_uid !== firebaseUid) {
-              return res.status(409).json({
-                error: 'Ese email ya está vinculado a otra cuenta',
-                code: 'ACCOUNT_CONFLICT'
-              });
-            }
-
-            if (!existing.firebase_uid) {
-              if (!canLinkByEmail(decodedFirebase)) {
-                return res.status(403).json({
-                  error: 'Verificá tu email antes de iniciar sesión con esta cuenta',
-                  code: 'EMAIL_NOT_VERIFIED'
-                });
-              }
-
-              await db.query(
-                'UPDATE usuarios SET firebase_uid = ? WHERE id = ?',
-                [firebaseUid, existing.id]
-              );
-              existing.firebase_uid = firebaseUid;
-              console.log('Linked firebase_uid to existing user:', email);
-            }
-
-            user = existing;
-          } else {
-            user = await createFirebaseUser(decodedFirebase);
-            console.log('New Firebase user registered in MySQL:', email);
-          }
-        }
-
-        req.user = {
-          id: user.id,
-          username: user.username || decodedFirebase.name,
-          email: user.email,
-          firebase_uid: firebaseUid,
-          authMethod: 'firebase'
-        };
-
-        console.log('Auth Firebase OK:', req.user.username);
-        return next();
-
+        decodedFirebase = await admin.auth().verifyIdToken(token);
       } catch (firebaseError) {
         // Solo cortamos acá si el token era de Firebase y expiró/fue revocado.
         // Cualquier otro error (p. ej. token JWT legacy) cae al fallback de abajo.
@@ -180,9 +119,103 @@ const authMiddleware = async (req, res, next) => {
       }
     }
 
+    if (decodedFirebase) {
+      const firebaseUid = decodedFirebase.uid;
+      const email = decodedFirebase.email;
+
+      if (!email) {
+        return res.status(401).json({ error: 'El token de Firebase no incluye un email' });
+      }
+
+      let user;
+      let conflict = null;
+
+      try {
+        const [users] = await db.query(
+          'SELECT id, username, email, firebase_uid FROM usuarios WHERE firebase_uid = ?',
+          [firebaseUid]
+        );
+
+        user = users[0];
+
+        if (!user) {
+          // No encontrado por firebase_uid — buscar por email antes de crear uno nuevo.
+          const [usersByEmail] = await db.query(
+            'SELECT id, username, email, firebase_uid FROM usuarios WHERE email = ?',
+            [email]
+          );
+
+          if (usersByEmail.length > 0) {
+            const existing = usersByEmail[0];
+
+            if (existing.firebase_uid && existing.firebase_uid !== firebaseUid) {
+              conflict = {
+                status: 409,
+                body: {
+                  error: 'Ese email ya está vinculado a otra cuenta',
+                  code: 'ACCOUNT_CONFLICT'
+                }
+              };
+            } else if (!existing.firebase_uid) {
+              if (!canLinkByEmail(decodedFirebase)) {
+                conflict = {
+                  status: 403,
+                  body: {
+                    error: 'Verificá tu email antes de iniciar sesión con esta cuenta',
+                    code: 'EMAIL_NOT_VERIFIED'
+                  }
+                };
+              } else {
+                await db.query(
+                  'UPDATE usuarios SET firebase_uid = ? WHERE id = ?',
+                  [firebaseUid, existing.id]
+                );
+                existing.firebase_uid = firebaseUid;
+                console.log('Linked firebase_uid to existing user:', email);
+                user = existing;
+              }
+            } else {
+              user = existing;
+            }
+          } else {
+            user = await createFirebaseUser(decodedFirebase);
+            console.log('New Firebase user registered in MySQL:', email);
+          }
+        }
+      } catch (dbError) {
+        console.error('DB error en authMiddleware:', dbError.message);
+        return res.status(503).json({
+          error: 'Base de datos no disponible. Intentá nuevamente más tarde.',
+          code: 'DB_UNAVAILABLE'
+        });
+      }
+
+      if (conflict) {
+        return res.status(conflict.status).json(conflict.body);
+      }
+
+      req.user = {
+        id: user.id,
+        username: user.username || decodedFirebase.name,
+        email: user.email,
+        firebase_uid: firebaseUid,
+        authMethod: 'firebase'
+      };
+
+      console.log('Auth Firebase OK:', req.user.username);
+      return next();
+    }
+
     // ============================================
     // FALLBACK: JWT propio (usuarios con token viejo)
     // ============================================
+    if (!process.env.JWT_SECRET) {
+      return res.status(401).json({
+        error: 'La autenticación legacy no está disponible',
+        code: 'LEGACY_AUTH_DISABLED'
+      });
+    }
+
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 

@@ -3,6 +3,15 @@ import { Music2, ChevronDown, ChevronUp, X, GripVertical } from 'lucide-react';
 
 const PLAYLIST_ID = 'PLJHTiHdYy2pemxy_JEZaILyS83E9FPOJo';
 
+function clampPosition(x, y, isMinimized) {
+  const width = Math.min(320, window.innerWidth);
+  const height = isMinimized ? 56 : Math.min(width * 0.5625 + 56, window.innerHeight);
+  return {
+    x: Math.max(0, Math.min(x, Math.max(0, window.innerWidth - width))),
+    y: Math.max(0, Math.min(y, Math.max(0, window.innerHeight - height)))
+  };
+}
+
 const MusicPlayer = () => {
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
@@ -14,11 +23,25 @@ const MusicPlayer = () => {
   // Set default position bottom-right on mount (clampeada a la pantalla)
   useEffect(() => {
     const width = Math.min(320, window.innerWidth);
-    setPos({
-      x: Math.max(0, window.innerWidth - width - 20),
-      y: Math.max(0, window.innerHeight - 100)
-    });
+    setPos(clampPosition(
+      Math.max(0, window.innerWidth - width - 20),
+      Math.max(0, window.innerHeight - 100),
+      false
+    ));
   }, []);
+
+  // Recalcular posición al redimensionar para que no quede fuera de pantalla
+  useEffect(() => {
+    const handleResize = () => {
+      setPos((prev) => (prev.x === null ? prev : clampPosition(prev.x, prev.y, minimized)));
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [minimized]);
+
+  useEffect(() => {
+    setPos((prev) => (prev.x === null ? prev : clampPosition(prev.x, prev.y, minimized)));
+  }, [minimized, open]);
 
   // Drag logic
   const onMouseDown = (e) => {
@@ -44,18 +67,12 @@ const MusicPlayer = () => {
   useEffect(() => {
     const onMouseMove = (e) => {
       if (!dragging) return;
-      setPos({
-        x: Math.max(0, Math.min(window.innerWidth - 320, e.clientX - dragOffset.current.x)),
-        y: Math.max(0, Math.min(window.innerHeight - 60, e.clientY - dragOffset.current.y))
-      });
+      setPos(clampPosition(e.clientX - dragOffset.current.x, e.clientY - dragOffset.current.y, minimized));
     };
     const onTouchMove = (e) => {
       if (!dragging) return;
       const t = e.touches[0];
-      setPos({
-        x: Math.max(0, Math.min(window.innerWidth - 320, t.clientX - dragOffset.current.x)),
-        y: Math.max(0, Math.min(window.innerHeight - 60, t.clientY - dragOffset.current.y))
-      });
+      setPos(clampPosition(t.clientX - dragOffset.current.x, t.clientY - dragOffset.current.y, minimized));
     };
     const onUp = () => setDragging(false);
     window.addEventListener('mousemove', onMouseMove);
@@ -68,7 +85,7 @@ const MusicPlayer = () => {
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onUp);
     };
-  }, [dragging]);
+  }, [dragging, minimized]);
 
   // URL fija - el autoplay lo maneja el usuario desde el player
   const embedUrl = `https://www.youtube.com/embed/videoseries?list=${PLAYLIST_ID}&autoplay=1&enablejsapi=1`;
@@ -122,7 +139,7 @@ const MusicPlayer = () => {
           style={{
             position: 'fixed',
             left: pos.x,
-            top: minimized ? pos.y : Math.min(pos.y, window.innerHeight - 340),
+            top: pos.y,
             zIndex: 850,
             width: Math.min(320, window.innerWidth),
             background: 'var(--surface)',
@@ -143,6 +160,7 @@ const MusicPlayer = () => {
               gap: '0.5rem',
               padding: '0.6rem 0.75rem',
               cursor: dragging ? 'grabbing' : 'grab',
+              touchAction: 'none',
               background: 'rgba(var(--primary-rgb),0.08)',
               borderBottom: minimized ? 'none' : '1px solid rgba(var(--primary-rgb),0.15)',
             }}

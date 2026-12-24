@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middleware/authMiddleware');
 const { saveSubscription } = require('../services/pushNotificationService');
+const { sendDbErrorOr500 } = require('../utils/dbErrors');
 
 // ============================================
 // RUTAS PARA NOTIFICACIONES PUSH
@@ -36,7 +37,7 @@ router.post('/subscribe', authMiddleware, async (req, res) => {
 
   } catch (error) {
     console.error('❌ Error guardando suscripción:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 });
 
@@ -66,7 +67,7 @@ router.delete('/unsubscribe', authMiddleware, async (req, res) => {
 
   } catch (error) {
     console.error('❌ Error eliminando suscripción:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
+    return sendDbErrorOr500(res, error);
   }
 });
 

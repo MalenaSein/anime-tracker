@@ -4,8 +4,8 @@
 // Fix: push notifications funcionan con app cerrada
 // ============================================
 
-const CACHE_NAME = 'anime-tracker-v3';
-const RUNTIME_CACHE = 'anime-tracker-runtime-v3';
+const CACHE_NAME = 'anime-tracker-v4';
+const RUNTIME_CACHE = 'anime-tracker-runtime-v4';
 
 // Base path dinámico: funciona en GitHub Pages (/anime-tracker),
 // en localhost y en cualquier dominio raíz.
@@ -39,8 +39,7 @@ self.addEventListener('install', (event) => {
         });
       })
       .then(() => {
-        console.log('✅ SW: Instalado');
-        return self.skipWaiting();
+        console.log('✅ SW: Instalado (esperando confirmación para activar)');
       })
   );
 });
