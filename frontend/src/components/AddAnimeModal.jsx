@@ -198,7 +198,7 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
             </button>
           </div>
 
-          <p style={styles.hint}>
+          <p style={styles.hint} className="hide-mobile">
             💡 Presiona <strong>Enter</strong> para agregar o <strong>Esc</strong> para cancelar
           </p>
         </div>

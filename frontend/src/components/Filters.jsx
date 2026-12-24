@@ -4,22 +4,22 @@ import { Filter } from 'lucide-react';
 // ============================================
 // COMPONENTE FILTERS
 // ============================================
-const Filters = ({ filters, setFilters, animeTypes }) => {
+const Filters = ({ filters, setFilters, animeTypes, isMobile = false }) => {
   const [showFilters, setShowFilters] = useState(false);
 
   const styles = {
     container: {
       background: 'var(--surface)',
       borderRadius: '0.75rem',
-      padding: '1rem',
-      marginBottom: '1.5rem',
+      padding: isMobile ? '0.7rem 0.75rem' : '1rem',
+      marginBottom: isMobile ? '1rem' : '1.5rem',
       border: '1px solid var(--border)'
     },
     header: {
       display: 'flex',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: showFilters ? '1rem' : '0'
+      marginBottom: showFilters ? (isMobile ? '0.75rem' : '1rem') : '0'
     },
     title: {
       display: 'flex',
@@ -27,15 +27,15 @@ const Filters = ({ filters, setFilters, animeTypes }) => {
       gap: '0.5rem',
       fontWeight: '600',
       color: 'var(--text)',
-      fontSize: '0.95rem'
+      fontSize: isMobile ? '0.85rem' : '0.95rem'
     },
     toggleButton: {
       background: 'var(--surface-2)',
       border: 'none',
       borderRadius: '0.375rem',
-      padding: '0.5rem 1rem',
+      padding: isMobile ? '0.4rem 0.75rem' : '0.5rem 1rem',
       cursor: 'pointer',
-      fontSize: '0.875rem',
+      fontSize: isMobile ? '0.78rem' : '0.875rem',
       fontWeight: '500',
       color: 'var(--text)',
       transition: 'background-color 0.2s'
@@ -43,15 +43,15 @@ const Filters = ({ filters, setFilters, animeTypes }) => {
     filtersGrid: {
       display: 'grid',
       gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-      gap: '1rem'
+      gap: isMobile ? '0.65rem' : '1rem'
     },
     filterGroup: {
       display: 'flex',
       flexDirection: 'column',
-      gap: '0.5rem'
+      gap: isMobile ? '0.35rem' : '0.5rem'
     },
     label: {
-      fontSize: '0.875rem',
+      fontSize: isMobile ? '0.78rem' : '0.875rem',
       fontWeight: '500',
       color: 'var(--text-muted)'
     },
@@ -60,7 +60,7 @@ const Filters = ({ filters, setFilters, animeTypes }) => {
       padding: '0.5rem',
       border: '1px solid var(--border)',
       borderRadius: '0.375rem',
-      fontSize: '0.875rem',
+      fontSize: isMobile ? '0.85rem' : '0.875rem',
       background: 'var(--sunken)',
       color: 'var(--text)'
     },
@@ -69,9 +69,9 @@ const Filters = ({ filters, setFilters, animeTypes }) => {
       color: 'var(--on-primary)',
       border: 'none',
       borderRadius: '0.375rem',
-      padding: '0.5rem 1rem',
+      padding: isMobile ? '0.4rem 0.75rem' : '0.5rem 1rem',
       cursor: 'pointer',
-      fontSize: '0.875rem',
+      fontSize: isMobile ? '0.78rem' : '0.875rem',
       fontWeight: '500',
       transition: 'background-color 0.2s'
     }
@@ -81,14 +81,14 @@ const Filters = ({ filters, setFilters, animeTypes }) => {
     <div style={styles.container}>
       <div style={styles.header}>
         <div style={styles.title}>
-          <Filter size={20} />
+          <Filter size={isMobile ? 17 : 20} />
           Filtros
         </div>
         <button
           onClick={() => setShowFilters(!showFilters)}
           style={styles.toggleButton}
           onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
-          onMouseOut={(e) => e.target.style.background = 'var(--border)'}
+          onMouseOut={(e) => e.target.style.background = 'var(--surface-2)'}
         >
           {showFilters ? 'Ocultar' : 'Mostrar'}
         </button>

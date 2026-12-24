@@ -160,53 +160,60 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
   if (isMobile) {
     const ms = {
       row: {
-        display: 'flex', alignItems: 'center', gap: '0.625rem',
-        padding: '0.625rem 0.75rem', borderBottom: '1px solid var(--border)',
-        background: 'var(--surface)', minHeight: '72px'
+        display: 'flex', alignItems: 'flex-start', gap: '0.85rem',
+        padding: '0.8rem 0.85rem', borderBottom: '1px solid var(--border)',
+        background: 'var(--surface)'
       },
       image: {
-        width: '44px', height: '62px', objectFit: 'cover',
-        borderRadius: '0.375rem', border: '1px solid var(--border)', flexShrink: 0
+        width: '48px', height: '68px', objectFit: 'cover',
+        border: '1px solid var(--border)', flexShrink: 0, marginTop: '0.1rem'
       },
-      // bloque central que ocupa todo el espacio disponible
-      center: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.2rem' },
+      center: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.45rem' },
+      topLine: { display: 'flex', alignItems: 'flex-start', gap: '0.35rem' },
       name: {
-        fontWeight: '600', color: 'var(--text-strong)', fontSize: '0.85rem',
-        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
+        flex: 1, minWidth: 0, fontWeight: '600', color: 'var(--text-strong)',
+        fontSize: '0.9rem', lineHeight: '1.3', overflow: 'hidden',
+        display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical'
       },
+      metaRow: {
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        gap: '0.5rem', flexWrap: 'wrap'
+      },
+      metaLeft: { display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' },
       tag: {
         display: 'inline-block', background: 'var(--surface-2)', color: 'var(--primary)',
-        fontSize: '0.65rem', padding: '0.1rem 0.4rem', borderRadius: '0.2rem', fontWeight: '500'
+        fontSize: '0.64rem', padding: '0.15rem 0.45rem', fontWeight: '500'
       },
       subtext: { color: 'var(--text-subtle)', fontSize: '0.72rem' },
-      stars: { display: 'flex', gap: '0.1rem', alignItems: 'center' },
-      // bloque derecho: controles de caps o estrellas
-      right: { display: 'flex', alignItems: 'center', gap: '0.375rem', flexShrink: 0 },
+      stars: { display: 'flex', gap: '0.08rem', alignItems: 'center' },
+      controls: { display: 'flex', alignItems: 'center', gap: '0.35rem', marginLeft: 'auto' },
       capBtn: {
-        width: '28px', height: '28px', border: '1px solid var(--border)', background: 'var(--surface-2)',
-        borderRadius: '0.375rem', cursor: 'pointer', display: 'flex',
-        alignItems: 'center', justifyContent: 'center', color: 'var(--text)', flexShrink: 0
+        width: '30px', height: '30px', border: '1px solid var(--border)', background: 'var(--surface-2)',
+        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        color: 'var(--text)', flexShrink: 0
       },
-      capNum: { fontWeight: '700', fontSize: '0.9rem', color: 'var(--text-strong)', minWidth: '26px', textAlign: 'center' },
+      capNum: { fontWeight: '700', fontSize: '0.9rem', color: 'var(--text-strong)', minWidth: '28px', textAlign: 'center' },
       menuBtn: {
-        padding: '0.375rem', border: 'none', background: 'transparent',
-        cursor: 'pointer', borderRadius: '0.25rem', display: 'flex',
-        alignItems: 'center', color: 'var(--text-subtle)', flexShrink: 0
-      },
-      saveBtn: {
-        width: '28px', height: '28px', border: 'none', borderRadius: '0.375rem',
-        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+        width: '32px', height: '32px', padding: 0, border: 'none', background: 'transparent',
+        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        color: 'var(--text-muted)', flexShrink: 0, marginTop: '-0.2rem', marginRight: '-0.2rem'
       },
       editInput: {
-        width: '100%', padding: '0.3rem 0.4rem', border: '1px solid var(--primary)',
-        borderRadius: '0.3rem', fontSize: '0.8rem', background: 'var(--sunken)',
+        width: '100%', padding: '0.35rem 0.5rem', border: '1px solid var(--primary)',
+        fontSize: '0.85rem', background: 'var(--sunken)',
         color: 'var(--text)', boxSizing: 'border-box'
       },
       editSelect: {
-        width: '100%', padding: '0.3rem 0.4rem', border: '1px solid var(--primary)',
-        borderRadius: '0.3rem', fontSize: '0.75rem', background: 'var(--sunken)',
+        width: '100%', padding: '0.35rem 0.5rem', border: '1px solid var(--primary)',
+        fontSize: '0.85rem', background: 'var(--sunken)',
         color: 'var(--text)', boxSizing: 'border-box'
       },
+      editActions: { display: 'flex', gap: '0.5rem', marginTop: '0.1rem' },
+      editActionBtn: {
+        flex: 1, minHeight: '2rem', border: 'none', cursor: 'pointer',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem',
+        fontSize: '0.68rem', fontWeight: '600', letterSpacing: '0.03em', textTransform: 'uppercase'
+      }
     };
 
     return (
@@ -214,79 +221,95 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         <div style={ms.row}>
           {/* Portada */}
           <img
-            src={anime.imagen_url || 'https://placehold.co/44x62/374151/9ca3af?text=?'}
+            src={anime.imagen_url || 'https://placehold.co/48x68/374151/9ca3af?text=?'}
             alt={anime.nombre}
             style={ms.image}
             loading="lazy"
             referrerPolicy="no-referrer"
-            onError={(e) => handleImageError(e, 'https://placehold.co/44x62/374151/9ca3af?text=?')}
+            onError={(e) => handleImageError(e, 'https://placehold.co/48x68/374151/9ca3af?text=?')}
           />
 
-          {/* Info central */}
+          {/* Contenido */}
           <div style={ms.center}>
+            <div style={ms.topLine}>
+              {isEditing ? (
+                <input
+                  type="text"
+                  value={editedData.nombre}
+                  onChange={(e) => setEditedData({ ...editedData, nombre: e.target.value })}
+                  style={ms.editInput}
+                  autoFocus
+                />
+              ) : (
+                <div style={ms.name}>{anime.nombre}</div>
+              )}
+              {!isEditing && (
+                <button ref={menuButtonRef} onClick={() => setShowMenu(!showMenu)} style={ms.menuBtn} aria-label="Acciones del anime">
+                  <MoreVertical size={19} />
+                </button>
+              )}
+            </div>
+
             {isEditing ? (
               <>
-                <input type="text" value={editedData.nombre}
-                  onChange={(e) => setEditedData({ ...editedData, nombre: e.target.value })}
-                  style={ms.editInput} autoFocus />
-                <select value={editedData.tipo}
+                <select
+                  value={editedData.tipo}
                   onChange={(e) => setEditedData({ ...editedData, tipo: e.target.value })}
-                  style={ms.editSelect}>
+                  style={ms.editSelect}
+                >
                   {ANIME_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
-                <input type="number" value={editedData.capitulos_vistos}
+                <input
+                  type="number"
+                  value={editedData.capitulos_vistos}
                   onChange={(e) => setEditedData({ ...editedData, capitulos_vistos: parseInt(e.target.value) || 0 })}
-                  style={{ ...ms.editInput, marginTop: '0.15rem' }} min="0" placeholder="Caps" />
+                  style={ms.editInput}
+                  min="0"
+                  placeholder="Capítulos vistos"
+                />
+                <div style={ms.editActions}>
+                  <button
+                    onClick={handleCancelEdit}
+                    style={{ ...ms.editActionBtn, background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border)' }}
+                  >
+                    <X size={14} /> Cancelar
+                  </button>
+                  <button
+                    onClick={handleSaveEdit}
+                    style={{ ...ms.editActionBtn, background: 'var(--primary)', color: 'var(--on-primary)' }}
+                  >
+                    <Save size={14} /> Guardar
+                  </button>
+                </div>
               </>
             ) : (
-              <>
-                <div style={ms.name}>{anime.nombre}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+              <div style={ms.metaRow}>
+                <div style={ms.metaLeft}>
                   <span style={ms.tag}>{anime.tipo}</span>
-                  {(anime.estado === 'completado' || anime.estado === 'abandonado' || anime.estado === 'por_ver' || anime.estado === 'pausado') && (
+                  {!isWatching && (
                     <span style={ms.subtext}>{anime.capitulos_vistos} caps</span>
                   )}
+                  {anime.estado === 'completado' && anime.calificacion > 0 && (
+                    <div style={ms.stars}>
+                      {[1,2,3,4,5].map(n => (
+                        <Star key={n} size={12} style={{ fill: n <= anime.calificacion ? 'var(--star)' : 'none', color: n <= anime.calificacion ? 'var(--star)' : 'var(--border-strong)' }} />
+                      ))}
+                    </div>
+                  )}
                 </div>
-                {/* Estrellas para completados */}
-                {anime.estado === 'completado' && anime.calificacion > 0 && (
-                  <div style={ms.stars}>
-                    {[1,2,3,4,5].map(n => (
-                      <Star key={n} size={11} style={{ fill: n <= anime.calificacion ? 'var(--star)' : 'none', color: n <= anime.calificacion ? 'var(--star)' : 'var(--border-strong)' }} />
-                    ))}
+
+                {isWatching && (
+                  <div style={ms.controls}>
+                    <button onClick={() => handleUpdateCapitulos(-1)} style={ms.capBtn} aria-label="Restar capítulo">
+                      <ChevronDown size={17} />
+                    </button>
+                    <span style={ms.capNum}>{anime.capitulos_vistos}</span>
+                    <button onClick={() => handleUpdateCapitulos(1)} style={ms.capBtn} aria-label="Sumar capítulo">
+                      <ChevronUp size={17} />
+                    </button>
                   </div>
                 )}
-              </>
-            )}
-          </div>
-
-          {/* Controles derecha */}
-          <div style={ms.right}>
-            {isEditing ? (
-              <>
-                <button onClick={handleSaveEdit} style={{ ...ms.saveBtn, background: 'var(--success)' }}>
-                  <Save size={14} color="white" />
-                </button>
-                <button onClick={handleCancelEdit} style={{ ...ms.saveBtn, background: 'var(--danger)' }}>
-                  <X size={14} color="white" />
-                </button>
-              </>
-            ) : isWatching ? (
-              <>
-                <button onClick={() => handleUpdateCapitulos(-1)} style={ms.capBtn}>
-                  <ChevronDown size={16} />
-                </button>
-                <span style={ms.capNum}>{anime.capitulos_vistos}</span>
-                <button onClick={() => handleUpdateCapitulos(1)} style={ms.capBtn}>
-                  <ChevronUp size={16} />
-                </button>
-                <button ref={menuButtonRef} onClick={() => setShowMenu(!showMenu)} style={ms.menuBtn}>
-                  <MoreVertical size={18} />
-                </button>
-              </>
-            ) : (
-              <button ref={menuButtonRef} onClick={() => setShowMenu(!showMenu)} style={ms.menuBtn}>
-                <MoreVertical size={18} />
-              </button>
+              </div>
             )}
           </div>
         </div>

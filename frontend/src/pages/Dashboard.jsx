@@ -265,7 +265,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           <Statistics animes={animes} />
         ) : (
           <>
-            <Filters filters={filters} setFilters={setFilters} animeTypes={ANIME_TYPES} />
+            <Filters filters={filters} setFilters={setFilters} animeTypes={ANIME_TYPES} isMobile={isMobile} />
 
             {/* Botones de acción */}
             <div className="dashboard-actions">
