@@ -339,14 +339,14 @@ Acción recomendada:
 
 - Estados predeterminados.
 - Listas personalizadas y colecciones.
-- Calificaciones.
+- Calificaciones por episodio, temporada y serie, con promedio ponderado y nota privada opcional.
 - Reseñas y notas privadas.
 - Importación, exportación y sincronización.
 
 ### Calendario de estrenos
 
 - Agenda semanal y cuenta regresiva.
-- Notificaciones inteligentes.
+- Notificaciones inteligentes con deep link al servicio de streaming configurado para cada anime.
 - Vista de temporada.
 
 ### Métricas y estadísticas
@@ -354,9 +354,12 @@ Acción recomendada:
 - Panel de actividad personal.
 - Gráficos de preferencia.
 - Resumen anual y metas.
+- Promedios y evolución de calificaciones por temporada y episodio.
 
 ### Funciones sociales
 
+- Perfiles personalizables: foto, biografía, portada/color, anime favorito e insignias.
+- Niveles, XP y logros por actividad real (nunca comprables).
 - Perfiles y seguimiento de amigos.
 - Discusiones con protección anti-spoilers.
 - Recomendaciones y clubes.
@@ -366,6 +369,174 @@ Acción recomendada:
 - Apariencia y accesibilidad.
 - Widgets para pantalla de inicio.
 - Recomendaciones personalizadas e idioma.
+
+### Monetización y suscripciones
+
+- Anuncios no intrusivos con límites de frecuencia y feature flag global.
+- Plan Premium sin anuncios y con cosmética/estadísticas avanzadas.
+- Gestión de suscripción, cancelación y facturación mediante proveedor externo.
+
+## Diseño de nuevas funcionalidades solicitadas
+
+Estas funciones son posteriores a los fixes P0/P1 del plan base. Cada una debe implementarse con migraciones aditivas, feature flags y pruebas antes de habilitarla en producción.
+
+### 1. Calificaciones por episodio y temporada
+
+Objetivo:
+- Conservar `animes.calificacion` como calificación general de la serie.
+- Permitir calificar temporadas y episodios por separado, sin obligar a calificar para marcar capítulos como vistos.
+
+Alcance MVP:
+- Calificación de 1 a 5 estrellas (mismo criterio que la UI actual) para temporadas y episodios vistos.
+- "Sin calificar" se representa con `null`; no se usa 0 como ausencia de nota.
+- La calificación de temporada es independiente; el promedio de episodios se muestra como referencia, pero no sobrescribe automáticamente la nota de temporada.
+- La calificación general sigue siendo editable. Si está vacía, se puede sugerir el promedio ponderado de temporadas/episodios, pero el usuario decide si guardarlo.
+- Mientras el modelo actual solo guarda `capitulos_vistos` como contador, permitir calificar episodios dentro del rango 1..N y mostrarlos como "vistos". Al normalizar episodios, validar contra el progreso real.
+
+Modelo de datos propuesto (migración aditiva):
+- `anime_seasons`: `id`, `anime_id`, `numero`, `titulo`, `fecha_estreno`, `portada_url`, UNIQUE(`anime_id`, `numero`).
+- `anime_episodes`: `id`, `anime_id`, `temporada`, `numero`, `titulo`, `fecha_emision`, UNIQUE(`anime_id`, `temporada`, `numero`).
+- `season_ratings`: `id`, `user_id`, `anime_id`, `temporada`, `puntuacion` TINYINT 1-5, `nota` VARCHAR(500) NULL, timestamps, UNIQUE(`user_id`, `anime_id`, `temporada`).
+- `episode_ratings`: `id`, `user_id`, `anime_id`, `temporada`, `episodio`, `puntuacion` TINYINT 1-5, `nota` VARCHAR(500) NULL, timestamps, UNIQUE(`user_id`, `anime_id`, `temporada`, `episodio`).
+- Para el MVP se pueden usar `temporada`/`episodio` numéricos sin crear todavía el catálogo completo de episodios; `anime_seasons`/`anime_episodes` se agregan cuando se necesiten títulos, fechas y catálogo. Luego migrar el contador actual de capítulos sin pérdida.
+- Claves foráneas con `ON DELETE CASCADE` para `anime_id` y `user_id`; validar usuario dueño del anime y rangos permitidos de temporada/episodio.
+
+API y UI:
+- `GET /api/animes/:id/ratings`: devuelve rating general, ratings de temporadas/episodios del usuario y promedios agregados.
+- `PUT /api/animes/:id/seasons/:temporada/rating`: upsert de calificación y nota de temporada.
+- `PUT /api/animes/:id/seasons/:temporada/episodes/:episodio/rating`: upsert de calificación y nota de episodio.
+- `DELETE` sobre las mismas rutas para quitar una calificación, o `PUT` con `puntuacion: null` si se unifica el contrato.
+- UI: detalle expandible del anime con acordeón de temporadas y episodios; selector de estrellas por temporada y por episodio; acción rápida opcional al marcar un episodio como visto; en mobile, mismas acciones sin popups invasivos.
+- Estadísticas: promedio por temporada, episodios mejor/peor calificados y cantidad de calificaciones. No esconder datos básicos si el usuario no califica.
+
+Criterios de aceptación:
+- Calificar una temporada y un episodio persiste tras recargar y se muestra correctamente en desktop y mobile.
+- Cambiar o quitar una nota no afecta el progreso de capítulos ni la calificación general.
+- Un usuario no puede leer ni modificar ratings de otro usuario.
+- Los promedios se calculan solo sobre ratings existentes y se muestran como "sin datos" cuando no hay ninguno.
+- Tests unitarios/integración de validación de rango, permisos, unicidad y borrado en cascada.
+
+### 2. Notificaciones con redirección al servicio de streaming
+
+Objetivo:
+- Al tocar una notificación de nuevo episodio, abrir directamente el servicio donde el usuario está viendo ese anime.
+- Si no hay servicio configurado, abrir la ficha del anime en la app para que el usuario lo elija.
+
+Modelo de datos:
+- `streaming_services` (catálogo configurable): `id`, `slug`, `nombre`, `base_url`, `icono_url`, `activo`.
+- Preferencia de visualización por anime: `user_anime_streaming` con `user_id`, `anime_id`, `service_slug` (o `service_id`), `url_directa` NULL, `es_predeterminado`, timestamps, UNIQUE(`user_id`, `anime_id`, `service_slug`).
+- Si los animes ya son por usuario y se decide un único destino por anime, se puede simplificar a `streaming_service` + `streaming_url` en el anime. La tabla separada permite cambiar de servicio sin perder historial y prepara el caso de animes compartidos.
+- `url_directa` acepta solo `https://` (máximo 2048 caracteres), sin `javascript:`, `data:`, `file:` ni credenciales embebidas. Si no se carga URL directa, usar la URL base/búsqueda configurada del servicio; si el servicio no está en el catálogo, pedir URL directa.
+
+Flujo:
+1. En la ficha/edición del anime, sección "¿Dónde lo estás viendo?", elegir servicio y opcionalmente pegar la URL directa de la serie o del episodio.
+2. El scheduler, al notificar un estreno de un anime en `viendo`, hace join con la preferencia de streaming y arma el payload con `animeId`, `animeNombre`, `episodio`, `serviceName`, `targetUrl` y `appUrl`.
+3. Si hay `targetUrl`, el click abre esa URL. Si falta o es inválida, el payload lleva `appUrl` de la ficha del anime y un flag `needsStreamingSetup` para mostrar el prompt en la app.
+4. `frontend/public/sw-anime.js`, en `notificationclick`, cierra la notificación, sanitiza `data.targetUrl` (solo https, fallback a `appUrl`) y enfoca una pestaña existente o abre una nueva con `clients.openWindow`. Las notificaciones internas de la app usan el mismo destino.
+5. El payload Web Push no incluye tokens, emails ni secretos y debe quedar por debajo del límite del protocolo (unos 4 KB).
+
+Seguridad y bordes:
+- No hacer redirects abiertos en backend; el service worker navega directamente al destino sanitizado.
+- Si el anime fue eliminado o el link ya no es válido, caer siempre a la app, nunca a una pantalla en blanco.
+- Validar la URL también al guardarla en backend; mostrar el dominio antes de guardar una URL personalizada.
+- Documentar que un link web no abre automáticamente una app nativa; deep links nativos (app links) quedan para una fase posterior.
+
+Criterios de aceptación:
+- Con servicio y URL configurados, tocar la push de estreno abre el servicio en el navegador (o enfoca su pestaña).
+- Sin servicio configurado, abre la ficha del anime en la app y permite elegir uno.
+- Un intento de guardar `javascript:alert(1)` es rechazado y nunca llega al service worker.
+- Tests manuales en Chrome Android/desktop con push real y prueba unitaria/mock de `notificationclick` para sanitización y fallback.
+
+### 3. Perfiles personalizables, foto, niveles y logros
+
+Objetivo:
+- Convertir el perfil en un espacio personalizable sin volverlo una red social compleja en la primera iteración.
+- Dar progreso y reconocimiento por actividad real, nunca por pagar.
+
+Alcance:
+- Foto de perfil con fallback a iniciales y color.
+- Biografía corta (máximo 160 caracteres), color/portada de perfil, anime favorito e insignia destacada.
+- Nivel, XP, barra de progreso y vitrina de logros.
+- Privacidad configurable: perfil visible solo para el usuario o público; la exposición pública queda detrás de feature flag hasta tener moderación/reportes.
+- La personalización cosmética puede tener opciones Premium, pero el nivel/XP siempre se gana usando la app.
+
+Modelo de datos:
+- `user_profiles`: `user_id` único, `bio`, `avatar_url`, `banner_color`, `favorite_anime_id`, `pinned_achievement`, `visibility`, timestamps.
+- `user_stats`: `user_id` único, `xp`, `level`, `episodes_watched`, `animes_completed`, `current_streak`, `longest_streak`, `updated_at`. Los contadores se actualizan de forma transaccional; `xp`/`level` se pueden recalcular desde eventos.
+- `xp_events`: `id`, `user_id`, `event_type`, `entity_type`, `entity_id`, `xp`, `created_at`, UNIQUE(`user_id`, `event_type`, `entity_type`, `entity_id`) para idempotencia.
+- `achievements`: catálogo en código o tabla (`code`, `nombre`, `descripcion`, `icono`, `xp_reward`).
+- `user_achievements`: `user_id`, `achievement_code`, `unlocked_at`, UNIQUE(`user_id`, `achievement_code`).
+
+Reglas de XP y niveles:
+- Propuesta inicial: crear anime +5, marcar episodio visto +1 (tope 20 XP/día), completar temporada +15, completar anime +20, primera calificación de una entidad +1, reseña/nota +3, completar perfil +5.
+- Importaciones masivas y pagos/suscripciones no otorgan XP. No se puede comprar XP, niveles ni ventajas de ranking.
+- Formula simple y visible: `nivel = 1 + floor(sqrt(xp / 100))`; por ejemplo 0 XP = nivel 1, 100 XP = nivel 2, 400 XP = nivel 3. Los umbrales deben quedar en un solo módulo configurable.
+- XP y logros se otorgan en backend mediante eventos idempotentes, con topes diarios y sin doble conteo al editar/eliminar/volver a importar. Ejemplos de logros: primer anime, 100 episodios vistos, 10 animes completados, 25 calificaciones, perfil completo, racha de 30 días.
+- Mostrar en el perfil: nivel, progreso al siguiente nivel, logros desbloqueados/bloqueados y fecha de desbloqueo. No mostrar datos privados de otros usuarios.
+
+Foto de perfil:
+- Flujo: elegir archivo, recortar a cuadrado, comprimir en cliente a 512x512 WebP/JPEG de calidad ~80 (máximo 1 MB) y subir.
+- Validar en servidor MIME real (magic bytes), dimensiones, tamaño máximo (por ejemplo 2 MB) y extensión. Nunca confiar solo en el MIME del navegador.
+- Almacenamiento recomendado: Firebase Storage (ya hay Firebase Auth), ruta `avatars/{firebaseUid}/avatar-{timestamp}.webp`, con reglas de lectura/escritura por UID; guardar en MySQL solo la URL/ruta canónica. Si no se usa Firebase Storage, usar un storage de objetos persistente (S3/Cloudinary); el disco de Render es efímero y no sirve.
+- Borrar la foto anterior al reemplazarla y borrar la actual al eliminar la cuenta. Limpiar EXIF al recomprimir y mostrar fallback de iniciales si falla la carga.
+- UI: ampliar `ProfileModal` con pestañas "Perfil", "Personalización", "Logros" y "Configuración", o crear una pantalla de perfil dedicada si el modal queda chico. Reutilizar componentes `Avatar`, `LevelBadge` y `ProfileHeader` en el dropdown de usuario.
+
+Criterios de aceptación:
+- Subir una foto válida la muestra en el perfil y en el menú tras recargar; un archivo inválido o demasiado grande muestra error claro.
+- Reemplazar/eliminar la foto no deja archivos huérfanos en storage (o quedan en cola de limpieza).
+- Marcar episodios/completar animes suma XP una sola vez; recargar o reintentar no duplica eventos.
+- Alcanzar el umbral sube de nivel y desbloquea los logros correspondientes; borrar/editar animes no permite farmear XP.
+- La cuenta eliminada también elimina perfil, stats, logros y avatar.
+
+### 4. Publicidad no intrusiva y suscripciones
+
+Objetivo:
+- Monetizar sin degradar la experiencia: el plan gratuito mantiene todas las funciones principales de seguimiento y el Premium elimina publicidad y agrega extras cosméticos/estadísticas avanzadas.
+- La publicidad es opcional a nivel de configuración y debe poder apagarse globalmente en cualquier momento.
+
+Reglas de producto:
+- No usar popups, interstitials, videos con autoplay/sonido, descargas forzadas ni anuncios que tapen la navegación inferior mobile o el reproductor.
+- Máximo un bloque publicitario visible a la vez. En la primera versión, solo en Dashboard y Estadísticas.
+- Límites iniciales configurables: máximo 2 impresiones por sesión, cooldown de 10 minutos entre impresiones y ningún anuncio en login, registro, recuperación de contraseña, checkout, edición de perfil ni modales críticos.
+- Premium y prueba activa no ven anuncios ni disparan requests a la red publicitaria.
+- Nunca vender XP, niveles, rankings, exportación de datos ni funciones básicas de seguimiento. La suscripción es por comodidad y cosmética, no pay-to-win.
+- Anuncios apagados por defecto hasta tener feature flag, consentimiento y política de privacidad listos.
+
+Arquitectura de anuncios:
+- Config pública `GET /api/config/public` con `ads: { enabled, slots, maxImpressionsPerSession, cooldownSeconds, consentRequired }`; nunca devolver tokens ni datos personales.
+- Componente `AdSlot` con carga diferida después del contenido principal, altura reservada para evitar CLS, `IntersectionObserver` para impresión visible, etiqueta clara "Publicidad" y render nulo cuando `ads.enabled` es false, el usuario es Premium, está offline o no hay consentimiento.
+- Estrategia recomendada por etapas:
+  1. Empezar con anuncios propios/casas de sponsors (campañas con imagen, link, fechas, peso y activo) para controlar frecuencia, peso y privacidad sin sumar rastreadores.
+  2. Si el volumen lo justifica, evaluar una red externa (por ejemplo AdSense u otra) solo con consentimiento, iframe sandbox, CSP ajustada, sin acceso al token de la app y midiendo impacto de rendimiento. La red externa no debe poder personalizar anuncios sin opt-in.
+- Medición mínima y agregada de impresiones/clics; no compartir datos de usuario con terceros sin consentimiento. Incluir política de privacidad, de cookies y gestor de consentimiento; revisar Ley 25.326 (Argentina) y GDPR si hubiera usuarios de la UE.
+- Feature flags y límites guardados en backend (`app_settings` o env) para apagar anuncios de emergencia sin redeploy.
+
+Suscripciones:
+- Planes: Gratis y Premium mensual/anual; precios, moneda, impuestos y prueba gratuita de 7 días (opcional) configurables en backend, nunca hardcodeados en frontend.
+- Beneficios Premium propuestos: sin anuncios, más opciones de personalización de perfil (portada/color/insignias cosméticas), estadísticas avanzadas y acceso anticipado a funciones nuevas. Exportar datos y funciones básicas siempre gratis.
+- Proveedor: implementar una interfaz `BillingProvider` y comenzar con un solo proveedor. Decisión sugerida: Mercado Pago Suscripciones para Argentina o Stripe Billing para internacional; usar checkout/suscripción hosteada para que los datos de tarjeta nunca pasen por el backend propio.
+- Modelo: `plans` (`code`, `nombre`, `precio`, `moneda`, `intervalo`, `trial_days`, `activo`), `subscriptions` (`user_id`, `provider`, `provider_customer_id`, `provider_subscription_id`, `plan_code`, `status`, `current_period_start`, `current_period_end`, `cancel_at_period_end`, timestamps), `billing_events` (`provider`, `provider_event_id` único, `payload_hash`, `processed_at`) y log de auditoría.
+- Flujo: `POST /api/billing/checkout` con `plan_code` (el backend resuelve precio y crea la sesión), `POST /api/billing/portal` para gestionar/cancelar, webhook del proveedor para activar/renovar/cancelar y `GET /api/billing/me` para exponer el estado. Agregar `is_premium` en `/auth/me` y revalidar al volver del checkout, sin confiar en parámetros de la URL.
+- Estados y derechos: `trialing`/`active` dan Premium; `past_due` tiene período de gracia configurable (por ejemplo 3 días); `canceled` mantiene acceso hasta `current_period_end`; `expired` revoca Premium. Los webhooks deben ser idempotentes, verificar firma y procesarse con raw body antes de cualquier middleware que consuma el cuerpo.
+- Seguridad: no guardar datos de tarjeta, validar firma de webhook, rate limit en checkout/portal, no confiar en precios del cliente y verificar entitlement también en endpoints Premium (no solo ocultar UI). Probar en modo sandbox y con eventos duplicados.
+- Gating de anuncios: `mostrarAnuncios = ads.enabled && !user.isPremium && !trialActivo`. La lógica debe ser centralizada en un hook/contexto, no repetida por componente.
+- Legal y operación: términos y condiciones, política de reembolsos/cancelación, facturación/impuestos según proveedor, correos de recibo, soporte para disputas y proceso de reembolso manual documentado.
+
+Criterios de aceptación:
+- Con anuncios activos, un usuario gratis ve como máximo un bloque por página, dos impresiones por sesión y respeta el cooldown; nunca ve popups ni anuncios en checkout o modales críticos.
+- Premium y trial activo no ven anuncios ni se cargan recursos de anuncios; al cancelar, siguen sin anuncios hasta el fin del período.
+- Con `ads.enabled = false` no se renderiza ningún hueco ni se hace ninguna request publicitaria.
+- Upgrade activa Premium tras el webhook (y tras recargar); pago fallido aplica gracia y luego revoca; webhook duplicado no duplica eventos ni extiende el período.
+- No se puede manipular el precio desde el cliente; el acceso Premium se valida en backend.
+- Exportar datos y usar seguimiento básico siguen funcionando en el plan gratuito.
+
+Decisiones pendientes antes de implementar estas funciones:
+- Escala de calificación: 1-5 entero (recomendado para mantener consistencia) o permitir medios puntos.
+- Servicios de streaming soportados y si se aceptan URLs directas personalizadas.
+- Almacenamiento de avatares: Firebase Storage (recomendado) u otro storage de objetos.
+- Perfiles públicos desde el inicio o solo privados por ahora.
+- Proveedor de pagos, precios, moneda, prueba gratuita y política de reembolsos.
+- Anuncios propios primero o red externa desde el inicio; en ambos casos, consentimiento y límites de frecuencia.
 
 ## Plan de ejecución por fases
 
@@ -444,6 +615,34 @@ Checklist de verificación Fase 1:
    - Música.
 4. Revisar logs de Render durante las pruebas.
 
+### Fase 7: calificaciones y notificaciones con streaming
+
+1. Crear migraciones aditivas de temporadas/episodios (si se necesita catálogo) y ratings; mantener `animes.calificacion` como nota general.
+2. Implementar endpoints de rating de temporada/episodio con permisos, validación y tests de unicidad/rango/cascada.
+3. Agregar UI de calificación por temporada/episodio en detalle/card, con acción rápida móvil y estados vacíos claros.
+4. Agregar catálogo `streaming_services` y preferencia por anime; UI "¿Dónde lo estás viendo?" con validación https.
+5. Extender scheduler y payload push con `targetUrl`/fallback; actualizar `sw-anime.js` y notificaciones in-app.
+6. Probar push real y click en Android/desktop; verificar fallback sin servicio y rechazo de URLs inválidas.
+
+### Fase 8: perfiles, foto, niveles y logros
+
+1. Migración de `user_profiles`, `user_stats`, `xp_events`, `achievements` y `user_achievements`.
+2. Implementar servicio de XP/logros idempotente con topes diarios y tests; definir fórmula de niveles y catálogo inicial de logros.
+3. Configurar Firebase Storage (o storage de objetos), reglas de acceso, compresión/recorte y validación de avatar en servidor.
+4. Ampliar perfil/Configuración con pestañas o pantalla dedicada: foto, bio, portada/color, favorito, logros y progreso de nivel.
+5. Definir privacidad (privado por defecto), sanitizar textos, borrar avatar y datos de gamificación al eliminar cuenta.
+6. Probar reemplazo/borrado de avatar, anti-farmeo de XP y visualización mobile.
+
+### Fase 9: suscripciones y publicidad
+
+1. Decidir proveedor, planes, precios, moneda, prueba gratuita y política de reembolsos.
+2. Crear tablas de planes/suscripciones/eventos y `BillingProvider`; implementar checkout, portal y webhook idempotente con verificación de firma.
+3. Exponer entitlement Premium en `/auth/me` y `/api/billing/me`; agregar UI de upgrade/gestión y validar acceso Premium en backend.
+4. Probar en sandbox upgrade, renovación, pago fallido con gracia, cancelación al fin de período y webhooks duplicados.
+5. Implementar config de anuncios apagada por defecto, `AdSlot` con límites de frecuencia, consentimiento y anuncios propios/campañas.
+6. Preparar términos, privacidad, cookies/consentimiento y documentación; habilitar anuncios primero en staging.
+7. Verificar que gratis conserve funciones básicas/exportación, Premium no cargue anuncios y `ads.enabled=false` no deje huecos ni requests.
+
 ## Archivos clave a tocar
 
 - `backend/middleware/authMiddleware.js`: separar Firebase/DB, 503; vínculo legacy.
@@ -463,6 +662,24 @@ Checklist de verificación Fase 1:
 - `frontend/src/services/api.js`: sin cambios funcionales obligatorios; revisar timeout de body.
 - `frontend/public/manifest.json` y `frontend/public/sw-anime.js`: scope y actualización.
 - `README.md` y `backend/.env.example`: documentación.
+
+### Archivos estimados para las nuevas funciones
+
+- `backend/controllers/ratingController.js` (nuevo): ratings de temporada/episodio y agregados.
+- `backend/controllers/profileController.js` (nuevo): perfil, avatar y preferencias de privacidad.
+- `backend/controllers/billingController.js` (nuevo): planes, checkout, portal, webhook y entitlement.
+- `backend/services/billingProvider.js`, `backend/services/entitlements.js` (nuevos): proveedor de pagos y cálculo de Premium.
+- `backend/services/xpService.js`, `backend/services/achievementsService.js` (nuevos): XP, niveles y logros idempotentes.
+- `backend/controllers/animeController.js`: preferencia de streaming y links por anime.
+- `backend/jobs/notificationScheduler.js`: payload con targetUrl/servicio y fallback.
+- `frontend/src/components/RatingControls.jsx`, `frontend/src/components/EpisodeRatingList.jsx` (nuevos): calificaciones granulares.
+- `frontend/src/components/AvatarUploader.jsx`, `frontend/src/components/LevelBadge.jsx`, `frontend/src/components/ProfilePage.jsx` o pestañas en `ProfileModal.jsx` (nuevos/ampliados).
+- `frontend/src/components/AdSlot.jsx`, `frontend/src/components/PremiumModal.jsx` (nuevos): publicidad limitada y flujo de suscripción.
+- `frontend/src/hooks/useEntitlements.js` (nuevo): estado Premium/ads centralizado.
+- `frontend/public/sw-anime.js`: `notificationclick` con deep link sanitizado al servicio.
+- `frontend/src/components/NotificationButton.jsx`: notificaciones in-app con mismo destino que push.
+- `frontend/src/components/StreamingSourceSelector.jsx` (nuevo): elegir servicio/URL por anime.
+- Migraciones DDL nuevas para tablas de ratings, perfiles/XP, streaming y billing; actualizar `README.md` y variables de entorno del proveedor de pagos/Storage.
 
 ## Comandos de verificación
 
@@ -485,3 +702,6 @@ Verificación manual mínima:
 - Los cambios de resiliencia locales no están en producción hasta commit/push.
 - El build local falló con el script `npm run build` por permisos de `node_modules/.bin/react-scripts`; usar el comando con `node` directo o reinstalar dependencias. En CI el workflow hace `rm -rf node_modules && npm install`, por lo que no debería repetirse.
 - Si se elige la opción B de legacy, requiere configurar Firebase Admin correctamente en Render (`FIREBASE_*`) y probar generación de custom tokens.
+- Las nuevas funciones requieren backup de DB antes de migrar y pruebas en sandbox: Firebase Storage para avatares, proveedor de pagos para suscripciones y URLs de streaming validadas.
+- No habilitar anuncios ni cobros reales sin términos, política de privacidad/cookies, consentimiento y revisión de impuestos/reembolsos; mantener feature flags apagados por defecto.
+- Los scripts de terceros (red publicitaria o checkout) pueden afectar rendimiento/seguridad de la PWA: cargarlos con consentimiento, iframe sandbox/CSP cuando aplique y medir impacto antes de escala.
