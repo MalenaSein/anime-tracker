@@ -5,6 +5,7 @@ export const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001/
   .replace(/\/+$/, '');
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const REQUEST_TIMEOUT_MS = 30000;
 
 export const getToken = async (forceRefresh = false) => {
   if (auth.currentUser) {
@@ -32,7 +33,28 @@ export const apiFetch = async (path, options = {}, retried = false) => {
   const headers = { ...(options.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(`${API_URL}${path}`, { ...options, headers });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let response;
+
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...options,
+      headers,
+      signal: options.signal || controller.signal
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      const timeoutError = new Error('El servidor tardó demasiado en responder. Intentá de nuevo.');
+      timeoutError.code = 'TIMEOUT';
+      throw timeoutError;
+    }
+    const networkError = new Error('No se pudo conectar con el servidor. Intentá nuevamente en unos minutos.');
+    networkError.code = 'NETWORK_ERROR';
+    throw networkError;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   if (response.status === 401) {
     if (!retried) {
