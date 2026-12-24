@@ -83,9 +83,9 @@ const MusicPlayer = () => {
           onClick={() => setOpen(true)}
           style={{
             position: 'fixed',
-            bottom: '1rem',
-            right: '1rem',
-            zIndex: 900,
+            bottom: 'var(--music-fab-bottom, 1rem)',
+            right: 'var(--music-fab-right, 1rem)',
+            zIndex: 850,
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
@@ -123,7 +123,7 @@ const MusicPlayer = () => {
             position: 'fixed',
             left: pos.x,
             top: minimized ? pos.y : Math.min(pos.y, window.innerHeight - 340),
-            zIndex: 900,
+            zIndex: 850,
             width: Math.min(320, window.innerWidth),
             background: 'var(--surface)',
             border: '1px solid rgba(var(--primary-rgb),0.35)',

@@ -10,6 +10,8 @@ import Filters from '../components/Filters';
 import Statistics from '../components/Statistics';
 import ScheduleCalendar from '../components/ScheduleCalendar';
 import MusicPlayer from '../components/MusicPlayer';
+import MobileNav from '../components/MobileNav';
+import ProfileModal from '../components/ProfileModal';
 import { ANIME_TYPES } from '../constants/animeTypes';
 
 const Dashboard = ({ user, onLogout, onUserUpdated }) => {
@@ -22,6 +24,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [showSeasonModal, setShowSeasonModal] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentUser, setCurrentUser] = useState(user);
   const [filters, setFilters] = useState({ tipo: '', rating: '', sortBy: 'updated' });
@@ -208,7 +211,11 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   return (
     <div className="page-root">
       <div className="page-content dashboard-content">
-        <Navbar user={currentUser} onLogout={onLogout} onUserUpdated={handleUserUpdated} />
+        <Navbar
+          user={currentUser}
+          onLogout={onLogout}
+          onOpenProfile={() => setShowProfile(true)}
+        />
 
         {loadError && (
           <div role="alert" className="dashboard-alert form-error">
@@ -265,6 +272,15 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           <Statistics animes={animes} />
         ) : (
           <>
+            <div className="mobile-list-heading">
+              <span className="mobile-list-title">
+                {tabs.find((tab) => tab.id === activeTab)?.label || 'Animes'}
+              </span>
+              <span className="mobile-list-count">
+                {filteredAnimes.length} {filteredAnimes.length === 1 ? 'anime' : 'animes'}
+              </span>
+            </div>
+
             <Filters filters={filters} setFilters={setFilters} animeTypes={ANIME_TYPES} isMobile={isMobile} />
 
             {/* Botones de acción */}
@@ -371,7 +387,45 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           animes={animes}
           onSelect={addNewSeason}
         />
+
+        <ProfileModal
+          show={showProfile}
+          user={currentUser}
+          onClose={() => setShowProfile(false)}
+          onUsernameChanged={(updatedUser) => handleUserUpdated(updatedUser)}
+          onAccountDeleted={() => {
+            setShowProfile(false);
+            onLogout();
+          }}
+        />
       </div>
+
+      <MobileNav
+        user={currentUser}
+        tabs={tabs}
+        animes={animes}
+        activeTab={activeTab}
+        isListTab={isListTab}
+        showStatistics={showStatistics}
+        showSchedule={showSchedule}
+        onSelectTab={(tabId) => {
+          setActiveTab(tabId);
+          setShowStatistics(false);
+          setShowSchedule(false);
+        }}
+        onShowStatistics={() => {
+          setShowStatistics(true);
+          setShowSchedule(false);
+        }}
+        onShowSchedule={() => {
+          setShowSchedule(true);
+          setShowStatistics(false);
+          setActiveTab('');
+        }}
+        onOpenProfile={() => setShowProfile(true)}
+        onLogout={onLogout}
+      />
+
       <MusicPlayer />
     </div>
   );

@@ -23,7 +23,7 @@ export const applyTheme = (theme) => {
 };
 
 export const useTheme = () => {
-  const [theme, setTheme] = useState(getTheme);
+  const [theme, setThemeState] = useState(getTheme);
 
   useEffect(() => {
     applyTheme(theme);
@@ -32,15 +32,15 @@ export const useTheme = () => {
   useEffect(() => {
     const handleExternal = (event) => {
       if (event.detail === 'light' || event.detail === 'dark') {
-        setTheme(event.detail);
+        setThemeState(event.detail);
       }
     };
     window.addEventListener(THEME_EVENT, handleExternal);
     return () => window.removeEventListener(THEME_EVENT, handleExternal);
   }, []);
 
-  const toggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark';
+  const setTheme = (next) => {
+    if (next !== 'light' && next !== 'dark') return;
     applyTheme(next);
     try {
       localStorage.setItem('theme', next);
@@ -48,8 +48,10 @@ export const useTheme = () => {
       // ignorar cuota o modo privado
     }
     window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: next }));
-    setTheme(next);
+    setThemeState(next);
   };
 
-  return { theme, toggleTheme };
+  const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
+
+  return { theme, toggleTheme, setTheme };
 };

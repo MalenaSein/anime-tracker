@@ -1,110 +1,111 @@
-import React, { useState } from 'react';
-import { User, LogOut, Menu, X, Settings } from 'lucide-react';
-import ProfileModal from './ProfileModal';
+import React, { useEffect, useRef, useState } from 'react';
+import { User, LogOut, Settings } from 'lucide-react';
 import NotificationButton from './NotificationButton';
 import ThemeToggle from './ThemeToggle';
 
-const Navbar = ({ user, onLogout, onUserUpdated }) => {
-  const [showMobileMenu, setShowMobileMenu] = useState(false);
-  const [showProfile, setShowProfile] = useState(false);
+const Navbar = ({ user, onLogout, onOpenProfile }) => {
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const userMenuRef = useRef(null);
 
-  const handleAccountDeleted = () => {
-    setShowProfile(false);
-    onLogout();
-  };
+  useEffect(() => {
+    if (!showUserMenu) return;
+
+    const handleClickOutside = (event) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+        setShowUserMenu(false);
+      }
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setShowUserMenu(false);
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showUserMenu]);
+
+  const closeMenu = () => setShowUserMenu(false);
 
   return (
-    <>
-      <div className="navbar">
-        <div className="navbar-brand">
-          <span className="navbar-mark" aria-hidden="true" />
-          <div>
-            <h1 className="navbar-title">Anime Tracker</h1>
-            <p className="navbar-subtitle hide-mobile">Gestioná tu colección de anime</p>
-          </div>
+    <div className="navbar">
+      <div className="navbar-brand">
+        <span className="navbar-mark" aria-hidden="true" />
+        <div>
+          <h1 className="navbar-title">Anime Tracker</h1>
+          <p className="navbar-subtitle hide-mobile">Gestioná tu colección de anime</p>
         </div>
-
-        <div className="navbar-actions hide-mobile">
-          <div className="user-pill">
-            <User size={16} />
-            <span>{user.username}</span>
-          </div>
-          <NotificationButton isMobile={false} />
-          <ThemeToggle />
-          <button onClick={() => setShowProfile(true)} className="btn btn-ghost">
-            <Settings size={15} /> Perfil
-          </button>
-          <button onClick={onLogout} className="btn btn-danger navbar-logout">
-            <LogOut size={15} /> Salir
-          </button>
-        </div>
-
-        <button
-          onClick={() => setShowMobileMenu(true)}
-          className="navbar-icon-btn hide-desktop"
-          aria-label="Abrir menú"
-        >
-          <Menu size={20} />
-        </button>
       </div>
 
-      {showMobileMenu && (
-        <>
-          <div className="mobile-overlay" onClick={() => setShowMobileMenu(false)} />
-          <div className="mobile-menu">
-            <div className="mobile-menu-head">
-              <h2>Menú</h2>
-              <div className="mobile-menu-head-actions">
-                <ThemeToggle />
-                <button
-                  onClick={() => setShowMobileMenu(false)}
-                  className="icon-btn"
-                  aria-label="Cerrar menú"
-                >
-                  <X size={20} />
-                </button>
+      <div className="navbar-actions">
+        <ThemeToggle />
+
+        <div className="user-menu-wrap" ref={userMenuRef}>
+          <button
+            type="button"
+            onClick={() => setShowUserMenu((open) => !open)}
+            className="navbar-icon-btn"
+            aria-label="Menú de usuario"
+            aria-haspopup="menu"
+            aria-expanded={showUserMenu}
+          >
+            <User size={18} />
+          </button>
+
+          {showUserMenu && (
+            <div className="user-dropdown" role="menu">
+              <div className="user-dropdown-head">
+                <div className="user-dropdown-avatar">
+                  <User size={17} />
+                </div>
+                <div className="user-dropdown-user">
+                  <div className="user-dropdown-label">Perfil</div>
+                  <div className="user-dropdown-name">{user.username}</div>
+                  {user.email && (
+                    <div className="user-dropdown-email">{user.email}</div>
+                  )}
+                </div>
               </div>
+
+              <NotificationButton />
+
+              <button
+                type="button"
+                role="menuitem"
+                className="menu-item menu-item-button"
+                onClick={() => {
+                  closeMenu();
+                  onOpenProfile();
+                }}
+              >
+                <span className="menu-item-main">
+                  <Settings size={16} />
+                  <span>Configuración</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                className="menu-item menu-item-button menu-item-danger"
+                onClick={() => {
+                  closeMenu();
+                  onLogout();
+                }}
+              >
+                <span className="menu-item-main">
+                  <LogOut size={16} />
+                  <span>Cerrar sesión</span>
+                </span>
+              </button>
             </div>
-
-            <div className="mobile-menu-user">
-              <User size={18} />
-              <div>
-                <div className="mobile-menu-user-label">Usuario</div>
-                <div className="mobile-menu-username">{user.username}</div>
-              </div>
-            </div>
-
-            <button
-              onClick={() => { setShowMobileMenu(false); setShowProfile(true); }}
-              className="btn btn-ghost"
-            >
-              <Settings size={16} /> Editar perfil
-            </button>
-
-            <div>
-              <NotificationButton isMobile={false} />
-            </div>
-
-            <button
-              onClick={() => { setShowMobileMenu(false); onLogout(); }}
-              className="btn btn-danger"
-            >
-              <LogOut size={16} /> Cerrar sesión
-            </button>
-          </div>
-        </>
-      )}
-
-      <ProfileModal
-        show={showProfile}
-        user={user}
-        onClose={() => setShowProfile(false)}
-        onUsernameChanged={(updatedUser) => {
-          if (onUserUpdated) onUserUpdated(updatedUser);
-        }}
-        onAccountDeleted={handleAccountDeleted}
-      />
-    </>
+          )}
+        </div>
+      </div>
+    </div>
   );
 };
 

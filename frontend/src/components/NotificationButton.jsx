@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, BellOff, BellRing } from 'lucide-react';
+import { Bell, BellOff, BellRing, Loader2 } from 'lucide-react';
 import { apiFetch } from '../services/api';
 
 // PUBLIC_URL es /anime-tracker en GitHub Pages, '' en localhost
@@ -14,7 +14,7 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
-const NotificationButton = ({ isMobile = false }) => {
+const NotificationButton = () => {
   const [subscribed, setSubscribed] = useState(false);
   const [permission, setPermission] = useState('default');
   const [loading, setLoading] = useState(false);
@@ -140,62 +140,65 @@ const NotificationButton = ({ isMobile = false }) => {
     setSubscribed(false);
   };
 
-  if (!supported) return (
-    <div style={{ fontSize: '0.8rem', color: 'var(--text-subtle)', padding: '0.5rem' }}>
-      Tu navegador no soporta notificaciones push
-    </div>
-  );
+  if (!supported) {
+    return (
+      <div className="menu-item menu-item-static" title="Tu navegador no soporta notificaciones push">
+        <span className="menu-item-main">
+          <BellOff size={16} />
+          <span>Notificaciones</span>
+        </span>
+        <span className="menu-item-status">No disponible</span>
+      </div>
+    );
+  }
 
   const isActive = subscribed && permission === 'granted';
+  const statusLabel = loading
+    ? '...'
+    : permission === 'denied'
+      ? 'Bloqueadas'
+      : isActive
+        ? 'Activadas'
+        : 'Desactivadas';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
+    <div className="notif-menu-item">
       <button
+        type="button"
         onClick={handleToggle}
         disabled={loading || permission === 'denied'}
         title={
           permission === 'denied' ? 'Notificaciones bloqueadas en tu navegador' :
           isActive ? 'Desactivar notificaciones' : 'Activar notificaciones de episodios'
         }
-        style={{
-          display: 'flex', alignItems: 'center', gap: '0.4rem',
-          background: isActive ? 'rgba(var(--primary-rgb),0.15)' : 'transparent',
-          border: `1px solid ${permission === 'denied' ? 'var(--border-strong)' : isActive ? 'var(--primary)' : 'var(--border)'}`,
-          borderRadius: '0.5rem',
-          padding: isMobile ? '0.5rem' : '0.5rem 0.75rem',
-          color: permission === 'denied' ? 'var(--border-strong)' : isActive ? 'var(--primary)' : 'var(--text-muted)',
-          cursor: loading || permission === 'denied' ? 'not-allowed' : 'pointer',
-          fontSize: '0.8rem', fontWeight: '500',
-          transition: 'all 0.2s', whiteSpace: 'nowrap'
-        }}
+        className="menu-item menu-item-button"
       >
-        {loading ? (
-          <>
-            <span style={{
-              width: 14, height: 14, border: '2px solid var(--primary)',
-              borderTopColor: 'transparent', borderRadius: '50%',
-              display: 'inline-block', animation: 'nb-spin 0.7s linear infinite'
-            }} />
-            {!isMobile && <span>Conectando...</span>}
-          </>
-        ) : permission === 'denied' ? (
-          <><BellOff size={16} />{!isMobile && <span>Bloqueadas</span>}</>
-        ) : isActive ? (
-          <><BellRing size={16} />{!isMobile && <span>Notif. ON</span>}</>
-        ) : (
-          <><Bell size={16} />{!isMobile && <span>Notif. OFF</span>}</>
-        )}
+        <span className="menu-item-main">
+          {loading ? (
+            <Loader2 size={16} style={{ animation: 'nb-spin 0.7s linear infinite' }} />
+          ) : permission === 'denied' ? (
+            <BellOff size={16} />
+          ) : isActive ? (
+            <BellRing size={16} />
+          ) : (
+            <Bell size={16} />
+          )}
+          <span>Notificaciones</span>
+        </span>
+        <span className={`menu-item-status ${isActive ? 'is-active' : ''}`}>
+          {statusLabel}
+        </span>
       </button>
 
       {permission === 'denied' && (
-        <span style={{ fontSize: '0.7rem', color: 'var(--warning)', maxWidth: 200 }}>
-          Habilita notificaciones en config. del navegador
-        </span>
+        <div className="menu-item-message">
+          Habilitá las notificaciones desde la configuración del navegador.
+        </div>
       )}
       {errorMsg && (
-        <span style={{ fontSize: '0.7rem', color: 'var(--danger-text)', maxWidth: 220 }}>
+        <div className="menu-item-message menu-item-message-error">
           {errorMsg}
-        </span>
+        </div>
       )}
       <style>{`@keyframes nb-spin { to { transform: rotate(360deg); } }`}</style>
     </div>
