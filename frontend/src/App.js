@@ -87,13 +87,8 @@ const App = () => {
 
   if (!authReady) {
     return (
-      <div style={{
-        minHeight: '100vh', background: '#0f172a',
-        display: 'flex', alignItems: 'center', justifyContent: 'center'
-      }}>
-        <div style={{ fontSize: '1.25rem', fontWeight: '600', color: '#6366f1' }}>
-          Cargando...
-        </div>
+      <div className="page-loading">
+        <div className="page-loading-text">Cargando...</div>
       </div>
     );
   }

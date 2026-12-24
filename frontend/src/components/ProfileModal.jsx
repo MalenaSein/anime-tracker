@@ -67,64 +67,64 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
     zIndex: 1000, padding: '1rem'
   };
   const modalStyle = {
-    background: '#1f2937', borderRadius: '1rem', border: '1px solid #374151',
+    background: 'var(--surface)', borderRadius: '1rem', border: '1px solid var(--border)',
     padding: '2rem', width: '100%', maxWidth: '24rem',
-    boxShadow: '0 25px 50px -12px rgba(0,0,0,0.7)'
+    boxShadow: 'var(--shadow-md)'
   };
   const headerStyle = {
     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
     marginBottom: '1.5rem'
   };
-  const titleStyle = { color: '#f9fafb', fontWeight: '700', fontSize: '1.25rem' };
+  const titleStyle = { color: 'var(--text-strong)', fontWeight: '700', fontSize: '1.25rem' };
   const closeBtn = {
-    background: 'none', border: 'none', color: '#9ca3af',
+    background: 'none', border: 'none', color: 'var(--text-muted)',
     cursor: 'pointer', padding: '0.25rem', display: 'flex'
   };
   const inputGroup = { display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem' };
-  const label = { fontSize: '0.875rem', fontWeight: '600', color: '#e5e7eb' };
+  const label = { fontSize: '0.875rem', fontWeight: '600', color: 'var(--text)' };
   const input = {
-    width: '100%', border: '1px solid #374151', borderRadius: '0.5rem',
-    padding: '0.75rem 1rem', fontSize: '1rem', background: '#111827',
-    color: '#f9fafb', boxSizing: 'border-box'
+    width: '100%', border: '1px solid var(--border)', borderRadius: '0.5rem',
+    padding: '0.75rem 1rem', fontSize: '1rem', background: 'var(--sunken)',
+    color: 'var(--text-strong)', boxSizing: 'border-box'
   };
   const inputWithIcon = { ...input, paddingRight: '3rem' };
   const eyeBtn = {
     position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)',
-    background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280',
+    background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-subtle)',
     display: 'flex', alignItems: 'center'
   };
   const primaryBtn = {
-    width: '100%', backgroundColor: loading ? '#4b5563' : '#9333ea',
-    color: 'white', padding: '0.75rem', borderRadius: '0.5rem',
+    width: '100%', backgroundColor: loading ? 'var(--border-strong)' : 'var(--primary)',
+    color: 'var(--on-primary)', padding: '0.75rem', borderRadius: '0.5rem',
     fontWeight: '600', border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
     fontSize: '0.95rem', marginBottom: '0.75rem'
   };
   const dangerBtn = {
-    width: '100%', backgroundColor: loading ? '#4b5563' : '#dc2626',
-    color: 'white', padding: '0.75rem', borderRadius: '0.5rem',
+    width: '100%', backgroundColor: loading ? 'var(--border-strong)' : 'var(--danger)',
+    color: 'var(--on-primary)', padding: '0.75rem', borderRadius: '0.5rem',
     fontWeight: '600', border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
     fontSize: '0.95rem', marginBottom: '0.75rem'
   };
   const ghostBtn = {
-    width: '100%', backgroundColor: 'transparent', color: '#9ca3af',
+    width: '100%', backgroundColor: 'transparent', color: 'var(--text-muted)',
     padding: '0.625rem', borderRadius: '0.5rem', fontWeight: '500',
-    border: '1px solid #374151', cursor: 'pointer', fontSize: '0.875rem'
+    border: '1px solid var(--border)', cursor: 'pointer', fontSize: '0.875rem'
   };
   const menuBtnStyle = (danger = false) => ({
     width: '100%', display: 'flex', alignItems: 'center', gap: '0.75rem',
-    padding: '1rem', background: '#111827', border: '1px solid #374151',
-    borderRadius: '0.75rem', cursor: 'pointer', color: danger ? '#ef4444' : '#e5e7eb',
+    padding: '1rem', background: 'var(--sunken)', border: '1px solid var(--border)',
+    borderRadius: '0.75rem', cursor: 'pointer', color: danger ? 'var(--danger)' : 'var(--text)',
     fontSize: '0.95rem', fontWeight: '500', marginBottom: '0.75rem',
     transition: 'all 0.2s', textAlign: 'left'
   });
   const errorBox = {
-    backgroundColor: '#7f1d1d', border: '1px solid #991b1b',
-    color: '#fca5a5', padding: '0.75rem', borderRadius: '0.5rem',
+    backgroundColor: 'var(--danger-bg)', border: '1px solid var(--danger-border)',
+    color: 'var(--danger-text)', padding: '0.75rem', borderRadius: '0.5rem',
     fontSize: '0.875rem', marginBottom: '1rem'
   };
   const successBox = {
-    backgroundColor: '#064e3b', border: '1px solid #065f46',
-    color: '#6ee7b7', padding: '0.75rem', borderRadius: '0.5rem',
+    backgroundColor: 'var(--success-bg)', border: '1px solid var(--success-border)',
+    color: 'var(--success-text)', padding: '0.75rem', borderRadius: '0.5rem',
     fontSize: '0.875rem', marginBottom: '1rem', textAlign: 'center'
   };
 
@@ -138,7 +138,7 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
             <div style={headerStyle}>
               <div>
                 <div style={titleStyle}>Mi Perfil</div>
-                <div style={{ color: '#9ca3af', fontSize: '0.85rem', marginTop: '0.25rem' }}>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '0.25rem' }}>
                   @{user.username}
                 </div>
               </div>
@@ -146,10 +146,10 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
             </div>
 
             <button style={menuBtnStyle()} onClick={() => { setView('username'); setError(''); }}>
-              <Edit2 size={18} style={{ color: '#6366f1' }} />
+              <Edit2 size={18} style={{ color: 'var(--primary)' }} />
               <div>
                 <div>Cambiar nombre de usuario</div>
-                <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Actual: @{user.username}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-subtle)' }}>Actual: @{user.username}</div>
               </div>
             </button>
 
@@ -157,7 +157,7 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
               <Trash2 size={18} />
               <div>
                 <div>Eliminar cuenta</div>
-                <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Esta acción no se puede deshacer</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-subtle)' }}>Esta acción no se puede deshacer</div>
               </div>
             </button>
           </>
@@ -188,8 +188,8 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
                   required
                   minLength={3}
                   autoFocus
-                  onFocus={(e) => e.target.style.borderColor = '#6366f1'}
-                  onBlur={(e) => e.target.style.borderColor = '#374151'}
+                  onFocus={(e) => e.target.style.borderColor = 'var(--primary)'}
+                  onBlur={(e) => e.target.style.borderColor = 'var(--border)'}
                 />
               </div>
 
@@ -207,15 +207,15 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
         {view === 'delete' && (
           <>
             <div style={headerStyle}>
-              <div style={{ ...titleStyle, color: '#ef4444' }}>Eliminar Cuenta</div>
+              <div style={{ ...titleStyle, color: 'var(--danger)' }}>Eliminar Cuenta</div>
               <button onClick={() => { setView('menu'); setError(''); }} style={closeBtn}>
                 <X size={20} />
               </button>
             </div>
 
             <div style={{
-              background: '#450a0a', border: '1px solid #7f1d1d', borderRadius: '0.5rem',
-              padding: '0.75rem', marginBottom: '1rem', color: '#fca5a5', fontSize: '0.875rem',
+              background: 'var(--danger-bg)', border: '1px solid var(--danger-bg)', borderRadius: '0.5rem',
+              padding: '0.75rem', marginBottom: '1rem', color: 'var(--danger-text)', fontSize: '0.875rem',
               lineHeight: '1.5'
             }}>
               ⚠️ <strong>Atención:</strong> Esta acción eliminará permanentemente tu cuenta
@@ -237,8 +237,8 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
                       placeholder="••••••••"
                       required
                       autoFocus
-                      onFocus={(e) => e.target.style.borderColor = '#dc2626'}
-                      onBlur={(e) => e.target.style.borderColor = '#374151'}
+                      onFocus={(e) => e.target.style.borderColor = 'var(--danger)'}
+                      onBlur={(e) => e.target.style.borderColor = 'var(--border)'}
                     />
                     <button type="button" onClick={() => setShowPassword(!showPassword)} style={eyeBtn} tabIndex={-1}>
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -248,7 +248,7 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
               )}
 
               {isFirebaseUser && (
-                <div style={{ ...inputGroup, color: '#9ca3af', fontSize: '0.85rem', lineHeight: '1.5' }}>
+                <div style={{ ...inputGroup, color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: '1.5' }}>
                   Tu sesión ya está verificada. Al confirmar, se borrarán también tus datos de Firebase.
                 </div>
               )}

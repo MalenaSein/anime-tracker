@@ -127,28 +127,28 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
 
   const styles = {
     container: {
-      background: '#1f2937',
+      background: 'var(--surface)',
       borderRadius: isMobile ? '0.5rem' : '1rem',
       padding: isMobile ? '1rem' : '2rem',
-      border: '1px solid #374151',
-      boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)'
+      border: '1px solid var(--border)',
+      boxShadow: 'var(--shadow-md)'
     },
     header: {
       marginBottom: isMobile ? '1.5rem' : '2rem',
       display: 'flex',
       alignItems: 'center',
       gap: '1rem',
-      color: '#f9fafb',
+      color: 'var(--text-strong)',
       flexWrap: 'wrap'
     },
     title: {
       fontSize: isMobile ? '1.5rem' : '2rem',
       fontWeight: '700',
       margin: 0,
-      color: '#f9fafb'
+      color: 'var(--text-strong)'
     },
     subtitle: {
-      color: '#9ca3af',
+      color: 'var(--text-muted)',
       fontSize: isMobile ? '0.85rem' : '0.95rem',
       marginTop: '0.5rem'
     },
@@ -162,26 +162,26 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      background: '#111827',
+      background: 'var(--sunken)',
       borderRadius: '0.75rem',
       padding: '1rem',
-      border: '1px solid #374151'
+      border: '1px solid var(--border)'
     },
     navButton: {
-      background: '#374151',
-      border: 'none',
+      background: 'var(--surface-2)',
+      border: '1px solid var(--border)',
       borderRadius: '0.5rem',
       padding: '0.5rem',
       cursor: 'pointer',
       display: 'flex',
       alignItems: 'center',
-      color: '#e5e7eb',
+      color: 'var(--text)',
       transition: 'background-color 0.2s'
     },
     dayTitle: {
       fontSize: '1.25rem',
       fontWeight: '700',
-      color: '#f9fafb'
+      color: 'var(--text-strong)'
     },
     hoursList: {
       display: 'flex',
@@ -189,16 +189,16 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
       gap: '0.5rem'
     },
     hourCard: {
-      background: '#111827',
+      background: 'var(--sunken)',
       borderRadius: '0.5rem',
-      border: '1px solid #374151',
+      border: '1px solid var(--border)',
       padding: '0.75rem',
       cursor: 'pointer',
       transition: 'all 0.2s'
     },
     hourCardEmpty: {
       borderStyle: 'dashed',
-      borderColor: '#4b5563'
+      borderColor: 'var(--border-strong)'
     },
     hourHeader: {
       display: 'flex',
@@ -209,14 +209,14 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
     hourLabel: {
       fontSize: '1rem',
       fontWeight: '600',
-      color: '#9ca3af',
+      color: 'var(--text-muted)',
       display: 'flex',
       alignItems: 'center',
       gap: '0.5rem'
     },
     addButtonMobile: {
-      background: '#6366f1',
-      color: 'white',
+      background: 'var(--primary)',
+      color: 'var(--on-primary)',
       border: 'none',
       borderRadius: '0.375rem',
       padding: '0.375rem 0.75rem',
@@ -235,10 +235,10 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
     },
     // VERSIÓN DESKTOP
     calendarWrapper: {
-      background: '#111827',
+      background: 'var(--sunken)',
       borderRadius: '0.75rem',
       overflow: 'hidden',
-      border: '1px solid #374151',
+      border: '1px solid var(--border)',
       overflowX: 'auto'
     },
     calendarGrid: {
@@ -253,8 +253,8 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
       padding: '1rem 0.5rem',
       textAlign: 'center',
       fontWeight: '700',
-      background: '#6366f1',
-      color: 'white',
+      background: 'var(--primary)',
+      color: 'var(--on-primary)',
       fontSize: '0.9rem',
       borderRight: '1px solid rgba(255, 255, 255, 0.1)'
     },
@@ -262,9 +262,9 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
       padding: '0.75rem',
       textAlign: 'center',
       fontWeight: '600',
-      background: '#1f2937',
-      color: '#9ca3af',
-      borderBottom: '1px solid #374151',
+      background: 'var(--surface)',
+      color: 'var(--text-muted)',
+      borderBottom: '1px solid var(--border)',
       fontSize: '0.85rem',
       display: 'flex',
       alignItems: 'center',
@@ -274,24 +274,24 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
     cell: {
       minHeight: '70px',
       padding: '0.5rem',
-      borderBottom: '1px solid #374151',
-      borderRight: '1px solid #374151',
+      borderBottom: '1px solid var(--border)',
+      borderRight: '1px solid var(--border)',
       cursor: 'pointer',
       transition: 'all 0.2s ease',
       position: 'relative',
-      background: '#111827',
+      background: 'var(--sunken)',
       overflow: 'hidden',
       minWidth: 0
     },
     cellHover: {
-      background: '#1f2937',
+      background: 'var(--surface)',
       transform: 'scale(1.02)',
       zIndex: 1,
-      boxShadow: '0 4px 12px rgba(99, 102, 241, 0.2)'
+      boxShadow: 'var(--shadow-md)'
     },
     scheduleItem: {
-      background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-      color: 'white',
+      background: 'var(--primary)',
+      color: 'var(--on-primary)',
       padding: '0.5rem',
       borderRadius: '0.5rem',
       fontSize: '0.75rem',
@@ -300,7 +300,7 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: '0.25rem',
-      boxShadow: '0 2px 8px rgba(99, 102, 241, 0.3)',
+      boxShadow: 'var(--shadow-md)',
       fontWeight: '600',
       transition: 'all 0.2s ease',
       minWidth: 0,
@@ -308,7 +308,7 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
     },
     scheduleItemHover: {
       transform: 'translateY(-2px)',
-      boxShadow: '0 4px 12px rgba(99, 102, 241, 0.5)'
+      boxShadow: 'var(--shadow-md)'
     },
     scheduleTime: {
       fontSize: '0.7rem',
@@ -335,16 +335,16 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
       alignItems: 'center',
       justifyContent: 'center',
       transition: 'all 0.2s ease',
-      color: 'white'
+      color: 'var(--on-primary)'
     },
     deleteButtonHover: {
-      background: 'rgba(239, 68, 68, 0.9)',
+      background: 'var(--danger)',
       transform: 'scale(1.1)'
     },
     addButton: {
-      background: 'rgba(99, 102, 241, 0.1)',
-      border: '2px dashed #6366f1',
-      color: '#6366f1',
+      background: 'rgba(var(--primary-rgb), 0.1)',
+      border: '2px dashed var(--primary)',
+      color: 'var(--primary)',
       padding: '0.5rem',
       borderRadius: '0.5rem',
       fontSize: '0.75rem',
@@ -368,7 +368,7 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
       padding: isMobile ? '1rem' : '0'
     },
     modalContent: {
-      background: 'white',
+      background: 'var(--surface)',
       borderRadius: '0.75rem',
       padding: isMobile ? '1.25rem' : '2rem',
       maxWidth: isMobile ? '100%' : '28rem',
@@ -382,11 +382,11 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
     modalTitle: {
       fontSize: isMobile ? '1.25rem' : '1.5rem',
       fontWeight: '700',
-      color: '#1f2937',
+      color: 'var(--text-strong)',
       margin: 0
     },
     modalSubtitle: {
-      color: '#6b7280',
+      color: 'var(--text-subtle)',
       fontSize: isMobile ? '0.8rem' : '0.9rem',
       marginTop: '0.5rem',
       display: 'flex',
@@ -395,8 +395,8 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
       flexWrap: 'wrap'
     },
     notificationBadge: {
-      background: '#dbeafe',
-      color: '#1e40af',
+      background: 'var(--info-bg)',
+      color: 'var(--info)',
       padding: '0.25rem 0.75rem',
       borderRadius: '1rem',
       fontSize: '0.75rem',
@@ -413,23 +413,23 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
       display: 'block',
       fontSize: '0.875rem',
       fontWeight: '600',
-      color: '#374151',
+      color: 'var(--text-muted)',
       marginBottom: '0.5rem'
     },
     select: {
       width: '100%',
       padding: isMobile ? '0.625rem' : '0.75rem',
-      border: '2px solid #d1d5db',
+      border: '2px solid var(--border-strong)',
       borderRadius: '0.5rem',
       fontSize: isMobile ? '0.9rem' : '1rem',
       transition: 'all 0.2s',
-      background: 'white',
-      color: '#1f2937'
+      background: 'var(--surface)',
+      color: 'var(--text)'
     },
     selectFocus: {
-      borderColor: '#6366f1',
+      borderColor: 'var(--primary)',
       outline: 'none',
-      boxShadow: '0 0 0 3px rgba(99, 102, 241, 0.1)'
+      boxShadow: 'var(--shadow-md)'
     },
     buttonGroup: {
       display: 'flex',
@@ -452,24 +452,24 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
       gap: '0.5rem'
     },
     primaryButton: {
-      background: '#6366f1',
-      color: 'white'
+      background: 'var(--primary)',
+      color: 'var(--on-primary)'
     },
     primaryButtonHover: {
-      background: '#4f46e5',
+      background: 'var(--primary-hover)',
       transform: 'translateY(-2px)',
-      boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)'
+      boxShadow: 'var(--shadow-md)'
     },
     secondaryButton: {
-      background: '#e5e7eb',
-      color: '#1f2937'
+      background: 'var(--surface-2)',
+      color: 'var(--text)'
     },
     secondaryButtonHover: {
-      background: '#d1d5db'
+      background: 'var(--border-strong)'
     },
     hint: {
       fontSize: '0.75rem',
-      color: '#6b7280',
+      color: 'var(--text-subtle)',
       marginTop: '1rem',
       textAlign: 'center'
     }
@@ -529,8 +529,8 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
           <button
             onClick={() => navigateDay(-1)}
             style={styles.navButton}
-            onMouseOver={(e) => e.target.style.background = '#4b5563'}
-            onMouseOut={(e) => e.target.style.background = '#374151'}
+            onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
+            onMouseOut={(e) => e.target.style.background = 'var(--border)'}
           >
             <ChevronLeft size={24} />
           </button>
@@ -538,8 +538,8 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
           <button
             onClick={() => navigateDay(1)}
             style={styles.navButton}
-            onMouseOver={(e) => e.target.style.background = '#4b5563'}
-            onMouseOut={(e) => e.target.style.background = '#374151'}
+            onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
+            onMouseOut={(e) => e.target.style.background = 'var(--border)'}
           >
             <ChevronRight size={24} />
           </button>
@@ -567,8 +567,8 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
                   {!hasSchedules && (
                     <button
                       style={styles.addButtonMobile}
-                      onMouseOver={(e) => e.target.style.background = '#4f46e5'}
-                      onMouseOut={(e) => e.target.style.background = '#6366f1'}
+                      onMouseOver={(e) => e.target.style.background = 'var(--primary-hover)'}
+                      onMouseOut={(e) => e.target.style.background = 'var(--primary)'}
                       onClick={(e) => {
                         e.stopPropagation();
                         openAddModal(selectedDay, hour);
@@ -746,7 +746,7 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
 
           {errorMsg && (
             <div style={{ 
-              background: '#fee2e2', color: '#dc2626', borderRadius: '0.5rem',
+              background: 'var(--danger-bg)', color: 'var(--danger)', borderRadius: '0.5rem',
               padding: '0.75rem', marginBottom: '1rem', fontSize: '0.875rem', fontWeight: '500'
             }}>
               ⚠️ {errorMsg}
@@ -800,7 +800,7 @@ const ScheduleCalendar = ({ animes, onUpdateSchedule }) => {
   return (
     <div style={styles.container}>
       <div style={styles.header}>
-        <Clock size={isMobile ? 32 : 40} color="#6366f1" />
+        <Clock size={isMobile ? 32 : 40} color="var(--primary)" />
         <div style={{ flex: 1 }}>
           <h1 style={styles.title}>Calendario de Emisión</h1>
           <p style={styles.subtitle}>

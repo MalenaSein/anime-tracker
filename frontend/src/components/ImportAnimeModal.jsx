@@ -100,26 +100,26 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
       zIndex: 1000, padding: '1rem'
     },
     modal: {
-      background: '#1f2937', borderRadius: '0.75rem', border: '1px solid #374151',
+      background: 'var(--surface)', borderRadius: '0.75rem', border: '1px solid var(--border)',
       padding: '1.5rem', width: '100%', maxWidth: '36rem', maxHeight: '90vh',
-      overflowY: 'auto', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.7)'
+      overflowY: 'auto', boxShadow: 'var(--shadow-md)'
     },
     header: {
       display: 'flex', justifyContent: 'space-between', alignItems: 'center',
       marginBottom: '1rem'
     },
-    title: { color: '#f9fafb', fontSize: '1.25rem', fontWeight: '700', margin: 0 },
+    title: { color: 'var(--text-strong)', fontSize: '1.25rem', fontWeight: '700', margin: 0 },
     closeButton: {
-      background: 'none', border: 'none', color: '#9ca3af',
+      background: 'none', border: 'none', color: 'var(--text-muted)',
       cursor: 'pointer', display: 'flex', padding: '0.25rem'
     },
     label: {
-      display: 'block', color: '#e5e7eb', fontSize: '0.875rem',
+      display: 'block', color: 'var(--text)', fontSize: '0.875rem',
       fontWeight: '600', marginBottom: '0.5rem'
     },
     textarea: {
       width: '100%', minHeight: '12rem', boxSizing: 'border-box',
-      background: '#111827', color: '#e5e7eb', border: '1px solid #374151',
+      background: 'var(--sunken)', color: 'var(--text)', border: '1px solid var(--border)',
       borderRadius: '0.5rem', padding: '0.75rem', fontSize: '0.8rem',
       fontFamily: 'monospace', resize: 'vertical'
     },
@@ -129,34 +129,34 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
     },
     fileLabel: {
       display: 'inline-flex', alignItems: 'center', gap: '0.4rem',
-      background: '#374151', color: '#e5e7eb', padding: '0.5rem 0.75rem',
+      background: 'var(--surface-2)', color: 'var(--text)', padding: '0.5rem 0.75rem',
       borderRadius: '0.5rem', cursor: 'pointer', fontSize: '0.85rem', fontWeight: '500'
     },
-    fileName: { color: '#9ca3af', fontSize: '0.8rem' },
-    hint: { color: '#6b7280', fontSize: '0.78rem', lineHeight: '1.5', marginTop: '0.5rem' },
+    fileName: { color: 'var(--text-muted)', fontSize: '0.8rem' },
+    hint: { color: 'var(--text-subtle)', fontSize: '0.78rem', lineHeight: '1.5', marginTop: '0.5rem' },
     replaceRow: {
       display: 'flex', alignItems: 'flex-start', gap: '0.5rem',
-      marginTop: '0.9rem', padding: '0.75rem', background: '#111827',
-      border: '1px solid #7f1d1d', borderRadius: '0.5rem',
-      color: '#fca5a5', fontSize: '0.82rem', lineHeight: '1.5'
+      marginTop: '0.9rem', padding: '0.75rem', background: 'var(--sunken)',
+      border: '1px solid var(--danger-bg)', borderRadius: '0.5rem',
+      color: 'var(--danger-text)', fontSize: '0.82rem', lineHeight: '1.5'
     },
     error: {
-      background: '#7f1d1d', border: '1px solid #991b1b', color: '#fca5a5',
+      background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', color: 'var(--danger-text)',
       padding: '0.75rem', borderRadius: '0.5rem', fontSize: '0.85rem', marginTop: '0.75rem'
     },
     success: {
-      background: '#064e3b', border: '1px solid #065f46', color: '#6ee7b7',
+      background: 'var(--success-bg)', border: '1px solid var(--success-border)', color: 'var(--success-text)',
       padding: '0.75rem', borderRadius: '0.5rem', fontSize: '0.85rem', marginTop: '0.75rem'
     },
     actions: { display: 'flex', gap: '0.75rem', marginTop: '1.25rem', flexWrap: 'wrap' },
     primary: {
-      flex: 1, minWidth: '10rem', background: importing ? '#4b5563' : '#6366f1',
-      color: 'white', border: 'none', borderRadius: '0.5rem', padding: '0.75rem',
+      flex: 1, minWidth: '10rem', background: importing ? 'var(--border-strong)' : 'var(--primary)',
+      color: 'var(--on-primary)', border: 'none', borderRadius: '0.5rem', padding: '0.75rem',
       fontWeight: '600', cursor: importing ? 'not-allowed' : 'pointer'
     },
     secondary: {
-      flex: 1, minWidth: '8rem', background: 'transparent', color: '#9ca3af',
-      border: '1px solid #374151', borderRadius: '0.5rem', padding: '0.75rem',
+      flex: 1, minWidth: '8rem', background: 'transparent', color: 'var(--text-muted)',
+      border: '1px solid var(--border)', borderRadius: '0.5rem', padding: '0.75rem',
       fontWeight: '500', cursor: 'pointer'
     }
   };

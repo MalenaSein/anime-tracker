@@ -30,10 +30,10 @@ const Statistics = ({ animes }) => {
       marginBottom: '2rem'
     },
     card: {
-      background: '#1f2937',
+      background: 'var(--surface)',
       borderRadius: '0.75rem',
       padding: '1.5rem',
-      border: '1px solid #374151'
+      border: '1px solid var(--border)'
     },
     cardHeader: {
       display: 'flex',
@@ -44,17 +44,17 @@ const Statistics = ({ animes }) => {
     cardTitle: {
       fontSize: '0.95rem',
       fontWeight: '500',
-      color: '#9ca3af'
+      color: 'var(--text-muted)'
     },
     statNumber: {
       fontSize: '2.5rem',
       fontWeight: '700',
-      color: '#f9fafb',
+      color: 'var(--text-strong)',
       lineHeight: 1
     },
     statLabel: {
       fontSize: '0.875rem',
-      color: '#6b7280',
+      color: 'var(--text-subtle)',
       marginTop: '0.5rem'
     },
     typeList: {
@@ -69,11 +69,11 @@ const Statistics = ({ animes }) => {
     },
     typeName: {
       fontSize: '0.875rem',
-      color: '#e5e7eb'
+      color: 'var(--text)'
     },
     typeCount: {
-      background: '#374151',
-      color: '#c7d2fe',
+      background: 'var(--surface-2)',
+      color: 'var(--primary)',
       padding: '0.25rem 0.75rem',
       borderRadius: '1rem',
       fontSize: '0.875rem',
@@ -85,7 +85,7 @@ const Statistics = ({ animes }) => {
     <div style={styles.container}>
       <div style={styles.card}>
         <div style={styles.cardHeader}>
-          <TrendingUp size={24} style={{ color: '#6366f1' }} />
+          <TrendingUp size={24} style={{ color: 'var(--primary)' }} />
           <span style={styles.cardTitle}>Episodios Totales</span>
         </div>
         <div style={styles.statNumber}>{totalEpisodes}</div>
@@ -94,7 +94,7 @@ const Statistics = ({ animes }) => {
 
       <div style={styles.card}>
         <div style={styles.cardHeader}>
-          <Award size={24} style={{ color: '#10b981' }} />
+          <Award size={24} style={{ color: 'var(--success)' }} />
           <span style={styles.cardTitle}>Completados</span>
         </div>
         <div style={styles.statNumber}>{completedAnimes}</div>
@@ -103,7 +103,7 @@ const Statistics = ({ animes }) => {
 
       <div style={styles.card}>
         <div style={styles.cardHeader}>
-          <Star size={24} style={{ color: '#fbbf24' }} />
+          <Star size={24} style={{ color: 'var(--star)' }} />
           <span style={styles.cardTitle}>Rating Promedio</span>
         </div>
         <div style={styles.statNumber}>{avgRating || '0.0'}</div>
@@ -112,7 +112,7 @@ const Statistics = ({ animes }) => {
 
       <div style={styles.card}>
         <div style={styles.cardHeader}>
-          <BarChart3 size={24} style={{ color: '#8b5cf6' }} />
+          <BarChart3 size={24} style={{ color: 'var(--primary)' }} />
           <span style={styles.cardTitle}>Top Tipos</span>
         </div>
         <div style={styles.typeList}>
@@ -122,7 +122,7 @@ const Statistics = ({ animes }) => {
               <span style={styles.typeCount}>{count}</span>
             </div>
           )) : (
-            <span style={{ color: '#6b7280', fontSize: '0.875rem' }}>
+            <span style={{ color: 'var(--text-subtle)', fontSize: '0.875rem' }}>
               Sin datos
             </span>
           )}

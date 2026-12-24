@@ -89,20 +89,20 @@ const MusicPlayer = () => {
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
-            background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
-            border: '1px solid rgba(99,102,241,0.4)',
+            background: 'var(--surface)',
+            border: '1px solid rgba(var(--primary-rgb),0.4)',
             borderRadius: '2rem',
             padding: '0.6rem 1.1rem',
-            color: '#a5b4fc',
+            color: 'var(--primary)',
             cursor: 'pointer',
             fontSize: '0.85rem',
             fontWeight: '600',
-            boxShadow: '0 4px 24px rgba(99,102,241,0.3)',
+            boxShadow: 'var(--shadow-md)',
             transition: 'all 0.2s',
             letterSpacing: '0.03em',
           }}
-          onMouseOver={e => e.currentTarget.style.boxShadow = '0 4px 32px rgba(99,102,241,0.5)'}
-          onMouseOut={e => e.currentTarget.style.boxShadow = '0 4px 24px rgba(99,102,241,0.3)'}
+          onMouseOver={e => e.currentTarget.style.boxShadow = '0 4px 32px rgba(var(--primary-rgb),0.5)'}
+          onMouseOut={e => e.currentTarget.style.boxShadow = '0 4px 24px rgba(var(--primary-rgb),0.3)'}
         >
           <Music2 size={16} style={{ animation: 'music-pulse 2s ease-in-out infinite' }} />
           <span>Música</span>
@@ -125,10 +125,10 @@ const MusicPlayer = () => {
             top: minimized ? pos.y : Math.min(pos.y, window.innerHeight - 340),
             zIndex: 9999,
             width: Math.min(320, window.innerWidth),
-            background: 'linear-gradient(160deg, #0f0c29 0%, #1a1740 50%, #0f172a 100%)',
-            border: '1px solid rgba(99,102,241,0.35)',
+            background: 'var(--surface)',
+            border: '1px solid rgba(var(--primary-rgb),0.35)',
             borderRadius: '1rem',
-            boxShadow: '0 8px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(99,102,241,0.1)',
+            boxShadow: 'var(--shadow-md)',
             overflow: 'hidden',
             userSelect: 'none',
           }}
@@ -143,28 +143,28 @@ const MusicPlayer = () => {
               gap: '0.5rem',
               padding: '0.6rem 0.75rem',
               cursor: dragging ? 'grabbing' : 'grab',
-              background: 'rgba(99,102,241,0.08)',
-              borderBottom: minimized ? 'none' : '1px solid rgba(99,102,241,0.15)',
+              background: 'rgba(var(--primary-rgb),0.08)',
+              borderBottom: minimized ? 'none' : '1px solid rgba(var(--primary-rgb),0.15)',
             }}
           >
-            <GripVertical size={14} style={{ color: '#6366f1', flexShrink: 0 }} />
-            <Music2 size={14} style={{ color: '#a5b4fc', flexShrink: 0 }} />
+            <GripVertical size={14} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+            <Music2 size={14} style={{ color: 'var(--primary)', flexShrink: 0 }} />
             <span style={{
-              flex: 1, color: '#c7d2fe', fontSize: '0.8rem', fontWeight: '600',
+              flex: 1, color: 'var(--primary)', fontSize: '0.8rem', fontWeight: '600',
               letterSpacing: '0.05em', textTransform: 'uppercase'
             }}>
               Mi Playlist
             </span>
             <button
               onClick={() => setMinimized(m => !m)}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', padding: '0.15rem', display: 'flex' }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', padding: '0.15rem', display: 'flex' }}
               title={minimized ? 'Expandir' : 'Minimizar'}
             >
               {minimized ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
             <button
               onClick={() => setOpen(false)}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6366f1', padding: '0.15rem', display: 'flex' }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', padding: '0.15rem', display: 'flex' }}
               title="Cerrar"
             >
               <X size={16} />

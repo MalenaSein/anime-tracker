@@ -9,11 +9,11 @@ const Filters = ({ filters, setFilters, animeTypes }) => {
 
   const styles = {
     container: {
-      background: '#1f2937',
+      background: 'var(--surface)',
       borderRadius: '0.75rem',
       padding: '1rem',
       marginBottom: '1.5rem',
-      border: '1px solid #374151'
+      border: '1px solid var(--border)'
     },
     header: {
       display: 'flex',
@@ -26,18 +26,18 @@ const Filters = ({ filters, setFilters, animeTypes }) => {
       alignItems: 'center',
       gap: '0.5rem',
       fontWeight: '600',
-      color: '#e5e7eb',
+      color: 'var(--text)',
       fontSize: '0.95rem'
     },
     toggleButton: {
-      background: '#374151',
+      background: 'var(--surface-2)',
       border: 'none',
       borderRadius: '0.375rem',
       padding: '0.5rem 1rem',
       cursor: 'pointer',
       fontSize: '0.875rem',
       fontWeight: '500',
-      color: '#e5e7eb',
+      color: 'var(--text)',
       transition: 'background-color 0.2s'
     },
     filtersGrid: {
@@ -53,20 +53,20 @@ const Filters = ({ filters, setFilters, animeTypes }) => {
     label: {
       fontSize: '0.875rem',
       fontWeight: '500',
-      color: '#9ca3af'
+      color: 'var(--text-muted)'
     },
     select: {
       width: '100%',
       padding: '0.5rem',
-      border: '1px solid #374151',
+      border: '1px solid var(--border)',
       borderRadius: '0.375rem',
       fontSize: '0.875rem',
-      background: '#111827',
-      color: '#e5e7eb'
+      background: 'var(--sunken)',
+      color: 'var(--text)'
     },
     clearButton: {
-      background: '#dc2626',
-      color: 'white',
+      background: 'var(--danger)',
+      color: 'var(--on-primary)',
       border: 'none',
       borderRadius: '0.375rem',
       padding: '0.5rem 1rem',
@@ -87,8 +87,8 @@ const Filters = ({ filters, setFilters, animeTypes }) => {
         <button
           onClick={() => setShowFilters(!showFilters)}
           style={styles.toggleButton}
-          onMouseOver={(e) => e.target.style.background = '#4b5563'}
-          onMouseOut={(e) => e.target.style.background = '#374151'}
+          onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
+          onMouseOut={(e) => e.target.style.background = 'var(--border)'}
         >
           {showFilters ? 'Ocultar' : 'Mostrar'}
         </button>
@@ -146,8 +146,8 @@ const Filters = ({ filters, setFilters, animeTypes }) => {
             <button
               onClick={() => setFilters({ tipo: '', rating: '', sortBy: 'updated' })}
               style={styles.clearButton}
-              onMouseOver={(e) => e.target.style.background = '#b91c1c'}
-              onMouseOut={(e) => e.target.style.background = '#dc2626'}
+              onMouseOver={(e) => e.target.style.background = 'var(--danger-hover)'}
+              onMouseOut={(e) => e.target.style.background = 'var(--danger)'}
             >
               Limpiar
             </button>

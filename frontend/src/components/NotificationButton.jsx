@@ -141,7 +141,7 @@ const NotificationButton = ({ isMobile = false }) => {
   };
 
   if (!supported) return (
-    <div style={{ fontSize: '0.8rem', color: '#6b7280', padding: '0.5rem' }}>
+    <div style={{ fontSize: '0.8rem', color: 'var(--text-subtle)', padding: '0.5rem' }}>
       Tu navegador no soporta notificaciones push
     </div>
   );
@@ -159,11 +159,11 @@ const NotificationButton = ({ isMobile = false }) => {
         }
         style={{
           display: 'flex', alignItems: 'center', gap: '0.4rem',
-          background: isActive ? 'rgba(99,102,241,0.15)' : 'transparent',
-          border: `1px solid ${permission === 'denied' ? '#4b5563' : isActive ? '#6366f1' : '#374151'}`,
+          background: isActive ? 'rgba(var(--primary-rgb),0.15)' : 'transparent',
+          border: `1px solid ${permission === 'denied' ? 'var(--border-strong)' : isActive ? 'var(--primary)' : 'var(--border)'}`,
           borderRadius: '0.5rem',
           padding: isMobile ? '0.5rem' : '0.5rem 0.75rem',
-          color: permission === 'denied' ? '#4b5563' : isActive ? '#818cf8' : '#9ca3af',
+          color: permission === 'denied' ? 'var(--border-strong)' : isActive ? 'var(--primary)' : 'var(--text-muted)',
           cursor: loading || permission === 'denied' ? 'not-allowed' : 'pointer',
           fontSize: '0.8rem', fontWeight: '500',
           transition: 'all 0.2s', whiteSpace: 'nowrap'
@@ -172,7 +172,7 @@ const NotificationButton = ({ isMobile = false }) => {
         {loading ? (
           <>
             <span style={{
-              width: 14, height: 14, border: '2px solid #6366f1',
+              width: 14, height: 14, border: '2px solid var(--primary)',
               borderTopColor: 'transparent', borderRadius: '50%',
               display: 'inline-block', animation: 'nb-spin 0.7s linear infinite'
             }} />
@@ -188,12 +188,12 @@ const NotificationButton = ({ isMobile = false }) => {
       </button>
 
       {permission === 'denied' && (
-        <span style={{ fontSize: '0.7rem', color: '#f59e0b', maxWidth: 200 }}>
+        <span style={{ fontSize: '0.7rem', color: 'var(--warning)', maxWidth: 200 }}>
           Habilita notificaciones en config. del navegador
         </span>
       )}
       {errorMsg && (
-        <span style={{ fontSize: '0.7rem', color: '#f87171', maxWidth: 220 }}>
+        <span style={{ fontSize: '0.7rem', color: 'var(--danger-text)', maxWidth: 220 }}>
           {errorMsg}
         </span>
       )}

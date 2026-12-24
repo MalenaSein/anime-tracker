@@ -15,7 +15,7 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
       zIndex: 50
     },
     modal: {
-      background: 'white',
+      background: 'var(--surface)',
       borderRadius: '0.5rem',
       padding: '1.5rem',
       maxWidth: '28rem',
@@ -28,10 +28,10 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
       fontSize: '1.5rem',
       fontWeight: 'bold',
       marginBottom: '1rem',
-      color: '#1f2937'
+      color: 'var(--text-strong)'
     },
     emptyMessage: {
-      color: '#6b7280',
+      color: 'var(--text-subtle)',
       textAlign: 'center',
       padding: '2rem 0'
     },
@@ -44,25 +44,26 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
       width: '100%',
       textAlign: 'left',
       padding: '0.75rem',
-      border: '1px solid #d1d5db',
+      border: '1px solid var(--border-strong)',
       borderRadius: '0.5rem',
-      background: 'white',
+      background: 'var(--surface)',
       cursor: 'pointer',
       transition: 'all 0.2s'
     },
     animeName: {
       fontWeight: '600',
-      color: '#1f2937',
+      color: 'var(--text)',
       marginBottom: '0.25rem'
     },
     animeType: {
       fontSize: '0.875rem',
-      color: '#6b7280'
+      color: 'var(--text-subtle)'
     },
     closeButton: {
       width: '100%',
       marginTop: '1rem',
-      background: '#e5e7eb',
+      background: 'var(--surface-2)',
+      color: 'var(--text)',
       padding: '0.5rem 1rem',
       borderRadius: '0.5rem',
       border: 'none',
@@ -89,12 +90,12 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
                 onClick={() => onSelect(anime.id)}
                 style={styles.animeButton}
                 onMouseOver={(e) => {
-                  e.currentTarget.style.background = '#faf5ff';
-                  e.currentTarget.style.borderColor = '#d8b4fe';
+                  e.currentTarget.style.background = 'var(--surface-2)';
+                  e.currentTarget.style.borderColor = 'var(--primary)';
                 }}
                 onMouseOut={(e) => {
-                  e.currentTarget.style.background = 'white';
-                  e.currentTarget.style.borderColor = '#d1d5db';
+                  e.currentTarget.style.background = 'var(--surface)';
+                  e.currentTarget.style.borderColor = 'var(--border-strong)';
                 }}
               >
                 <div style={styles.animeName}>{anime.nombre}</div>
@@ -107,8 +108,8 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
         <button
           onClick={onClose}
           style={styles.closeButton}
-          onMouseOver={(e) => e.target.style.background = '#d1d5db'}
-          onMouseOut={(e) => e.target.style.background = '#e5e7eb'}
+          onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
+          onMouseOut={(e) => e.target.style.background = 'var(--text)'}
         >
           Cancelar
         </button>

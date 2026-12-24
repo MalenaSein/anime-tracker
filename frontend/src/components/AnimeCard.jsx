@@ -161,51 +161,51 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     const ms = {
       row: {
         display: 'flex', alignItems: 'center', gap: '0.625rem',
-        padding: '0.625rem 0.75rem', borderBottom: '1px solid #374151',
-        background: '#1f2937', minHeight: '72px'
+        padding: '0.625rem 0.75rem', borderBottom: '1px solid var(--border)',
+        background: 'var(--surface)', minHeight: '72px'
       },
       image: {
         width: '44px', height: '62px', objectFit: 'cover',
-        borderRadius: '0.375rem', border: '1px solid #374151', flexShrink: 0
+        borderRadius: '0.375rem', border: '1px solid var(--border)', flexShrink: 0
       },
       // bloque central que ocupa todo el espacio disponible
       center: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.2rem' },
       name: {
-        fontWeight: '600', color: '#f9fafb', fontSize: '0.85rem',
+        fontWeight: '600', color: 'var(--text-strong)', fontSize: '0.85rem',
         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
       },
       tag: {
-        display: 'inline-block', background: '#374151', color: '#c7d2fe',
+        display: 'inline-block', background: 'var(--surface-2)', color: 'var(--primary)',
         fontSize: '0.65rem', padding: '0.1rem 0.4rem', borderRadius: '0.2rem', fontWeight: '500'
       },
-      subtext: { color: '#6b7280', fontSize: '0.72rem' },
+      subtext: { color: 'var(--text-subtle)', fontSize: '0.72rem' },
       stars: { display: 'flex', gap: '0.1rem', alignItems: 'center' },
       // bloque derecho: controles de caps o estrellas
       right: { display: 'flex', alignItems: 'center', gap: '0.375rem', flexShrink: 0 },
       capBtn: {
-        width: '28px', height: '28px', border: 'none', background: '#374151',
+        width: '28px', height: '28px', border: '1px solid var(--border)', background: 'var(--surface-2)',
         borderRadius: '0.375rem', cursor: 'pointer', display: 'flex',
-        alignItems: 'center', justifyContent: 'center', color: '#e5e7eb', flexShrink: 0
+        alignItems: 'center', justifyContent: 'center', color: 'var(--text)', flexShrink: 0
       },
-      capNum: { fontWeight: '700', fontSize: '0.9rem', color: '#f9fafb', minWidth: '26px', textAlign: 'center' },
+      capNum: { fontWeight: '700', fontSize: '0.9rem', color: 'var(--text-strong)', minWidth: '26px', textAlign: 'center' },
       menuBtn: {
         padding: '0.375rem', border: 'none', background: 'transparent',
         cursor: 'pointer', borderRadius: '0.25rem', display: 'flex',
-        alignItems: 'center', color: '#6b7280', flexShrink: 0
+        alignItems: 'center', color: 'var(--text-subtle)', flexShrink: 0
       },
       saveBtn: {
         width: '28px', height: '28px', border: 'none', borderRadius: '0.375rem',
         cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
       },
       editInput: {
-        width: '100%', padding: '0.3rem 0.4rem', border: '1px solid #6366f1',
-        borderRadius: '0.3rem', fontSize: '0.8rem', background: '#111827',
-        color: '#e5e7eb', boxSizing: 'border-box'
+        width: '100%', padding: '0.3rem 0.4rem', border: '1px solid var(--primary)',
+        borderRadius: '0.3rem', fontSize: '0.8rem', background: 'var(--sunken)',
+        color: 'var(--text)', boxSizing: 'border-box'
       },
       editSelect: {
-        width: '100%', padding: '0.3rem 0.4rem', border: '1px solid #6366f1',
-        borderRadius: '0.3rem', fontSize: '0.75rem', background: '#111827',
-        color: '#e5e7eb', boxSizing: 'border-box'
+        width: '100%', padding: '0.3rem 0.4rem', border: '1px solid var(--primary)',
+        borderRadius: '0.3rem', fontSize: '0.75rem', background: 'var(--sunken)',
+        color: 'var(--text)', boxSizing: 'border-box'
       },
     };
 
@@ -251,7 +251,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                 {anime.estado === 'completado' && anime.calificacion > 0 && (
                   <div style={ms.stars}>
                     {[1,2,3,4,5].map(n => (
-                      <Star key={n} size={11} style={{ fill: n <= anime.calificacion ? '#facc15' : 'none', color: n <= anime.calificacion ? '#facc15' : '#4b5563' }} />
+                      <Star key={n} size={11} style={{ fill: n <= anime.calificacion ? 'var(--star)' : 'none', color: n <= anime.calificacion ? 'var(--star)' : 'var(--border-strong)' }} />
                     ))}
                   </div>
                 )}
@@ -263,10 +263,10 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
           <div style={ms.right}>
             {isEditing ? (
               <>
-                <button onClick={handleSaveEdit} style={{ ...ms.saveBtn, background: '#10b981' }}>
+                <button onClick={handleSaveEdit} style={{ ...ms.saveBtn, background: 'var(--success)' }}>
                   <Save size={14} color="white" />
                 </button>
-                <button onClick={handleCancelEdit} style={{ ...ms.saveBtn, background: '#ef4444' }}>
+                <button onClick={handleCancelEdit} style={{ ...ms.saveBtn, background: 'var(--danger)' }}>
                   <X size={14} color="white" />
                 </button>
               </>
@@ -294,84 +294,84 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         {/* Menú desplegable — igual que antes */}
         {showMenu && (
           <div ref={menuRef} style={{
-            ...getMenuPosition(), background: '#1f2937', border: '1px solid #374151',
-            borderRadius: '0.5rem', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.5)',
+            ...getMenuPosition(), background: 'var(--surface)', border: '1px solid var(--border)',
+            borderRadius: '0.5rem', boxShadow: 'var(--shadow-md)',
             zIndex: 9999, minWidth: '200px'
           }}>
             {canEdit && (
               <button onClick={() => handleMenuAction(() => setIsEditing(true))}
-                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: '#1f2937', color: '#e5e7eb', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', borderTopLeftRadius: '0.5rem', borderTopRightRadius: '0.5rem' }}
-                onMouseOver={(e) => e.currentTarget.style.background = '#374151'}
-                onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', borderTopLeftRadius: '0.5rem', borderTopRightRadius: '0.5rem' }}
+                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
+                onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                 <Edit2 size={16} /> Editar
               </button>
             )}
             {anime.estado !== 'por_ver' && (
               <button onClick={() => window.open(`https://www.google.com/search?q=${encodeURIComponent(anime.nombre + ' anime')}`, '_blank')}
-                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: '#1f2937', color: '#e5e7eb', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-                onMouseOver={(e) => e.currentTarget.style.background = '#374151'}
-                onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
+                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
+                onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                 🔍 Buscar en Google
               </button>
             )}
             {isWatching && (
               <>
                 <button onClick={() => handleMenuAction(() => setShowRating(true))}
-                  style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: '#1f2937', color: '#e5e7eb', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-                  onMouseOver={(e) => e.currentTarget.style.background = '#374151'}
-                  onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+                  style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
+                  onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
+                  onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                   <Check size={16} /> Finalizado
                 </button>
                 <button onClick={() => handleMenuAction(() => handleChangeEstado('abandonado'))}
-                  style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: '#1f2937', color: '#f59e0b', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-                  onMouseOver={(e) => e.currentTarget.style.background = '#374151'}
-                  onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+                  style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--warning)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
+                  onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
+                  onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                   <Trash2 size={16} /> Abandonar
                 </button>
                 <button onClick={() => handleMenuAction(() => handleChangeEstado('pausado'))}
-                  style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: '#1f2937', color: '#eab308', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-                  onMouseOver={(e) => e.currentTarget.style.background = '#374151'}
-                  onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+                  style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--warning)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
+                  onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
+                  onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                   <PauseCircle size={16} /> Pausar
                 </button>
               </>
             )}
             {anime.estado === 'pausado' && (
               <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo'))}
-                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: '#1f2937', color: '#10b981', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-                onMouseOver={(e) => e.currentTarget.style.background = '#374151'}
-                onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--success)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
+                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
+                onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                 <PlayCircle size={16} /> Reanudar
               </button>
             )}
             {anime.estado === 'completado' && (
               <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo', 0))}
-                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: '#1f2937', color: '#e5e7eb', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-                onMouseOver={(e) => e.currentTarget.style.background = '#374151'}
-                onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
+                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
+                onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                 <PlayCircle size={16} /> Nueva Temporada
               </button>
             )}
             {anime.estado === 'abandonado' && (
               <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo'))}
-                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: '#1f2937', color: '#e5e7eb', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-                onMouseOver={(e) => e.currentTarget.style.background = '#374151'}
-                onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
+                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
+                onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                 <PlayCircle size={16} /> Retomar
               </button>
             )}
             {anime.estado === 'por_ver' && (
               <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo'))}
-                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: '#1f2937', color: '#10b981', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-                onMouseOver={(e) => e.currentTarget.style.background = '#374151'}
-                onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--success)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
+                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
+                onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                 <PlayCircle size={16} /> Empezar a ver
               </button>
             )}
             <button onClick={() => handleMenuAction(handleDelete)}
-              style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: '#1f2937', color: '#ef4444', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', borderTop: '1px solid #374151', borderBottomLeftRadius: '0.5rem', borderBottomRightRadius: '0.5rem' }}
-              onMouseOver={(e) => e.currentTarget.style.background = '#374151'}
-              onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+              style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--danger)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', borderTop: '1px solid var(--border)', borderBottomLeftRadius: '0.5rem', borderBottomRightRadius: '0.5rem' }}
+              onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
+              onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
               <Trash2 size={16} /> Eliminar
             </button>
           </div>
@@ -381,18 +381,18 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         {showRating && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: '1rem' }}
             onClick={() => setShowRating(false)}>
-            <div style={{ background: 'white', borderRadius: '0.5rem', padding: '1.5rem', maxWidth: '24rem', width: '100%' }} onClick={(e) => e.stopPropagation()}>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: '#1f2937', textAlign: 'center' }}>Califica "{anime.nombre}"</h3>
+            <div style={{ background: 'var(--surface)', borderRadius: '0.5rem', padding: '1.5rem', maxWidth: '24rem', width: '100%' }} onClick={(e) => e.stopPropagation()}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: 'var(--text-strong)', textAlign: 'center' }}>Califica "{anime.nombre}"</h3>
               <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', justifyContent: 'center' }}>
                 {[1,2,3,4,5].map(n => (
                   <button key={n} onClick={() => setRating(n)} style={{ padding: '0.5rem', border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                    <Star size={36} style={{ fill: n <= rating ? '#facc15' : 'none', color: n <= rating ? '#facc15' : '#d1d5db' }} />
+                    <Star size={36} style={{ fill: n <= rating ? 'var(--star)' : 'none', color: n <= rating ? 'var(--star)' : 'var(--border-strong)' }} />
                   </button>
                 ))}
               </div>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button onClick={() => setShowRating(false)} style={{ flex: 1, padding: '0.75rem', background: '#e5e7eb', color: '#1f2937', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>Cancelar</button>
-                <button onClick={handleFinish} disabled={rating === 0} style={{ flex: 1, padding: '0.75rem', background: rating === 0 ? '#d1d5db' : '#9333ea', color: 'white', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: rating === 0 ? 'not-allowed' : 'pointer' }}>Finalizar</button>
+                <button onClick={() => setShowRating(false)} style={{ flex: 1, padding: '0.75rem', background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>Cancelar</button>
+                <button onClick={handleFinish} disabled={rating === 0} style={{ flex: 1, padding: '0.75rem', background: rating === 0 ? 'var(--border-strong)' : 'var(--primary)', color: 'var(--on-primary)', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: rating === 0 ? 'not-allowed' : 'pointer' }}>Finalizar</button>
               </div>
             </div>
           </div>
@@ -411,30 +411,30 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
       gridTemplateColumns: isWatching
         ? '80px 1fr 150px 150px 120px 100px'
         : '80px 1fr 150px 150px 120px 140px 100px',
-      gap: '1rem', padding: '1rem', borderBottom: '1px solid #374151',
-      alignItems: 'center', background: '#1f2937', transition: 'background-color 0.2s'
+      gap: '1rem', padding: '1rem', borderBottom: '1px solid var(--border)',
+      alignItems: 'center', background: 'var(--surface)', transition: 'background-color 0.2s'
     },
-    image: { width: '70px', height: '100px', objectFit: 'cover', borderRadius: '0.375rem', border: '2px solid #374151' },
-    input: { width: '100%', padding: '0.5rem', border: '1px solid #6366f1', borderRadius: '0.375rem', fontSize: '0.875rem', boxSizing: 'border-box', background: '#111827', color: '#e5e7eb' },
-    select: { width: '100%', padding: '0.375rem', border: '1px solid #6366f1', borderRadius: '0.375rem', fontSize: '0.75rem', background: '#111827', color: '#e5e7eb', boxSizing: 'border-box' },
-    capsInput: { width: '80px', padding: '0.375rem', border: '1px solid #6366f1', borderRadius: '0.375rem', fontSize: '0.875rem', background: '#111827', color: '#e5e7eb', textAlign: 'center' },
-    name: { fontWeight: '500', color: '#f9fafb', fontSize: '0.9rem' },
-    tag: { display: 'inline-block', background: '#374151', color: '#c7d2fe', fontSize: '0.75rem', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontWeight: '500' },
-    capitulosControls: { display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#111827', borderRadius: '0.5rem', padding: '0.25rem 0.5rem', width: 'fit-content' },
-    capitulosButton: { padding: '0.25rem', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: '0.25rem', display: 'flex', alignItems: 'center', transition: 'background-color 0.2s', color: '#e5e7eb' },
-    capitulosNumber: { fontWeight: '600', fontSize: '1rem', minWidth: '40px', textAlign: 'center', color: '#f9fafb' },
-    link: { color: '#6366f1', fontSize: '0.875rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.25rem' },
+    image: { width: '70px', height: '100px', objectFit: 'cover', borderRadius: '0.375rem', border: '2px solid var(--border)' },
+    input: { width: '100%', padding: '0.5rem', border: '1px solid var(--primary)', borderRadius: '0.375rem', fontSize: '0.875rem', boxSizing: 'border-box', background: 'var(--sunken)', color: 'var(--text)' },
+    select: { width: '100%', padding: '0.375rem', border: '1px solid var(--primary)', borderRadius: '0.375rem', fontSize: '0.75rem', background: 'var(--sunken)', color: 'var(--text)', boxSizing: 'border-box' },
+    capsInput: { width: '80px', padding: '0.375rem', border: '1px solid var(--primary)', borderRadius: '0.375rem', fontSize: '0.875rem', background: 'var(--sunken)', color: 'var(--text)', textAlign: 'center' },
+    name: { fontWeight: '500', color: 'var(--text-strong)', fontSize: '0.9rem' },
+    tag: { display: 'inline-block', background: 'var(--surface-2)', color: 'var(--primary)', fontSize: '0.75rem', padding: '0.25rem 0.5rem', borderRadius: '0.25rem', fontWeight: '500' },
+    capitulosControls: { display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--sunken)', borderRadius: '0.5rem', padding: '0.25rem 0.5rem', width: 'fit-content' },
+    capitulosButton: { padding: '0.25rem', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: '0.25rem', display: 'flex', alignItems: 'center', transition: 'background-color 0.2s', color: 'var(--text)' },
+    capitulosNumber: { fontWeight: '600', fontSize: '1rem', minWidth: '40px', textAlign: 'center', color: 'var(--text-strong)' },
+    link: { color: 'var(--primary)', fontSize: '0.875rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.25rem' },
     starContainer: { display: 'flex', gap: '0.25rem' },
     menuButton: { padding: '0.375rem', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: '0.25rem', transition: 'background-color 0.2s' },
     iconButton: { padding: '0.5rem', border: 'none', borderRadius: '0.375rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }
   };
 
-  const menuItemStyle = (color = '#e5e7eb', isFirst = false, isLast = false) => ({
+  const menuItemStyle = (color = 'var(--text)', isFirst = false, isLast = false) => ({
     width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none',
-    background: '#1f2937', color, cursor: 'pointer', display: 'flex',
+    background: 'var(--surface)', color, cursor: 'pointer', display: 'flex',
     alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem',
     ...(isFirst ? { borderTopLeftRadius: '0.5rem', borderTopRightRadius: '0.5rem' } : {}),
-    ...(isLast ? { borderBottomLeftRadius: '0.5rem', borderBottomRightRadius: '0.5rem', borderTop: '1px solid #374151' } : {})
+    ...(isLast ? { borderBottomLeftRadius: '0.5rem', borderBottomRightRadius: '0.5rem', borderTop: '1px solid var(--border)' } : {})
   });
 
   return (
@@ -467,16 +467,16 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
             <input type="number" value={editedData.capitulos_vistos} onChange={(e) => setEditedData({ ...editedData, capitulos_vistos: parseInt(e.target.value) || 0 })} style={styles.capsInput} min="0" />
           ) : isWatching ? (
             <div style={styles.capitulosControls}>
-              <button onClick={() => handleUpdateCapitulos(-1)} style={styles.capitulosButton} onMouseOver={(e) => e.target.style.background = '#374151'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
+              <button onClick={() => handleUpdateCapitulos(-1)} style={styles.capitulosButton} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
                 <ChevronDown size={18} />
               </button>
               <span style={styles.capitulosNumber}>{anime.capitulos_vistos}</span>
-              <button onClick={() => handleUpdateCapitulos(1)} style={styles.capitulosButton} onMouseOver={(e) => e.target.style.background = '#374151'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
+              <button onClick={() => handleUpdateCapitulos(1)} style={styles.capitulosButton} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
                 <ChevronUp size={18} />
               </button>
             </div>
           ) : (
-            <span style={{ color: '#6b7280', fontSize: '0.875rem' }}>{anime.capitulos_vistos} caps</span>
+            <span style={{ color: 'var(--text-subtle)', fontSize: '0.875rem' }}>{anime.capitulos_vistos} caps</span>
           )}
         </div>
 
@@ -484,7 +484,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
           {anime.estado !== 'por_ver' ? (
             <a href={`https://www.google.com/search?q=${encodeURIComponent(anime.nombre + ' anime')}`} target="_blank" rel="noopener noreferrer" style={styles.link}>🔍 Google</a>
           ) : (
-            <span style={{ color: '#6b7280', fontSize: '0.875rem' }}>—</span>
+            <span style={{ color: 'var(--text-subtle)', fontSize: '0.875rem' }}>—</span>
           )}
         </div>
 
@@ -494,16 +494,16 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
               <div style={{ display: 'flex', gap: '0.2rem' }}>
                 {[1,2,3,4,5].map(n => (
                   <button key={n} onClick={() => setEditedData({ ...editedData, calificacion: n })} style={{ padding: '0.1rem', border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                    <Star size={18} style={{ fill: n <= editedData.calificacion ? '#facc15' : 'none', color: n <= editedData.calificacion ? '#facc15' : '#6b7280' }} />
+                    <Star size={18} style={{ fill: n <= editedData.calificacion ? 'var(--star)' : 'none', color: n <= editedData.calificacion ? 'var(--star)' : 'var(--text-subtle)' }} />
                   </button>
                 ))}
               </div>
             ) : anime.estado === 'completado' && anime.calificacion > 0 ? (
               [1,2,3,4,5].map(n => (
-                <Star key={n} size={16} style={{ fill: n <= anime.calificacion ? '#facc15' : 'none', color: n <= anime.calificacion ? '#facc15' : '#d1d5db' }} />
+                <Star key={n} size={16} style={{ fill: n <= anime.calificacion ? 'var(--star)' : 'none', color: n <= anime.calificacion ? 'var(--star)' : 'var(--border-strong)' }} />
               ))
             ) : (
-              <span style={{ color: '#9ca3af', fontSize: '0.75rem' }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
                 {anime.estado === 'abandonado' ? 'Abandonado' : anime.estado === 'por_ver' ? 'Por ver' : anime.estado === 'pausado' ? 'Pausado' : 'Sin calificar'}
               </span>
             )}
@@ -513,12 +513,12 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         <div>
           {isEditing ? (
             <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button onClick={handleSaveEdit} style={{ ...styles.iconButton, background: '#10b981', color: 'white' }}><Save size={16} /></button>
-              <button onClick={handleCancelEdit} style={{ ...styles.iconButton, background: '#ef4444', color: 'white' }}><X size={16} /></button>
+              <button onClick={handleSaveEdit} style={{ ...styles.iconButton, background: 'var(--success)', color: 'var(--on-primary)' }}><Save size={16} /></button>
+              <button onClick={handleCancelEdit} style={{ ...styles.iconButton, background: 'var(--danger)', color: 'var(--on-primary)' }}><X size={16} /></button>
             </div>
           ) : (
-            <button ref={menuButtonRef} onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }} style={styles.menuButton} onMouseOver={(e) => e.target.style.background = '#374151'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
-              <MoreVertical size={20} style={{ color: '#6b7280' }} />
+            <button ref={menuButtonRef} onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }} style={styles.menuButton} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
+              <MoreVertical size={20} style={{ color: 'var(--text-subtle)' }} />
             </button>
           )}
         </div>
@@ -526,56 +526,56 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
 
       {/* Menú desktop */}
       {showMenu && (
-        <div ref={menuRef} style={{ ...getMenuPosition(), background: '#1f2937', border: '1px solid #374151', borderRadius: '0.5rem', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.5)', zIndex: 9999, minWidth: '10rem' }}>
+        <div ref={menuRef} style={{ ...getMenuPosition(), background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '0.5rem', boxShadow: 'var(--shadow-md)', zIndex: 9999, minWidth: '10rem' }}>
           {/* ✨ Editar disponible en completado y abandonado también */}
           {canEdit && (
-            <button onClick={() => handleMenuAction(() => setIsEditing(true))} style={menuItemStyle('#e5e7eb', true)}
-              onMouseOver={(e) => e.currentTarget.style.background = '#374151'} onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+            <button onClick={() => handleMenuAction(() => setIsEditing(true))} style={menuItemStyle('var(--text)', true)}
+              onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
               <Edit2 size={16} /> Editar
             </button>
           )}
           {isWatching && (
             <>
               <button onClick={() => handleMenuAction(() => setShowRating(true))} style={menuItemStyle()}
-                onMouseOver={(e) => e.currentTarget.style.background = '#374151'} onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                 <Check size={16} /> Finalizado
               </button>
-              <button onClick={() => handleMenuAction(() => handleChangeEstado('abandonado'))} style={menuItemStyle('#f59e0b')}
-                onMouseOver={(e) => e.currentTarget.style.background = '#374151'} onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+              <button onClick={() => handleMenuAction(() => handleChangeEstado('abandonado'))} style={menuItemStyle('var(--warning)')}
+                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                 <Trash2 size={16} /> Abandonar
               </button>
-              <button onClick={() => handleMenuAction(() => handleChangeEstado('pausado'))} style={menuItemStyle('#eab308')}
-                onMouseOver={(e) => e.currentTarget.style.background = '#374151'} onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+              <button onClick={() => handleMenuAction(() => handleChangeEstado('pausado'))} style={menuItemStyle('var(--warning)')}
+                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                 <PauseCircle size={16} /> Pausar
               </button>
             </>
           )}
           {anime.estado === 'pausado' && (
-            <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo'))} style={menuItemStyle('#10b981')}
-              onMouseOver={(e) => e.currentTarget.style.background = '#374151'} onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+            <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo'))} style={menuItemStyle('var(--success)')}
+              onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
               <PlayCircle size={16} /> Reanudar
             </button>
           )}
           {anime.estado === 'completado' && (
             <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo', 0))} style={menuItemStyle()}
-              onMouseOver={(e) => e.currentTarget.style.background = '#374151'} onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+              onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
               <PlayCircle size={16} /> Nueva Temporada
             </button>
           )}
           {anime.estado === 'abandonado' && (
             <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo'))} style={menuItemStyle()}
-              onMouseOver={(e) => e.currentTarget.style.background = '#374151'} onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+              onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
               <PlayCircle size={16} /> Retomar
             </button>
           )}
           {anime.estado === 'por_ver' && (
-            <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo'))} style={menuItemStyle('#10b981', true)}
-              onMouseOver={(e) => e.currentTarget.style.background = '#374151'} onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+            <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo'))} style={menuItemStyle('var(--success)', true)}
+              onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
               <PlayCircle size={16} /> Empezar a ver
             </button>
           )}
-          <button onClick={() => handleMenuAction(handleDelete)} style={menuItemStyle('#ef4444', false, true)}
-            onMouseOver={(e) => e.currentTarget.style.background = '#374151'} onMouseOut={(e) => e.currentTarget.style.background = '#1f2937'}>
+          <button onClick={() => handleMenuAction(handleDelete)} style={menuItemStyle('var(--danger)', false, true)}
+            onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
             <Trash2 size={16} /> Eliminar
           </button>
         </div>
@@ -584,18 +584,18 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
       {/* Modal calificación */}
       {showRating && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={() => setShowRating(false)}>
-          <div style={{ background: 'white', borderRadius: '0.5rem', padding: '1.5rem', maxWidth: '24rem', width: '100%' }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: '#1f2937', textAlign: 'center' }}>Califica "{anime.nombre}"</h3>
+          <div style={{ background: 'var(--surface)', borderRadius: '0.5rem', padding: '1.5rem', maxWidth: '24rem', width: '100%' }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: 'var(--text-strong)', textAlign: 'center' }}>Califica "{anime.nombre}"</h3>
             <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', justifyContent: 'center' }}>
               {[1,2,3,4,5].map(n => (
                 <button key={n} onClick={() => setRating(n)} style={{ padding: '0.5rem', border: 'none', background: 'transparent', cursor: 'pointer' }}>
-                  <Star size={32} style={{ fill: n <= rating ? '#facc15' : 'none', color: n <= rating ? '#facc15' : '#d1d5db' }} />
+                  <Star size={32} style={{ fill: n <= rating ? 'var(--star)' : 'none', color: n <= rating ? 'var(--star)' : 'var(--border-strong)' }} />
                 </button>
               ))}
             </div>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button onClick={() => setShowRating(false)} style={{ flex: 1, padding: '0.75rem', background: '#e5e7eb', color: '#1f2937', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>Cancelar</button>
-              <button onClick={handleFinish} disabled={rating === 0} style={{ flex: 1, padding: '0.75rem', background: rating === 0 ? '#d1d5db' : '#9333ea', color: 'white', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: rating === 0 ? 'not-allowed' : 'pointer' }}>Finalizar</button>
+              <button onClick={() => setShowRating(false)} style={{ flex: 1, padding: '0.75rem', background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>Cancelar</button>
+              <button onClick={handleFinish} disabled={rating === 0} style={{ flex: 1, padding: '0.75rem', background: rating === 0 ? 'var(--border-strong)' : 'var(--primary)', color: 'var(--on-primary)', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: rating === 0 ? 'not-allowed' : 'pointer' }}>Finalizar</button>
             </div>
           </div>
         </div>

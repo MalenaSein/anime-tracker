@@ -58,7 +58,7 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
       zIndex: 50
     },
     modal: {
-      background: 'white',
+      background: 'var(--surface)',
       borderRadius: '0.5rem',
       padding: '1.5rem',
       maxWidth: '28rem',
@@ -69,7 +69,7 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
       fontSize: '1.5rem',
       fontWeight: 'bold',
       marginBottom: '1rem',
-      color: '#1f2937'
+      color: 'var(--text-strong)'
     },
     formContainer: {
       display: 'flex',
@@ -81,11 +81,11 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
       fontSize: '0.875rem',
       fontWeight: '600',
       marginBottom: '0.25rem',
-      color: '#374151'
+      color: 'var(--text-muted)'
     },
     input: {
       width: '100%',
-      border: '1px solid #d1d5db',
+      border: '1px solid var(--border-strong)',
       borderRadius: '0.5rem',
       padding: '0.5rem 0.75rem',
       fontSize: '1rem',
@@ -93,12 +93,12 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
     },
     select: {
       width: '100%',
-      border: '1px solid #d1d5db',
+      border: '1px solid var(--border-strong)',
       borderRadius: '0.5rem',
       padding: '0.5rem 0.75rem',
       fontSize: '1rem',
       boxSizing: 'border-box',
-      background: 'white'
+      background: 'var(--surface)'
     },
     buttonContainer: {
       display: 'flex',
@@ -107,7 +107,8 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
     },
     cancelButton: {
       flex: 1,
-      background: '#e5e7eb',
+      background: 'var(--surface-2)',
+      color: 'var(--text)',
       padding: '0.5rem 1rem',
       borderRadius: '0.5rem',
       border: 'none',
@@ -117,8 +118,8 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
     },
     submitButton: {
       flex: 1,
-      background: '#9333ea',
-      color: 'white',
+      background: 'var(--primary)',
+      color: 'var(--on-primary)',
       padding: '0.5rem 1rem',
       borderRadius: '0.5rem',
       border: 'none',
@@ -128,7 +129,7 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
     },
     hint: {
       fontSize: '0.75rem',
-      color: '#6b7280',
+      color: 'var(--text-subtle)',
       marginTop: '1rem',
       textAlign: 'center'
     }
@@ -181,16 +182,16 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
             <button
               onClick={onClose}
               style={styles.cancelButton}
-              onMouseOver={(e) => e.target.style.background = '#d1d5db'}
-              onMouseOut={(e) => e.target.style.background = '#e5e7eb'}
+              onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
+              onMouseOut={(e) => e.target.style.background = 'var(--text)'}
             >
               Cancelar
             </button>
             <button
               onClick={handleSubmit}
               style={styles.submitButton}
-              onMouseOver={(e) => e.target.style.background = '#7c3aed'}
-              onMouseOut={(e) => e.target.style.background = '#9333ea'}
+              onMouseOver={(e) => e.target.style.background = 'var(--primary-hover)'}
+              onMouseOut={(e) => e.target.style.background = 'var(--primary)'}
               disabled={!formData.nombre.trim() || submitting}
             >
               {submitting ? 'Agregando...' : 'Agregar'}

@@ -30,8 +30,8 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#9333ea",
-  "background_color": "#0f172a",
+  "theme_color": "#8e3a4b",
+  "background_color": "#f4eee4",
   "orientation": "portrait-primary",
   "scope": "/"
 }
