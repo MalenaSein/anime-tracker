@@ -4,6 +4,7 @@ const db = require('../config/database');
 const { obtenerImagenAnime, obtenerImagenPorDefecto } = require('../services/imageService');
 const { normalizeAnimeImport } = require('../utils/animeImport');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
+const { awardXp } = require('../services/xpService');
 const {
   ESTADOS_ANIME,
   isNonEmptyString,
@@ -241,6 +242,13 @@ exports.updateAnime = async (req, res) => {
       'SELECT * FROM animes WHERE id = ?',
       [animeId]
     );
+
+    if (updatedEstado === 'completado' && current.estado !== 'completado') {
+      await awardXp(userId, 'anime_completed', animeId);
+    }
+    if (Number.isInteger(Number(normalizedCalificacion)) && Number(normalizedCalificacion) >= 1) {
+      await awardXp(userId, 'anime_rated', animeId);
+    }
 
     res.json(updatedAnime[0]);
   } catch (error) {

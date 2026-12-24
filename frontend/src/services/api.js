@@ -192,6 +192,36 @@ export const streamingAPI = {
 };
 
 // ============================================
+// API DE PERFIL / XP / LOGROS
+// ============================================
+export const profileAPI = {
+  getMe: () => jsonRequest('/profile/me'),
+
+  updateMe: (data) => jsonRequest('/profile/me', {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(data)
+  }),
+
+  getPublic: (username) => jsonRequest(`/profile/${encodeURIComponent(username)}`)
+};
+
+// ============================================
+// API DE BILLING / ENTITLEMENTS
+// ============================================
+export const billingAPI = {
+  me: () => jsonRequest('/billing/me'),
+
+  plans: () => jsonRequest('/billing/plans'),
+
+  checkout: (plan) => jsonRequest('/billing/checkout', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ plan })
+  })
+};
+
+// ============================================
 // API DE SCHEDULES
 // ============================================
 export const scheduleAPI = {

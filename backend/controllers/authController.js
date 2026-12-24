@@ -7,6 +7,7 @@ const {
   isValidEmail
 } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
+const { getEntitlements } = require('../services/entitlements');
 
 const signToken = (user) => {
   if (!process.env.JWT_SECRET) return null;
@@ -121,17 +122,23 @@ exports.login = async (req, res) => {
 exports.getMe = async (req, res) => {
   try {
     const [users] = await db.query(
-      'SELECT id, username, email, password FROM usuarios WHERE id = ?',
+      `SELECT u.id, u.username, u.email, u.password, p.avatar_url, p.accent_color
+       FROM usuarios u
+       LEFT JOIN user_profiles p ON p.user_id = u.id
+       WHERE u.id = ?`,
       [req.user.id]
     );
     if (users.length === 0) return res.status(404).json({ error: 'Usuario no encontrado' });
 
-    const { password, ...user } = users[0];
+    const { password, avatar_url, accent_color, ...user } = users[0];
 
     res.json({
       ...user,
+      avatarUrl: avatar_url || null,
+      accentColor: accent_color || null,
       hasPassword: password !== 'FIREBASE_AUTH',
-      authMethod: req.user.authMethod
+      authMethod: req.user.authMethod,
+      entitlements: await getEntitlements(req.user.id)
     });
   } catch (error) {
     console.error('❌ Error obteniendo usuario:', error);

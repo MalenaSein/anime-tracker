@@ -12,9 +12,12 @@ import ScheduleCalendar from '../components/ScheduleCalendar';
 import MusicPlayer from '../components/MusicPlayer';
 import MobileNav from '../components/MobileNav';
 import ProfileModal from '../components/ProfileModal';
+import AdSlot from '../components/AdSlot';
+import useEntitlements from '../hooks/useEntitlements';
 import { ANIME_TYPES } from '../constants/animeTypes';
 
 const Dashboard = ({ user, onLogout, onUserUpdated }) => {
+  const { entitlements } = useEntitlements();
   const [animes, setAnimes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -209,6 +212,8 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           </div>
         )}
 
+        <AdSlot slot="dashboard-top" entitlements={entitlements} />
+
         {/* Tabs */}
         <div className="tabs">
           {tabs.map(tab => {
@@ -359,6 +364,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           user={currentUser}
           onClose={() => setShowProfile(false)}
           onUsernameChanged={(updatedUser) => handleUserUpdated(updatedUser)}
+          onProfileUpdated={(updatedUser) => handleUserUpdated(updatedUser)}
           onAccountDeleted={() => {
             setShowProfile(false);
             onLogout();

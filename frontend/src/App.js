@@ -48,6 +48,8 @@ const App = () => {
                   ...user,
                   username: me.username,
                   dbId: me.id,
+                  avatarUrl: me.avatarUrl || null,
+                  accentColor: me.accentColor || null,
                   hasPassword: me.hasPassword === true
                 };
               }

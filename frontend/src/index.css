@@ -1797,3 +1797,26 @@ button, a {
     max-height: 88vh;
   }
 }
+
+.ad-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.ad-slot-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-subtle);
+}
+
+.ad-slot-content {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}

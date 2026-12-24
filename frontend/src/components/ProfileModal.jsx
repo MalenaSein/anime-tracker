@@ -1,15 +1,58 @@
-import React, { useState } from 'react';
-import { Trash2, Edit2, Eye, EyeOff, X } from 'lucide-react';
-import { authAPI } from '../services/api';
+import React, { useEffect, useState } from 'react';
+import { Trash2, Edit2, Eye, EyeOff, X, Sparkles, Trophy, Star, Save, Crown } from 'lucide-react';
+import { authAPI, profileAPI, animeAPI } from '../services/api';
+import PremiumModal from './PremiumModal';
 
-const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted }) => {
-  const [view, setView] = useState('menu'); // 'menu' | 'username' | 'delete'
+const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated, onAccountDeleted }) => {
+  const [view, setView] = useState('menu'); // 'menu' | 'username' | 'delete' | 'profile'
   const [newUsername, setNewUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const [profileData, setProfileData] = useState(null);
+  const [profileAnimes, setProfileAnimes] = useState([]);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [bio, setBio] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [accentColor, setAccentColor] = useState('#8e3a4b');
+  const [favoriteAnimeId, setFavoriteAnimeId] = useState('');
+  const [isPublic, setIsPublic] = useState(false);
+
+  useEffect(() => {
+    if (!show || view !== 'profile') return;
+    let cancelled = false;
+
+    const loadProfile = async () => {
+      setProfileLoading(true);
+      setError('');
+      setSuccess('');
+      try {
+        const [data, animes] = await Promise.all([
+          profileAPI.getMe(),
+          animeAPI.getAll()
+        ]);
+        if (cancelled) return;
+        const profile = data.profile || {};
+        setProfileData(data);
+        setProfileAnimes(Array.isArray(animes) ? animes : []);
+        setBio(profile.bio || '');
+        setAvatarUrl(profile.avatar_url || '');
+        setAccentColor(profile.accent_color || '#8e3a4b');
+        setFavoriteAnimeId(profile.favorite_anime_id ? String(profile.favorite_anime_id) : '');
+        setIsPublic(profile.is_public === true);
+      } catch (err) {
+        if (!cancelled) setError(err.message || 'No se pudo cargar el perfil');
+      } finally {
+        if (!cancelled) setProfileLoading(false);
+      }
+    };
+
+    loadProfile();
+    return () => { cancelled = true; };
+  }, [show, view]);
 
   if (!show) return null;
 
@@ -56,6 +99,40 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
       onAccountDeleted();
     } catch (err) {
       setError(err.message || 'Error al conectar con el servidor');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+    setLoading(true);
+    try {
+      const data = await profileAPI.updateMe({
+        bio,
+        avatar_url: avatarUrl.trim() || null,
+        accent_color: accentColor,
+        favorite_anime_id: favoriteAnimeId ? Number(favoriteAnimeId) : null,
+        is_public: isPublic
+      });
+      setProfileData(data);
+      setSuccess('Perfil actualizado');
+
+      const updatedUser = {
+        ...user,
+        avatarUrl: data.profile?.avatar_url || null,
+        accentColor: data.profile?.accent_color || '#8e3a4b'
+      };
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      if (onProfileUpdated) {
+        onProfileUpdated(updatedUser);
+      } else if (onUsernameChanged) {
+        onUsernameChanged(updatedUser);
+      }
+    } catch (err) {
+      setError(err.message || 'No se pudo guardar el perfil');
     } finally {
       setLoading(false);
     }
@@ -130,7 +207,13 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
 
   return (
     <div style={overlayStyle} onClick={handleClose}>
-      <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
+      <div
+        style={{
+          ...modalStyle,
+          ...(view === 'profile' ? { maxWidth: '30rem', maxHeight: '88vh', overflowY: 'auto' } : {})
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
 
         {/* MENÚ PRINCIPAL */}
         {view === 'menu' && (
@@ -145,11 +228,27 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
               <button onClick={handleClose} style={closeBtn}><X size={20} /></button>
             </div>
 
+            <button style={menuBtnStyle()} onClick={() => { setView('profile'); setError(''); setSuccess(''); }}>
+              <Sparkles size={18} style={{ color: 'var(--primary)' }} />
+              <div>
+                <div>Perfil y progreso</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-subtle)' }}>Avatar, bio, favorito, nivel y logros</div>
+              </div>
+            </button>
+
             <button style={menuBtnStyle()} onClick={() => { setView('username'); setError(''); }}>
               <Edit2 size={18} style={{ color: 'var(--primary)' }} />
               <div>
                 <div>Cambiar nombre de usuario</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-subtle)' }}>Actual: @{user.username}</div>
+              </div>
+            </button>
+
+            <button style={menuBtnStyle()} onClick={() => { setView('premium'); setError(''); }}>
+              <Crown size={18} style={{ color: 'var(--primary)' }} />
+              <div>
+                <div>Premium</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-subtle)' }}>Planes y beneficios</div>
               </div>
             </button>
 
@@ -201,6 +300,184 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onAccountDeleted
               </button>
             </form>
           </>
+        )}
+
+        {/* PERFIL Y PROGRESO */}
+        {view === 'profile' && (
+          <>
+            <div style={headerStyle}>
+              <div style={titleStyle}>Perfil y progreso</div>
+              <button onClick={() => { setView('menu'); setError(''); setSuccess(''); }} style={closeBtn}>
+                <X size={20} />
+              </button>
+            </div>
+
+            {error && <div style={errorBox}>{error}</div>}
+            {success && <div style={successBox}>{success}</div>}
+
+            {profileLoading && !profileData ? (
+              <div style={{ color: 'var(--text-subtle)', fontSize: '0.9rem' }}>Cargando perfil...</div>
+            ) : profileData && (
+              <>
+                <div style={{
+                  background: 'var(--sunken)', border: '1px solid var(--border)',
+                  borderRadius: '0.75rem', padding: '0.85rem', marginBottom: '1rem'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                    <strong style={{ color: 'var(--text-strong)' }}>Nivel {profileData.progress?.level || 1}</strong>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-subtle)' }}>
+                      {profileData.progress?.totalXp || 0} XP
+                    </span>
+                  </div>
+                  <div style={{ height: '8px', background: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
+                    <div style={{
+                      height: '100%',
+                      width: `${Math.min(100, ((profileData.progress?.xpIntoLevel || 0) / (profileData.progress?.xpForNextLevel || 100)) * 100)}%`,
+                      background: accentColor || 'var(--primary)'
+                    }} />
+                  </div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-subtle)', marginTop: '0.35rem' }}>
+                    {profileData.progress?.xpIntoLevel || 0} / {profileData.progress?.xpForNextLevel || 100} XP para el siguiente nivel
+                  </div>
+                </div>
+
+                <form onSubmit={handleSaveProfile}>
+                  <div style={inputGroup}>
+                    <label style={label}>Avatar (URL https)</label>
+                    <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+                      <div style={{
+                        width: '48px', height: '48px', borderRadius: '999px', overflow: 'hidden',
+                        border: '1px solid var(--border)', background: 'var(--sunken)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
+                      }}>
+                        {avatarUrl ? (
+                          <img
+                            src={avatarUrl}
+                            alt="Avatar"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                          />
+                        ) : (
+                          <span style={{ color: 'var(--text-subtle)', fontSize: '0.7rem' }}>Sin foto</span>
+                        )}
+                      </div>
+                      <input
+                        type="url"
+                        value={avatarUrl}
+                        onChange={(e) => setAvatarUrl(e.target.value)}
+                        style={input}
+                        placeholder="https://..."
+                      />
+                    </div>
+                  </div>
+
+                  <div style={inputGroup}>
+                    <label style={label}>Bio ({bio.length}/160)</label>
+                    <textarea
+                      value={bio}
+                      onChange={(e) => setBio(e.target.value)}
+                      style={{ ...input, minHeight: '4rem', resize: 'vertical' }}
+                      maxLength={160}
+                      placeholder="Contá algo sobre vos o tu anime favorito"
+                    />
+                  </div>
+
+                  <div style={{ ...inputGroup, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <label style={label} htmlFor="profile-accent">Color de acento</label>
+                    <input
+                      id="profile-accent"
+                      type="color"
+                      value={accentColor}
+                      onChange={(e) => setAccentColor(e.target.value)}
+                      style={{ width: '52px', height: '32px', border: 'none', background: 'transparent', cursor: 'pointer' }}
+                    />
+                  </div>
+
+                  <div style={inputGroup}>
+                    <label style={label}>Anime favorito</label>
+                    <select
+                      value={favoriteAnimeId}
+                      onChange={(e) => setFavoriteAnimeId(e.target.value)}
+                      style={input}
+                    >
+                      <option value="">Sin favorito</option>
+                      {profileAnimes.map((anime) => (
+                        <option key={anime.id} value={anime.id}>{anime.nombre}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <label style={{
+                    display: 'flex', alignItems: 'flex-start', gap: '0.6rem',
+                    marginBottom: '1rem', fontSize: '0.85rem', color: 'var(--text)', cursor: 'pointer'
+                  }}>
+                    <input
+                      type="checkbox"
+                      checked={isPublic}
+                      onChange={(e) => setIsPublic(e.target.checked)}
+                      style={{ marginTop: '0.15rem' }}
+                    />
+                    <span>
+                      Perfil público
+                      <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-subtle)' }}>
+                        Si está desactivado, otros usuarios no pueden ver tu perfil por @{user.username}.
+                      </span>
+                    </span>
+                  </label>
+
+                  <button type="submit" disabled={loading} style={primaryBtn}>
+                    <Save size={15} style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} />
+                    {loading ? 'Guardando...' : 'Guardar perfil'}
+                  </button>
+                  <button type="button" onClick={() => { setView('menu'); setError(''); setSuccess(''); }} style={ghostBtn}>
+                    Volver
+                  </button>
+                </form>
+
+                <div style={{ marginTop: '1.25rem' }}>
+                  <h4 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', margin: '0 0 0.5rem', color: 'var(--text-strong)', fontSize: '0.95rem' }}>
+                    <Trophy size={16} /> Logros
+                  </h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                    {(profileData.achievements || []).map((achievement) => (
+                      <div
+                        key={achievement.code}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: '0.55rem',
+                          padding: '0.5rem 0.6rem', borderRadius: '0.5rem',
+                          border: '1px solid var(--border)',
+                          background: achievement.unlocked ? 'var(--success-bg)' : 'var(--sunken)',
+                          opacity: achievement.unlocked ? 1 : 0.65
+                        }}
+                      >
+                        <Star
+                          size={16}
+                          style={{ color: achievement.unlocked ? 'var(--star)' : 'var(--text-subtle)', flexShrink: 0 }}
+                          fill={achievement.unlocked ? 'var(--star)' : 'none'}
+                        />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-strong)' }}>
+                            {achievement.nombre}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
+                            {achievement.descripcion}
+                          </div>
+                        </div>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-subtle)', whiteSpace: 'nowrap' }}>
+                          +{achievement.xp_reward} XP
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        {/* PREMIUM */}
+        {view === 'premium' && (
+          <PremiumModal onClose={() => setView('menu')} />
         )}
 
         {/* ELIMINAR CUENTA */}

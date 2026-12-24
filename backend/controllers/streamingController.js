@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { toInteger, isValidHttpsUrl } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
+const { awardXp } = require('../services/xpService');
 
 async function animeBelongsToUser(animeId, userId) {
   const [rows] = await db.query(
@@ -86,6 +87,7 @@ exports.setStreaming = async (req, res) => {
        ON DUPLICATE KEY UPDATE service_id = VALUES(service_id), url = VALUES(url), updated_at = CURRENT_TIMESTAMP`,
       [animeId, serviceId, req.body.url.trim()]
     );
+    await awardXp(req.user.id, 'streaming_set', animeId);
 
     res.json(await fetchStreaming(animeId));
   } catch (error) {

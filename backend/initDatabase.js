@@ -10,7 +10,9 @@ async function initDatabase() {
       WHERE TABLE_SCHEMA = DATABASE() 
         AND TABLE_NAME IN (
           'usuarios', 'animes', 'schedules', 'push_subscriptions',
-          'anime_ratings', 'streaming_services', 'anime_streaming'
+          'anime_ratings', 'streaming_services', 'anime_streaming',
+          'user_profiles', 'user_stats', 'xp_events', 'achievements', 'user_achievements',
+          'plans', 'subscriptions', 'billing_events'
         )
     `);
 
@@ -22,6 +24,8 @@ async function initDatabase() {
     const animeRatingsExists = existingTables.includes('anime_ratings');
     const streamingServicesExists = existingTables.includes('streaming_services');
     const animeStreamingExists = existingTables.includes('anime_streaming');
+
+    const tableExists = (name) => existingTables.includes(name);
 
     // ============================================
     // TABLA USUARIOS
@@ -271,6 +275,171 @@ async function initDatabase() {
       console.log('✅ Tabla "anime_streaming" creada');
     } else {
       console.log('✅ Tabla "anime_streaming" verificada');
+    }
+
+    // ============================================
+    // TABLAS DE PERFILES, XP Y LOGROS
+    // ============================================
+    if (!tableExists('user_profiles')) {
+      await db.query(`
+        CREATE TABLE user_profiles (
+          user_id INT PRIMARY KEY,
+          bio VARCHAR(160) NULL,
+          avatar_url VARCHAR(500) NULL,
+          accent_color CHAR(7) NOT NULL DEFAULT '#8e3a4b',
+          favorite_anime_id INT NULL,
+          is_public BOOLEAN NOT NULL DEFAULT FALSE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          FOREIGN KEY (favorite_anime_id) REFERENCES animes(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "user_profiles" creada');
+    } else {
+      console.log('✅ Tabla "user_profiles" verificada');
+    }
+
+    if (!tableExists('user_stats')) {
+      await db.query(`
+        CREATE TABLE user_stats (
+          user_id INT PRIMARY KEY,
+          total_xp INT NOT NULL DEFAULT 0,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "user_stats" creada');
+    } else {
+      console.log('✅ Tabla "user_stats" verificada');
+    }
+
+    if (!tableExists('xp_events')) {
+      await db.query(`
+        CREATE TABLE xp_events (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          user_id INT NOT NULL,
+          type VARCHAR(40) NOT NULL,
+          ref_id VARCHAR(120) NOT NULL,
+          amount INT NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          UNIQUE KEY uq_xp_event (user_id, type, ref_id),
+          INDEX idx_xp_events_user_date (user_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "xp_events" creada');
+    } else {
+      console.log('✅ Tabla "xp_events" verificada');
+    }
+
+    if (!tableExists('achievements')) {
+      await db.query(`
+        CREATE TABLE achievements (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          code VARCHAR(50) NOT NULL UNIQUE,
+          nombre VARCHAR(100) NOT NULL,
+          descripcion VARCHAR(255) NOT NULL,
+          xp_reward INT NOT NULL DEFAULT 0,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "achievements" creada');
+    } else {
+      console.log('✅ Tabla "achievements" verificada');
+    }
+
+    await db.query(`
+      INSERT IGNORE INTO achievements (code, nombre, descripcion, xp_reward) VALUES
+        ('first_completed', 'Primer final', 'Completaste tu primer anime', 50),
+        ('five_completed', 'Maratón', 'Completaste 5 animes', 150),
+        ('first_rating', 'Crítico', 'Calificaste un anime', 20),
+        ('first_episode_rating', 'Detallista', 'Calificaste una temporada o episodio', 30),
+        ('first_streaming', 'Encontró su fuente', 'Guardaste dónde ves un anime', 20)
+    `);
+
+    if (!tableExists('user_achievements')) {
+      await db.query(`
+        CREATE TABLE user_achievements (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          user_id INT NOT NULL,
+          achievement_id INT NOT NULL,
+          unlocked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          FOREIGN KEY (achievement_id) REFERENCES achievements(id) ON DELETE CASCADE,
+          UNIQUE KEY uq_user_achievement (user_id, achievement_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "user_achievements" creada');
+    } else {
+      console.log('✅ Tabla "user_achievements" verificada');
+    }
+
+    // ============================================
+    // TABLAS DE PLANES / SUSCRIPCIONES / FACTURACIÓN
+    // ============================================
+    if (!tableExists('plans')) {
+      await db.query(`
+        CREATE TABLE plans (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          code VARCHAR(30) NOT NULL UNIQUE,
+          nombre VARCHAR(100) NOT NULL,
+          descripcion VARCHAR(255) NULL,
+          precio_centavos INT NOT NULL DEFAULT 0,
+          moneda VARCHAR(10) NOT NULL DEFAULT 'ARS',
+          periodo VARCHAR(20) NOT NULL DEFAULT 'monthly',
+          activo BOOLEAN NOT NULL DEFAULT TRUE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "plans" creada');
+    } else {
+      console.log('✅ Tabla "plans" verificada');
+    }
+
+    await db.query(`
+      INSERT IGNORE INTO plans (code, nombre, descripcion, precio_centavos, moneda, periodo) VALUES
+        ('free', 'Gratis', 'Funciones básicas y exportación de tu lista', 0, 'ARS', 'monthly'),
+        ('premium', 'Premium', 'Sin anuncios y funciones extras (pago próximamente)', 0, 'ARS', 'monthly')
+    `);
+
+    if (!tableExists('subscriptions')) {
+      await db.query(`
+        CREATE TABLE subscriptions (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          user_id INT NOT NULL,
+          plan_id INT NOT NULL,
+          status ENUM('active', 'trialing', 'past_due', 'canceled') NOT NULL DEFAULT 'active',
+          provider VARCHAR(30) NULL,
+          provider_subscription_id VARCHAR(255) NULL,
+          current_period_end DATETIME NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          FOREIGN KEY (plan_id) REFERENCES plans(id) ON DELETE RESTRICT,
+          INDEX idx_subscriptions_user_status (user_id, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "subscriptions" creada');
+    } else {
+      console.log('✅ Tabla "subscriptions" verificada');
+    }
+
+    if (!tableExists('billing_events')) {
+      await db.query(`
+        CREATE TABLE billing_events (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          provider VARCHAR(30) NOT NULL,
+          event_id VARCHAR(255) NOT NULL,
+          type VARCHAR(100) NOT NULL,
+          payload LONGTEXT NULL,
+          processed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_billing_event (provider, event_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "billing_events" creada');
+    } else {
+      console.log('✅ Tabla "billing_events" verificada');
     }
 
     const [userCount] = await db.query('SELECT COUNT(*) as count FROM usuarios');

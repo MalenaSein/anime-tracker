@@ -6,7 +6,7 @@ Alcance: revisión estática de `backend/` y `frontend/src/`, build del frontend
 ## Estado actual
 
 - Build frontend: compila correctamente con `CI=false node node_modules/react-scripts/bin/react-scripts.js build`.
-- Tests backend: 32/32 pasan (`npm --prefix backend test`).
+- Tests backend: 43/43 pasan (`npm --prefix backend test`).
 - Tests frontend: 3/3 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
 - Fases 1 a 5 (fixes P0/P1/P2) implementadas y pusheadas a `main` en el commit `dd945dc3`.
 - P0-4 (cuentas legacy): decidida e implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
@@ -28,10 +28,10 @@ Alcance: revisión estática de `backend/` y `frontend/src/`, build del frontend
 ### Pendiente
 
 - **Fase 7 (ratings y streaming)**: tablas `anime_ratings`, `streaming_services` (seed inicial) y `anime_streaming`; endpoints `/api/animes/:id/ratings` (GET/PUT/DELETE) y `/api/streaming` (servicios y fuente preferida); UI `AnimeDetailsModal` accesible desde el menú de cada anime; validaciones 1-5, ownership y URL https; scheduler con `targetUrl`/`fallbackUrl`, deep link a streaming o app y notificaciones in-app; SW v5 con sanitización de URL y `notificationclick`; tests backend (rating/streaming/links).
+- **Fase 8 (perfiles, foto, niveles y logros)**: tablas `user_profiles`, `user_stats`, `xp_events`, `achievements` (seed) y `user_achievements`; endpoints `/api/profile/me` y `/api/profile/:username` (privado por defecto, avatar por URL https, bio, color, favorito); XP idempotente con topes diarios, niveles cada 100 XP y logros; integración en completar/calificar/streaming; UI de perfil/progreso/logros en `ProfileModal`, avatar en `Navbar`; tests backend.
+- **Fase 9 (suscripciones y publicidad)**: tablas `plans` (seed free/premium), `subscriptions` y `billing_events`; `entitlements.js`, `billingProvider.js` stub, `/api/billing/me|plans|checkout|webhook` y entitlements en `/auth/me`; flags `BILLING_ENABLED=false` y `ADS_ENABLED=false` por defecto; frontend `useEntitlements`, `AdSlot` (no renderiza si está apagado) y panel Premium en el perfil; checkout responde 503 `BILLING_DISABLED` hasta configurar proveedor; tests backend.
 - **Fase 6** (deploy y prueba E2E en producción): `/ping` y `/health` respondieron 200 con `db.ready: true` (23/12/2026); falta verificar el deploy del último backend y probar flujos completos en GitHub Pages/Render.
-- **Fase 8** (perfiles, foto, niveles y logros): pendiente; decisión tomada: sin Firebase Storage primero (avatar por URL/generado, perfil privado por defecto).
-- **Fase 9** (suscripciones y publicidad): pendiente; decisión tomada: modelar entitlements/planes con flags apagados (`ads.enabled=false`), sin cobros ni anuncios reales.
-- **P2 decisiones abiertas**: offline de datos (hoy solo shell documentado y decidido no cachear datos), documentación del reproductor de música fijo y botón UI PWA (hechos), tests de integración con DB de prueba y tests de componentes frontend (faltan; el backend ya tiene tests unitarios de portadas, auth, DB, validaciones, importación, ratings/streaming y links de notificación).
+- **Pendientes menores**: integración real de un proveedor de pagos y anuncios con consentimiento y revisión legal (no habilitar sin eso), tests de integración con DB de prueba y tests de componentes frontend (faltan; el backend ya tiene tests unitarios de portadas, auth, DB, validaciones, importación, ratings/streaming, links, perfil/XP y billing), y configurar avatares por Storage si se quiere subida de archivos.
 
 ## Resumen ejecutivo
 

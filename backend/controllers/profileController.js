@@ -1,0 +1,186 @@
+const db = require('../config/database');
+const { toInteger, isNonEmptyString, isValidHttpsUrl } = require('../utils/validation');
+const { sendDbErrorOr500 } = require('../utils/dbErrors');
+const { getProgress, ensureUserStats } = require('../services/xpService');
+
+const ACCENT_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+
+async function ensureProfile(userId) {
+  await db.query('INSERT IGNORE INTO user_profiles (user_id) VALUES (?)', [userId]);
+  await ensureUserStats(userId);
+}
+
+async function fetchAchievements(userId) {
+  const [rows] = await db.query(
+    `SELECT ac.code, ac.nombre, ac.descripcion, ac.xp_reward,
+            ua.unlocked_at
+     FROM achievements ac
+     LEFT JOIN user_achievements ua
+       ON ua.achievement_id = ac.id AND ua.user_id = ?
+     ORDER BY ac.id ASC`,
+    [userId]
+  );
+
+  return rows.map((row) => ({
+    code: row.code,
+    nombre: row.nombre,
+    descripcion: row.descripcion,
+    xp_reward: row.xp_reward,
+    unlocked: Boolean(row.unlocked_at),
+    unlocked_at: row.unlocked_at || null
+  }));
+}
+
+async function fetchProfile(userId) {
+  const [rows] = await db.query(
+    `SELECT p.user_id, p.bio, p.avatar_url, p.accent_color,
+            p.favorite_anime_id, p.is_public,
+            a.nombre AS favorite_anime_nombre
+     FROM user_profiles p
+     LEFT JOIN animes a ON a.id = p.favorite_anime_id AND a.user_id = p.user_id
+     WHERE p.user_id = ?`,
+    [userId]
+  );
+  return rows[0] || null;
+}
+
+async function buildFullProfile(userId) {
+  const profile = await fetchProfile(userId);
+  const progress = await getProgress(userId);
+  const achievements = await fetchAchievements(userId);
+  return { profile, progress, achievements };
+}
+
+exports.getMyProfile = async (req, res) => {
+  try {
+    await ensureProfile(req.user.id);
+    res.json(await buildFullProfile(req.user.id));
+  } catch (error) {
+    console.error('❌ Error obteniendo perfil:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.updateMyProfile = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    await ensureProfile(userId);
+    const current = await fetchProfile(userId);
+    const body = req.body || {};
+
+    let bio = current?.bio ?? null;
+    if (body.bio !== undefined) {
+      if (body.bio !== null && typeof body.bio !== 'string') {
+        return res.status(400).json({ error: 'La bio debe ser texto' });
+      }
+      const trimmed = typeof body.bio === 'string' ? body.bio.trim() : '';
+      if (trimmed.length > 160) {
+        return res.status(400).json({ error: 'La bio no puede superar los 160 caracteres' });
+      }
+      bio = trimmed || null;
+    }
+
+    let avatarUrl = current?.avatar_url ?? null;
+    if (body.avatar_url !== undefined) {
+      if (body.avatar_url === null || body.avatar_url === '') {
+        avatarUrl = null;
+      } else if (!isValidHttpsUrl(body.avatar_url)) {
+        return res.status(400).json({ error: 'La URL del avatar debe ser https válida' });
+      } else {
+        avatarUrl = body.avatar_url.trim();
+      }
+    }
+
+    let accentColor = current?.accent_color || '#8e3a4b';
+    if (body.accent_color !== undefined) {
+      if (typeof body.accent_color !== 'string' || !ACCENT_COLOR_REGEX.test(body.accent_color.trim())) {
+        return res.status(400).json({ error: 'El color debe tener formato hexadecimal #RRGGBB' });
+      }
+      accentColor = body.accent_color.trim();
+    }
+
+    let favoriteAnimeId = current?.favorite_anime_id ?? null;
+    if (body.favorite_anime_id !== undefined) {
+      if (body.favorite_anime_id === null || body.favorite_anime_id === '') {
+        favoriteAnimeId = null;
+      } else {
+        const candidate = toInteger(body.favorite_anime_id);
+        if (candidate === null || candidate < 1) {
+          return res.status(400).json({ error: 'Anime favorito inválido' });
+        }
+        const [owned] = await db.query(
+          'SELECT id FROM animes WHERE id = ? AND user_id = ?',
+          [candidate, userId]
+        );
+        if (owned.length === 0) {
+          return res.status(400).json({ error: 'El anime favorito debe estar en tu lista' });
+        }
+        favoriteAnimeId = candidate;
+      }
+    }
+
+    let isPublic = Boolean(current?.is_public);
+    if (body.is_public !== undefined) {
+      if (typeof body.is_public !== 'boolean') {
+        return res.status(400).json({ error: 'is_public debe ser booleano' });
+      }
+      isPublic = body.is_public;
+    }
+
+    await db.query(
+      `UPDATE user_profiles
+       SET bio = ?, avatar_url = ?, accent_color = ?, favorite_anime_id = ?, is_public = ?,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE user_id = ?`,
+      [bio, avatarUrl, accentColor, favoriteAnimeId, isPublic, userId]
+    );
+
+    res.json(await buildFullProfile(userId));
+  } catch (error) {
+    console.error('❌ Error actualizando perfil:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getPublicProfile = async (req, res) => {
+  try {
+    const username = typeof req.params.username === 'string' ? req.params.username.trim() : '';
+    if (!isNonEmptyString(username) || username.length > 50) {
+      return res.status(400).json({ error: 'Usuario inválido' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT u.id, u.username, p.bio, p.avatar_url, p.accent_color,
+              p.favorite_anime_id, p.is_public,
+              a.nombre AS favorite_anime_nombre
+       FROM usuarios u
+       LEFT JOIN user_profiles p ON p.user_id = u.id
+       LEFT JOIN animes a ON a.id = p.favorite_anime_id AND a.user_id = u.id
+       WHERE u.username = ?`,
+      [username]
+    );
+
+    if (rows.length === 0 || !rows[0].is_public) {
+      return res.status(404).json({ error: 'Perfil no encontrado' });
+    }
+
+    const row = rows[0];
+    const profile = {
+      user_id: row.id,
+      username: row.username,
+      bio: row.bio,
+      avatar_url: row.avatar_url,
+      accent_color: row.accent_color,
+      favorite_anime_id: row.favorite_anime_id,
+      favorite_anime_nombre: row.favorite_anime_nombre,
+      is_public: Boolean(row.is_public)
+    };
+    const progress = await getProgress(row.id);
+    const achievements = (await fetchAchievements(row.id)).filter((item) => item.unlocked);
+
+    res.json({ profile, progress, achievements });
+  } catch (error) {
+    console.error('❌ Error obteniendo perfil público:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};

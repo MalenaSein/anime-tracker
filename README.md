@@ -95,6 +95,27 @@ si existe; si no, caen a `PUBLIC_APP_URL/?anime=<id>` (por defecto
 `http(s)` y descarta cualquier otro esquema. El scheduler incluye el nombre del
 servicio en el botón de la notificación (`Ver en <servicio>`).
 
+## Perfil, XP y logros
+
+En **Mi Perfil → Perfil y progreso** se puede editar avatar por URL `https://`, bio
+(hasta 160 caracteres), color de acento, anime favorito y visibilidad del perfil
+(privado por defecto; el perfil público se consulta en `GET /api/profile/:username`).
+Sin Storage primero: el avatar es una URL externa validada, no se suben archivos.
+
+Las acciones otorgan XP con tope diario e idempotencia por anime/temporada/episodio
+(completar, calificar, guardar streaming). Cada 100 XP sube un nivel; los logros
+iniciales se desbloquean una sola vez y dan XP extra. Todos estos datos se eliminan
+en cascada al borrar la cuenta.
+
+## Premium y anuncios
+
+La monetización está apagada por defecto (`BILLING_ENABLED=false`, `ADS_ENABLED=false`):
+no hay cobros ni anuncios reales. El backend expone `GET /api/billing/me` (entitlements
+en `/auth/me` y `/api/billing/me`), `GET /api/billing/plans` y un `POST /api/billing/checkout`
+que responde `503 BILLING_DISABLED` sin proveedor configurado. El frontend tiene
+`useEntitlements`, `AdSlot` (no renderiza nada si `adsEnabled` es falso) y una sección
+**Premium** en el perfil con los planes en modo “próximamente”.
+
 ## Cuentas legacy
 
 La UI actual inicia sesión con Firebase (email/contraseña o Google). Al registrarse

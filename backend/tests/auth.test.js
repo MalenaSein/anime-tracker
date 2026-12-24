@@ -88,7 +88,7 @@ test('changeUsername devuelve token cuando JWT_SECRET está configurado', async 
 
 test('getMe expone hasPassword según la contraseña local', async () => {
   const restoreDb = mockQuery(async (sql) => {
-    if (sql.includes('SELECT id, username, email, password FROM usuarios')) {
+    if (sql.includes('FROM usuarios u')) {
       return [[{ id: 1, username: 'u', email: 'u@example.com', password: 'FIREBASE_AUTH' }]];
     }
     throw new Error(`Query no esperada: ${sql}`);

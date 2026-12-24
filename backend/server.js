@@ -26,6 +26,8 @@ const animeRoutes = require('./routes/animeRoutes');
 const scheduleRoutes = require('./routes/scheduleRoutes');
 const pushRoutes = require('./routes/pushRoutes');
 const streamingRoutes = require('./routes/streamingRoutes');
+const profileRoutes = require('./routes/profileRoutes');
+const billingRoutes = require('./routes/billingRoutes');
 const initDatabase = require('./initDatabase');
 const { scheduleNotifications } = require('./jobs/notificationScheduler');
 
@@ -151,6 +153,8 @@ app.use('/api/animes', animeRoutes);
 app.use('/api/schedules', scheduleRoutes);
 app.use('/api/push', pushRoutes);
 app.use('/api/streaming', streamingRoutes);
+app.use('/api/profile', profileRoutes);
+app.use('/api/billing', billingRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Ruta no encontrada' });

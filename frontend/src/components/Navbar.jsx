@@ -51,15 +51,35 @@ const Navbar = ({ user, onLogout, onOpenProfile }) => {
             aria-label="Menú de usuario"
             aria-haspopup="menu"
             aria-expanded={showUserMenu}
+            style={{ position: 'relative', overflow: 'hidden' }}
           >
             <User size={18} />
+            {user.avatarUrl && (
+              <img
+                src={user.avatarUrl}
+                alt=""
+                style={{
+                  position: 'absolute', inset: 0, width: '100%', height: '100%',
+                  objectFit: 'cover', borderRadius: 'inherit'
+                }}
+                onError={(event) => { event.currentTarget.style.display = 'none'; }}
+              />
+            )}
           </button>
 
           {showUserMenu && (
             <div className="user-dropdown" role="menu">
               <div className="user-dropdown-head">
-                <div className="user-dropdown-avatar">
+                <div className="user-dropdown-avatar" style={{ overflow: 'hidden', position: 'relative' }}>
                   <User size={17} />
+                  {user.avatarUrl && (
+                    <img
+                      src={user.avatarUrl}
+                      alt=""
+                      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                      onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                    />
+                  )}
                 </div>
                 <div className="user-dropdown-user">
                   <div className="user-dropdown-label">Perfil</div>

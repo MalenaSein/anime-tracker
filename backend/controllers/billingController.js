@@ -1,0 +1,48 @@
+const db = require('../config/database');
+const { sendDbErrorOr500 } = require('../utils/dbErrors');
+const { getEntitlements, isBillingEnabled } = require('../services/entitlements');
+const billingProvider = require('../services/billingProvider');
+
+exports.getMe = async (req, res) => {
+  try {
+    res.json(await getEntitlements(req.user.id));
+  } catch (error) {
+    console.error('❌ Error obteniendo entitlements:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getPlans = async (req, res) => {
+  try {
+    const [plans] = await db.query(
+      `SELECT code, nombre, descripcion, precio_centavos, moneda, periodo
+       FROM plans
+       WHERE activo = TRUE
+       ORDER BY FIELD(code, 'free', 'premium')`
+    );
+    res.json({ billingEnabled: isBillingEnabled(), plans });
+  } catch (error) {
+    console.error('❌ Error obteniendo planes:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.createCheckout = async (req, res) => {
+  try {
+    const session = await billingProvider.createCheckoutSession(req.user.id, req.body || {});
+    res.json(session);
+  } catch (error) {
+    const status = error.statusCode || 503;
+    res.status(status).json({ error: error.message, code: error.code || 'BILLING_ERROR' });
+  }
+};
+
+exports.webhook = async (req, res) => {
+  try {
+    await billingProvider.handleWebhook(req);
+    res.json({ received: true });
+  } catch (error) {
+    const status = error.statusCode || 503;
+    res.status(status).json({ error: error.message, code: error.code || 'BILLING_ERROR' });
+  }
+};
