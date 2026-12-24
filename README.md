@@ -80,6 +80,12 @@ La opción **Reemplazar mi lista actual** borra todos los animes y horarios ante
 importar (se ejecuta en una transacción: si algo falla, no borra nada).
 Los errores de importación se muestran en el modal.
 
+## Acciones sobre cada anime
+
+Además de editar, eliminar y avanzar capítulos, el menú de cada anime permite **Mover a Por Ver**
+(desde cualquier otro estado), **Empezar a ver**, **Pausar/Reanudar**, **Abandonar**, **Retomar**,
+**Finalizar** con calificación, **Nueva Temporada** y abrir **Streaming y calificaciones**.
+
 ## Calificaciones y streaming
 
 Desde el menú de cada anime, **Streaming y calificaciones** abre un detalle donde se puede:

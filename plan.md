@@ -1,37 +1,45 @@
 # Plan de auditoría y corrección - Anime Tracker
 
-Fecha: 2026-12-24
-Alcance: revisión estática de `backend/` y `frontend/src/`, build del frontend y tests unitarios del backend. No se realizaron pruebas contra la base de datos, Firebase ni Web Push reales.
+Fecha: 2026-12-24 (actualizado tras completar Fases 1–5 y 7–9)
+Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests unitarios backend y tests de componentes frontend. No se realizaron pruebas contra la base de datos de producción, Firebase ni Web Push reales.
 
 ## Estado actual
 
 - Build frontend: compila correctamente con `CI=false node node_modules/react-scripts/bin/react-scripts.js build`.
 - Tests backend: 43/43 pasan (`npm --prefix backend test`).
-- Tests frontend: 3/3 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
-- Fases 1 a 5 (fixes P0/P1/P2) implementadas y pusheadas a `main` en el commit `dd945dc3`.
-- P0-4 (cuentas legacy): decidida e implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
+- Tests frontend: 6/6 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
+- Frontend desplegado en GitHub Pages con el último commit (workflow `Deploy Frontend to Pages` exitoso; bundle verificado con secciones nuevas).
+- Backend en Render: `/ping` y `/health` responden 200 con `db.ready: true`, pero el deploy sigue mostrando el commit viejo `dd3e528f`; falta redeploy manual/verificar auto-deploy y aplicar/verificar las tablas nuevas.
+- P0-4 (cuentas legacy): implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
 - Servidor backend: arranca aunque la DB falle, con reintentos cada 15 s (`DB_RETRY_MS`), `/ping` y `/health`.
-- Cambios de resiliencia del backend (`dd3e528f`) y timeout de red en `api.js` (`5038729a`) ya estaban en `main`.
-- Render: verificar tras el deploy que `DB_NAME` apunte a una base de usuario (por ejemplo `test`, no `sys`) y que `/health` responda 200 con DB lista.
 
 ## Estado de ejecución (actualizado 2026-12-24)
 
-### Completado en `dd945dc3`
+### Completado
 
-- **Fase 1 (P0 auth/cuentas)**: `authMiddleware` separa verificación Firebase de MySQL y devuelve 503 sin desloguear; `changeUsername` funciona sin `JWT_SECRET`; registro sincroniza el username elegido y hace rollback ante conflicto; `/auth/me` expone `hasPassword`; `ProfileModal` pide contraseña según `hasPassword`; borrado de cuenta elimina MySQL y luego Firebase con error 502 explícito; cuenta legacy recuperable vía verificación de email (Opción A) con pantalla `VerifyEmail`.
-- **Fase 2 (P1-1 notificaciones)**: toggle `notification_enabled` por horario en `ScheduleCalendar`; scheduler filtra `a.estado = 'viendo'`; logout desuscribe push (navegador + backend); error de carga del calendario fuera del modal con Reintentar; hora con `padStart`; zona horaria configurable (`SCHEDULER_TIMEZONE`); log de envío solo si el push tuvo éxito.
-- **Fase 3 (P1-2/P1-3 portadas e importación)**: eliminado botón manual “Actualizar portadas”; portada automática al crear/editar anime (bundled primero, fallback AniList/Jikan, concurrencia limitada y caché de fallos); `/refresh-covers` usado internamente por la importación; límite JSON 2 MB con manejo 400/413; parser TSV con estrellas, rating numérico 0-5 y vacío como `null`; input acepta `.json/.tsv/.txt`; errores de importación visibles en el modal.
-- **Fase 4 (P1-4/P1-5 UX y validaciones)**: rating en edición móvil; estrellas visibles en abandonados con rating; bloqueo de doble click en capítulos (`updatingCaps`); calificación 0/null preservada y modal de rating reseteado al cancelar; validaciones de longitud de nombre/tipo y `isValidRating` rechaza string vacío; helper `dbErrors` traduce errores de DB a 503; acción **Mover a Por Ver** en el menú de animes (móvil y desktop); tests unitarios de validaciones, auth, DB y parser TSV.
-- **Fase 5 (P2 PWA/música/docs)**: manifest con `start_url`/`scope` relativos (`./`); SW sin `skipWaiting` en install y confirmación única de actualización recargando al `controllerchange`; `MusicPlayer` clampeado al redimensionar/minimizar y `touch-action: none` en el handle; README y `.env.example` actualizados (MySQL/TiDB, tests, legacy, offline shell, notificaciones).
-- **P2 extra**: aviso de actualización PWA con botón **Actualizar** en la UI (reemplaza `window.confirm`); documentación de edición de horarios y playlist fija de música; tests de portadas automáticas al crear/editar animes (`animeCovers.test.js`).
+- **Fase 1–5 (commits `dd945dc3`, `2cae894d`, `22384856`)**:
+  - **Fase 1 (P0 auth/cuentas)**: `authMiddleware` separa verificación Firebase de MySQL y devuelve 503 sin desloguear; `changeUsername` funciona sin `JWT_SECRET`; registro sincroniza el username elegido y hace rollback ante conflicto; `/auth/me` expone `hasPassword`; `ProfileModal` pide contraseña según `hasPassword`; borrado de cuenta elimina MySQL y luego Firebase con error 502 explícito; cuenta legacy recuperable vía verificación de email (Opción A) con pantalla `VerifyEmail`.
+  - **Fase 2 (P1-1 notificaciones)**: toggle `notification_enabled` por horario en `ScheduleCalendar`; scheduler filtra `a.estado = 'viendo'`; logout desuscribe push (navegador + backend); error de carga del calendario fuera del modal con Reintentar; hora con `padStart`; zona horaria configurable (`SCHEDULER_TIMEZONE`); log de envío solo si el push tuvo éxito; `PUBLIC_APP_URL` para fallback de deep links.
+  - **Fase 3 (P1-2/P1-3 portadas e importación)**: eliminado botón manual “Actualizar portadas”; portada automática al crear/editar anime (bundled primero, fallback AniList/Jikan, concurrencia limitada y caché de fallos); `/refresh-covers` usado internamente por la importación; límite JSON 2 MB con manejo 400/413; parser TSV con estrellas, rating numérico 0-5 y vacío como `null`; input acepta `.json/.tsv/.txt`; errores de importación visibles en el modal; tests de portadas.
+  - **Fase 4 (P1-4/P1-5 UX y validaciones)**: rating en edición móvil; estrellas visibles en abandonados con rating; bloqueo de doble click en capítulos (`updatingCaps`); calificación 0/null preservada y modal de rating reseteado al cancelar; validaciones de longitud de nombre/tipo y `isValidRating` rechaza string vacío; helper `dbErrors` traduce errores de DB a 503; acción **Mover a Por Ver** en el menú de animes (móvil y desktop); tests unitarios de validaciones, auth, DB y parser TSV.
+  - **Fase 5 (P2 PWA/música/docs)**: manifest con `start_url`/`scope` relativos (`./`); SW sin `skipWaiting` en install y confirmación única de actualización recargando al `controllerchange`; `MusicPlayer` clampeado al redimensionar/minimizar y `touch-action: none` en el handle; README y `.env.example` actualizados (MySQL/TiDB, tests, legacy, offline shell, notificaciones); aviso de actualización PWA con botón **Actualizar** en la UI; documentación de edición de horarios y playlist fija de música.
+- **Fase 7 (commit `faa978c9`)**: tablas `anime_ratings`, `streaming_services` (seed inicial) y `anime_streaming`; endpoints `/api/animes/:id/ratings` (GET/PUT/DELETE) y `/api/streaming` (servicios y fuente preferida); UI `AnimeDetailsModal` accesible desde el menú de cada anime; validaciones 1-5 enteros, ownership y URL https; scheduler con `targetUrl`/`fallbackUrl`, deep link a streaming o app y notificaciones in-app; SW v5 con sanitización de URL y `notificationclick`; tests backend (rating/streaming/links).
+- **Fase 8 (commit `86fea93a`)**: tablas `user_profiles`, `user_stats`, `xp_events`, `achievements` (seed) y `user_achievements`; endpoints `/api/profile/me` y `/api/profile/:username` (privado por defecto, avatar por URL https, bio, color, favorito); XP idempotente con topes diarios, niveles cada 100 XP y logros; integración en completar/calificar/streaming; UI de perfil/progreso/logros en `ProfileModal`, avatar en `Navbar`; tests backend (`profileXp.test.js`).
+- **Fase 9 (commit `86fea93a`)**: tablas `plans` (seed free/premium), `subscriptions` y `billing_events`; `entitlements.js`, `billingProvider.js` stub, `/api/billing/me|plans|checkout|webhook` y entitlements en `/auth/me`; flags `BILLING_ENABLED=false` y `ADS_ENABLED=false` por defecto; frontend `useEntitlements`, `AdSlot` (no renderiza si está apagado) y panel Premium en el perfil; checkout responde 503 `BILLING_DISABLED` hasta configurar proveedor; tests backend (`billing.test.js`).
+- **Tests de componentes (commit `1263804a`)**: 3 pruebas nuevas para `AnimeDetailsModal` (streaming, validación, rating temporada) y `ProfileModal` (perfil/progreso/logros/privacidad); total frontend 6/6; documentación y `plan.md` actualizados.
 
 ### Pendiente
 
-- **Fase 7 (ratings y streaming)**: tablas `anime_ratings`, `streaming_services` (seed inicial) y `anime_streaming`; endpoints `/api/animes/:id/ratings` (GET/PUT/DELETE) y `/api/streaming` (servicios y fuente preferida); UI `AnimeDetailsModal` accesible desde el menú de cada anime; validaciones 1-5, ownership y URL https; scheduler con `targetUrl`/`fallbackUrl`, deep link a streaming o app y notificaciones in-app; SW v5 con sanitización de URL y `notificationclick`; tests backend (rating/streaming/links).
-- **Fase 8 (perfiles, foto, niveles y logros)**: tablas `user_profiles`, `user_stats`, `xp_events`, `achievements` (seed) y `user_achievements`; endpoints `/api/profile/me` y `/api/profile/:username` (privado por defecto, avatar por URL https, bio, color, favorito); XP idempotente con topes diarios, niveles cada 100 XP y logros; integración en completar/calificar/streaming; UI de perfil/progreso/logros en `ProfileModal`, avatar en `Navbar`; tests backend.
-- **Fase 9 (suscripciones y publicidad)**: tablas `plans` (seed free/premium), `subscriptions` y `billing_events`; `entitlements.js`, `billingProvider.js` stub, `/api/billing/me|plans|checkout|webhook` y entitlements en `/auth/me`; flags `BILLING_ENABLED=false` y `ADS_ENABLED=false` por defecto; frontend `useEntitlements`, `AdSlot` (no renderiza si está apagado) y panel Premium en el perfil; checkout responde 503 `BILLING_DISABLED` hasta configurar proveedor; tests backend.
-- **Fase 6** (deploy y prueba E2E en producción): frontend GitHub Pages desplegado con el último commit (run 69, éxito; bundle verificado con las secciones nuevas); `/ping` y `/health` del backend respondieron 200 con `db.ready: true` (23/12/2026), pero Render sigue sirviendo el commit viejo `dd3e528f`: falta redeploy manual/auto-deploy y pruebas E2E completas.
-- **Pendientes menores**: integración real de un proveedor de pagos y anuncios con consentimiento y revisión legal (no habilitar sin eso), tests de integración con DB de prueba (sin MySQL/TiDB en el entorno local) y configurar avatares por Storage si se quiere subida de archivos. Tests de componentes frontend agregados (3 nuevos, 6 en total).
+- **Fase 6 (deploy y prueba E2E en producción)**:
+  - Hacer redeploy manual en Render o verificar por qué no tomó los últimos commits (sigue en `dd3e528f`).
+  - Verificar en `/health` que el backend corre el commit nuevo y que la DB creó las tablas nuevas (`anime_ratings`, `streaming_services`, `anime_streaming`, `user_profiles`, `user_stats`, `xp_events`, `achievements`, `user_achievements`, `plans`, `subscriptions`, `billing_events`).
+  - Probar en producción: registro/login/logout/Google/reset/verificación de email; CRUD de animes y **Mover a Por Ver**; importar JSON/TSV; calendario y push real; ratings de temporada/episodio y streaming con deep links; perfil/XP/logros/privacidad; Premium deshabilitado y checkout 503; PWA/offline shell/aviso de actualización; música.
+  - Revisar logs de Render durante las pruebas.
+- **Pendientes opcionales / fuera de alcance actual**:
+  - Tests de integración con MySQL/TiDB de prueba (no hay DB local en el entorno).
+  - Proveedor real de pagos, portal de suscripción y webhooks firmados (Fase 9 quedó con flags apagados).
+  - Anuncios reales con consentimiento, límites y revisión legal (hoy `AdSlot` no renderiza nada con `ads.enabled=false`).
+  - Subida de avatares con Firebase Storage u otro storage persistente (hoy se usa URL https validada).
 
 ## Resumen ejecutivo
 
@@ -48,38 +56,37 @@ Alcance: revisión estática de `backend/` y `frontend/src/`, build del frontend
 | Media | Edición móvil sin rating y otros gaps de UI | Hecho (`dd945dc3`) |
 | Media | Validaciones incompletas y errores DB como 500 en vez de 503 | Hecho (`dd945dc3`) |
 | Media | PWA: scope de manifest, offline solo shell | Hecho/documented (`dd945dc3`) |
-| Baja | README/env de ejemplo desactualizados, tests insuficientes | Parcial: docs, tests unitarios de backend y tests de componentes hechos; falta integración con DB |
+| Baja | README/env de ejemplo desactualizados, tests insuficientes | Docs y tests unitarios/componentes hechos; falta integración con DB |
+| Nueva | Ratings por temporada/episodio y streaming con deep links | Hecho (`faa978c9`) |
+| Nueva | Perfiles, XP, niveles, logros y privacidad | Hecho (`86fea93a`) |
+| Nueva | Entitlements Premium/ads con flags apagados | Hecho (`86fea93a`) |
+| Deploy | Backend Render desactualizado y E2E de producción | Pendiente (Fase 6) |
 
 ## Inventario de funcionalidades
 
 ### Completas (según código)
 
-- Autenticación Firebase: registro email/contraseña, login, Google, logout, recuperación de contraseña, persistencia y refresco de token.
-- CRUD de animes: crear, listar, editar nombre/tipo/capítulos, eliminar con confirmación, búsqueda en Google.
+- Autenticación Firebase: registro email/contraseña, login, Google, logout, recuperación de contraseña, verificación de email y persistencia/refresco de token.
+- CRUD de animes: crear, listar, editar nombre/tipo/capítulos, eliminar con confirmación, búsqueda en Google, **Mover a Por Ver** y portadas automáticas.
 - Estados: `viendo`, `por_ver`, `pausado`, `completado`, `abandonado`; controles de capítulos; finalizar con rating; pausar, reanudar, abandonar, retomar, nueva temporada.
 - Filtros y orden: tipo, rating, nombre, episodios, rating y recientes.
 - Estadísticas: episodios totales, completados, rating promedio, top de tipos.
-- Importación JSON/TSV: deduplicación, actualización de portadas existentes, reemplazo transaccional, reparación desde JSON incluido.
-- Calendario: CRUD de horarios en desktop y móvil, suscripción push, scheduler cada minuto en hora Argentina, service worker con push y click.
-- Perfil: cambio de username y sincronización con Firebase, eliminación de cuenta.
-- PWA/música: service worker con cache del shell, instalación, reproductor de YouTube con playlist fija.
-- Infra: endpoints `/ping` y `/health`, arranque degradado con reintentos, CORS, Helmet, rate limit.
+- Importación JSON/TSV: deduplicación, actualización de portadas existentes, reemplazo transaccional, reparación desde JSON incluido y manejo de 400/413.
+- Calendario: CRUD de horarios en desktop y móvil, toggle de notificación, suscripción push, scheduler cada minuto en zona configurable, service worker con push/click y notificaciones in-app.
+- Ratings y streaming: calificación 1-5 por temporada y episodio, fuentes de streaming con URL https y servicio preferido, deep links en push/SW.
+- Perfil y gamificación: avatar por URL, bio, color de acento, favorito, perfil público/privado, XP con topes diarios, niveles y logros.
+- Monetización apagada por defecto: planes free/premium, entitlements, `AdSlot` y panel Premium sin cobros ni anuncios reales.
+- PWA/música: service worker con cache del shell, aviso de actualización, instalación, reproductor de YouTube con playlist fija.
+- Infra: `/ping` y `/health`, arranque degradado con reintentos, CORS, Helmet, rate limit, `PUBLIC_APP_URL`.
 
-### Parciales o con bugs
+### Problemas de la auditoría original (ya corregidos)
 
-- Registro no persiste el username elegido.
-- Cambio de username depende de `JWT_SECRET`.
-- Migración de cuentas legacy incompleta.
-- Eliminación de cuentas híbridas Firebase+legacy bloqueada.
-- Push/calendario con funciones faltantes y efectos no deseados.
-- Botón manual de portadas; debe eliminarse y actualizar portadas automáticamente al crear o modificar animes.
-- Importación con límites inconsistentes y parser TSV limitado.
-- Edición móvil sin rating y otros detalles de UX.
-- Validaciones y manejo de errores de DB incompletos.
-- PWA con scope incorrecto en GitHub Pages y offline limitado al shell.
-- Documentación y tests desactualizados.
+Todos los P0/P1/P2 detectados en la auditoría original fueron corregidos en `dd945dc3`/`2cae894d`/`22384856` y las funciones nuevas se agregaron en `faa978c9`/`86fea93a`/`1263804a`. Queda como parcial únicamente:
+- Integración con una DB MySQL/TiDB de prueba y pruebas E2E en producción del backend actualizado (Fase 6).
 
 ## Problemas detallados y cómo actuar
+
+> Registro histórico de la auditoría original. Las acciones recomendadas fueron implementadas en los commits `dd945dc3`, `2cae894d` y `22384856`; las funcionalidades nuevas, en `faa978c9`, `86fea93a` y `1263804a`.
 
 ### P0-1. Registro pierde el username elegido
 
@@ -552,13 +559,18 @@ Criterios de aceptación:
 - No se puede manipular el precio desde el cliente; el acceso Premium se valida en backend.
 - Exportar datos y usar seguimiento básico siguen funcionando en el plan gratuito.
 
-Decisiones pendientes antes de implementar estas funciones:
-- Escala de calificación: 1-5 entero (recomendado para mantener consistencia) o permitir medios puntos.
-- Servicios de streaming soportados y si se aceptan URLs directas personalizadas.
-- Almacenamiento de avatares: Firebase Storage (recomendado) u otro storage de objetos.
-- Perfiles públicos desde el inicio o solo privados por ahora.
+Decisiones tomadas e implementadas:
+- Escala de calificación: **1-5 entero**.
+- Streaming: **servicio del catálogo + URL https manual**, una fuente preferida por anime.
+- Avatares: **sin Firebase Storage por ahora**; URL https validada y perfil privado por defecto.
+- Perfiles públicos: disponibles solo si el usuario activa la opción (privado por defecto).
+- Pagos: **flags apagados por defecto** (`BILLING_ENABLED=false`), sin proveedor real, precios, trial ni cobros todavía.
+- Anuncios: **apagados por defecto** (`ADS_ENABLED=false`), sin red publicitaria ni consentimiento implementado aún.
+
+Decisiones aún abiertas para habilitar monetización/storage:
 - Proveedor de pagos, precios, moneda, prueba gratuita y política de reembolsos.
-- Anuncios propios primero o red externa desde el inicio; en ambos casos, consentimiento y límites de frecuencia.
+- Almacenamiento persistente para avatares si se quiere subida de archivos.
+- Red publicitaria o anuncios propios, consentimiento y límites de frecuencia.
 
 ## Plan de ejecución por fases
 
@@ -571,7 +583,7 @@ Decisiones pendientes antes de implementar estas funciones:
    - Si las notificaciones deben desactivarse al cerrar sesión (recomendado sí).
 3. Crear rama de trabajo, por ejemplo `fix/auditoria`.
 
-### Fase 1: autenticación y cuentas (P0)
+### Fase 1: autenticación y cuentas (P0) — completada (`dd945dc3`)
 
 Orden sugerido:
 1. P0-3: separar verificación Firebase de DB en `authMiddleware.js`.
@@ -589,7 +601,7 @@ Checklist de verificación Fase 1:
 - Eliminar cuenta solo Firebase y cuenta híbrida.
 - Si hay legacy: probar recuperación por la opción elegida.
 
-### Fase 2: notificaciones y calendario (P1-1)
+### Fase 2: notificaciones y calendario (P1-1) — completada (`dd945dc3`)
 
 1. Toggle `notification_enabled` en `ScheduleCalendar` usando `scheduleAPI.update`.
 2. Filtrar `a.estado = 'viendo'` en scheduler.
@@ -598,7 +610,7 @@ Checklist de verificación Fase 1:
 5. Formatear hora y revisar logs del scheduler.
 6. Probar push en dispositivo real/HTTPS.
 
-### Fase 3: importación y portadas (P1-2, P1-3)
+### Fase 3: importación y portadas (P1-2, P1-3) — completada (`dd945dc3`)
 
 1. Subir límite JSON y manejo 413/400.
 2. Mejorar parser TSV y aceptar archivo TSV/TXT.
@@ -606,7 +618,7 @@ Checklist de verificación Fase 1:
 4. Eliminar botón manual de portadas y actualizar/validar portada automáticamente al crear o modificar animes, con fallback AniList/Jikan y concurrencia limitada.
 5. Tests unitarios.
 
-### Fase 4: UX móvil, validaciones y backend (P1-4, P1-5)
+### Fase 4: UX móvil, validaciones y backend (P1-4, P1-5) — completada (`dd945dc3`)
 
 1. Edición móvil con rating; estrellas en abandonados.
 2. Protección de clicks rápidos de capítulos.
@@ -615,7 +627,7 @@ Checklist de verificación Fase 1:
 5. Helper de errores DB → 503; error handler para 400/413.
 6. Opcional: acción "Mover a Por Ver".
 
-### Fase 5: PWA, música, documentación y tests (P2)
+### Fase 5: PWA, música, documentación y tests (P2) — completada (`dd945dc3`, extra PWA/tests en `2cae894d`/`22384856`)
 
 1. Manifest scope/start_url.
 2. Decidir offline shell vs datos.
@@ -623,7 +635,7 @@ Checklist de verificación Fase 1:
 4. Ajustes de MusicPlayer.
 5. README, `.env.example`, tests de integración/componentes.
 
-### Fase 6: deploy y prueba E2E
+### Fase 6: deploy y prueba E2E — parcial: frontend desplegado, backend Render pendiente
 
 1. Commit y push a `main` (dispara GitHub Pages y Render si está conectado).
 2. Verificar `/ping` y `/health` en Render; `/health` debe dar 200 con DB lista.
@@ -637,7 +649,7 @@ Checklist de verificación Fase 1:
    - Música.
 4. Revisar logs de Render durante las pruebas.
 
-### Fase 7: calificaciones y notificaciones con streaming
+### Fase 7: calificaciones y notificaciones con streaming — completada (`faa978c9`)
 
 1. Crear migraciones aditivas de temporadas/episodios (si se necesita catálogo) y ratings; mantener `animes.calificacion` como nota general.
 2. Implementar endpoints de rating de temporada/episodio con permisos, validación y tests de unicidad/rango/cascada.
@@ -646,7 +658,7 @@ Checklist de verificación Fase 1:
 5. Extender scheduler y payload push con `targetUrl`/fallback; actualizar `sw-anime.js` y notificaciones in-app.
 6. Probar push real y click en Android/desktop; verificar fallback sin servicio y rechazo de URLs inválidas.
 
-### Fase 8: perfiles, foto, niveles y logros
+### Fase 8: perfiles, foto, niveles y logros — completada (`86fea93a`; avatar por URL, sin Storage)
 
 1. Migración de `user_profiles`, `user_stats`, `xp_events`, `achievements` y `user_achievements`.
 2. Implementar servicio de XP/logros idempotente con topes diarios y tests; definir fórmula de niveles y catálogo inicial de logros.
@@ -655,7 +667,9 @@ Checklist de verificación Fase 1:
 5. Definir privacidad (privado por defecto), sanitizar textos, borrar avatar y datos de gamificación al eliminar cuenta.
 6. Probar reemplazo/borrado de avatar, anti-farmeo de XP y visualización mobile.
 
-### Fase 9: suscripciones y publicidad
+Nota: la subida de archivos con Firebase Storage quedó fuera de esta iteración; se implementó avatar por URL https validada y borrado de datos por cascada.
+
+### Fase 9: suscripciones y publicidad — completada con flags apagados (`86fea93a`)
 
 1. Decidir proveedor, planes, precios, moneda, prueba gratuita y política de reembolsos.
 2. Crear tablas de planes/suscripciones/eventos y `BillingProvider`; implementar checkout, portal y webhook idempotente con verificación de firma.
@@ -664,6 +678,8 @@ Checklist de verificación Fase 1:
 5. Implementar config de anuncios apagada por defecto, `AdSlot` con límites de frecuencia, consentimiento y anuncios propios/campañas.
 6. Preparar términos, privacidad, cookies/consentimiento y documentación; habilitar anuncios primero en staging.
 7. Verificar que gratis conserve funciones básicas/exportación, Premium no cargue anuncios y `ads.enabled=false` no deje huecos ni requests.
+
+Nota: se implementó el modelo y la UI con entitlements, planes seed y proveedor stub; pagos y anuncios reales quedan apagados hasta definir proveedor/legal y credenciales.
 
 ## Archivos clave a tocar
 
@@ -707,6 +723,7 @@ Checklist de verificación Fase 1:
 
 ```bash
 npm --prefix backend test
+cd frontend && CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false
 cd frontend && CI=false node node_modules/react-scripts/bin/react-scripts.js build
 # Si el script npm funciona en tu entorno:
 # npm --prefix frontend run build
@@ -721,9 +738,9 @@ Verificación manual mínima:
 
 - No probar cambios de auth/borrado de cuenta directamente contra datos de producción; usar una cuenta de prueba.
 - Antes de cambiar la DB o migrar esquema, hacer backup.
-- Los cambios de resiliencia locales no están en producción hasta commit/push.
+- Los últimos cambios del frontend ya están en GitHub Pages; el backend de Render sigue en `dd3e528f` hasta hacer redeploy manual o reconectar el auto-deploy.
 - El build local falló con el script `npm run build` por permisos de `node_modules/.bin/react-scripts`; usar el comando con `node` directo o reinstalar dependencias. En CI el workflow hace `rm -rf node_modules && npm install`, por lo que no debería repetirse.
-- Si se elige la opción B de legacy, requiere configurar Firebase Admin correctamente en Render (`FIREBASE_*`) y probar generación de custom tokens.
-- Las nuevas funciones requieren backup de DB antes de migrar y pruebas en sandbox: Firebase Storage para avatares, proveedor de pagos para suscripciones y URLs de streaming validadas.
+- Se eligió la **Opción A** para legacy (verificación de email en Firebase); no se requieren custom tokens de Firebase Admin para ese flujo.
+- Las nuevas funciones ya crean/verifican tablas al iniciar; antes de desplegar en producción hacer backup de DB y confirmar que se aplicaron las migraciones aditivas. Para monetización futura se requiere sandbox del proveedor de pagos; para avatares con archivos, configurar Storage.
 - No habilitar anuncios ni cobros reales sin términos, política de privacidad/cookies, consentimiento y revisión de impuestos/reembolsos; mantener feature flags apagados por defecto.
 - Los scripts de terceros (red publicitaria o checkout) pueden afectar rendimiento/seguridad de la PWA: cargarlos con consentimiento, iframe sandbox/CSP cuando aplique y medir impacto antes de escala.
