@@ -1,6 +1,7 @@
 const cron = require('node-cron');
 const db = require('../config/database');
 const { sendEpisodeNotification } = require('../services/pushNotificationService');
+const { buildNotificationLinks } = require('../utils/notificationLinks');
 
 const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const SCHEDULER_TIMEZONE = process.env.SCHEDULER_TIMEZONE || 'America/Argentina/Buenos_Aires';
@@ -28,10 +29,13 @@ const scheduleNotifications = () => {
       console.log(`🕐 Son las ${currentHour}:${currentMinute.toString().padStart(2, '0')} (Argentina) - Verificando horarios...`);
 
       const [schedulesToNotify] = await db.query(
-        `SELECT s.*, a.nombre as anime_nombre, u.email as user_email
+        `SELECT s.*, a.nombre as anime_nombre, u.email as user_email,
+                ast.url as streaming_url, ss.nombre as streaming_service
          FROM schedules s
          JOIN animes a ON s.anime_id = a.id
          JOIN usuarios u ON s.user_id = u.id
+         LEFT JOIN anime_streaming ast ON ast.anime_id = a.id
+         LEFT JOIN streaming_services ss ON ss.id = ast.service_id
          WHERE s.day = ?
          AND s.hour = ?
          AND s.minute = ?
@@ -50,10 +54,16 @@ const scheduleNotifications = () => {
           const episodeTime = `${days[schedule.day]} ${schedule.hour.toString().padStart(2, '0')}:${schedule.minute.toString().padStart(2, '0')}`;
 
           try {
+            const links = buildNotificationLinks(schedule.anime_id, schedule.streaming_url);
             const sent = await sendEpisodeNotification(
               schedule.user_email,
               schedule.anime_nombre,
-              episodeTime
+              episodeTime,
+              {
+                animeId: schedule.anime_id,
+                service: schedule.streaming_service,
+                ...links
+              }
             );
             if (sent) {
               notifiedKeys.add(dedupeKey);

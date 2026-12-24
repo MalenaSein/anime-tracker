@@ -6,7 +6,8 @@ const {
   toInteger,
   isValidEstado,
   isValidRating,
-  isValidMinute
+  isValidMinute,
+  isValidHttpsUrl
 } = require('../utils/validation');
 
 test('isNonEmptyString valida strings con contenido', () => {
@@ -49,4 +50,13 @@ test('isValidMinute solo acepta 0, 15, 30 y 45', () => {
   [0, 15, 30, 45].forEach((minute) => assert.equal(isValidMinute(minute), true));
   assert.equal(isValidMinute(10), false);
   assert.equal(isValidMinute(60), false);
+});
+
+test('isValidHttpsUrl acepta solo URLs https válidas y acotadas', () => {
+  assert.equal(isValidHttpsUrl('https://www.crunchyroll.com/watch/123'), true);
+  assert.equal(isValidHttpsUrl('http://www.crunchyroll.com'), false);
+  assert.equal(isValidHttpsUrl('javascript:alert(1)'), false);
+  assert.equal(isValidHttpsUrl('https://'), false);
+  assert.equal(isValidHttpsUrl(`https://example.com/${'a'.repeat(500)}`), false);
+  assert.equal(isValidHttpsUrl(null), false);
 });

@@ -152,6 +152,46 @@ export const animeAPI = {
 };
 
 // ============================================
+// API DE CALIFICACIONES POR TEMPORADA/EPISODIO
+// ============================================
+export const ratingAPI = {
+  getAll: (animeId) => jsonRequest(`/animes/${animeId}/ratings`),
+
+  set: (animeId, { temporada, episodio, calificacion }) => jsonRequest(`/animes/${animeId}/ratings`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ temporada, episodio, calificacion })
+  }),
+
+  remove: (animeId, temporada, episodio = 0) => {
+    const params = new URLSearchParams({ temporada: String(temporada) });
+    if (episodio) params.set('episodio', String(episodio));
+    return jsonRequest(`/animes/${animeId}/ratings?${params.toString()}`, {
+      method: 'DELETE'
+    });
+  }
+};
+
+// ============================================
+// API DE STREAMING
+// ============================================
+export const streamingAPI = {
+  getServices: () => jsonRequest('/streaming/services'),
+
+  get: (animeId) => jsonRequest(`/streaming/animes/${animeId}`),
+
+  set: (animeId, { service_id, url }) => jsonRequest(`/streaming/animes/${animeId}`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ service_id, url })
+  }),
+
+  remove: (animeId) => jsonRequest(`/streaming/animes/${animeId}`, {
+    method: 'DELETE'
+  })
+};
+
+// ============================================
 // API DE SCHEDULES
 // ============================================
 export const scheduleAPI = {

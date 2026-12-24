@@ -1491,3 +1491,309 @@ button, a {
   background: var(--primary-hover);
   border-color: var(--primary-hover);
 }
+
+/* Detalle de anime: streaming y calificaciones */
+.anime-details-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background: var(--overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.anime-details-modal {
+  width: 100%;
+  max-width: 36rem;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  padding: 1.1rem;
+}
+
+.anime-details-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.anime-details-title {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--text-strong);
+}
+
+.anime-details-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-subtle);
+}
+
+.anime-details-close {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0.35rem;
+  cursor: pointer;
+  display: flex;
+}
+
+.anime-details-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-subtle);
+  padding: 1rem 0;
+}
+
+.anime-details-section {
+  border-top: 1px solid var(--border);
+  padding: 0.85rem 0;
+}
+
+.anime-details-section h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  color: var(--text-strong);
+}
+
+.anime-details-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.anime-details-select,
+.anime-details-input,
+.anime-details-number {
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--sunken);
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.anime-details-select { flex: 1 1 9rem; }
+.anime-details-input { flex: 1 1 14rem; }
+.anime-details-number { width: 5.5rem; }
+
+.rating-stars {
+  display: flex;
+  gap: 0.1rem;
+}
+
+.rating-star-btn {
+  border: none;
+  background: transparent;
+  padding: 0.15rem;
+  cursor: pointer;
+  color: var(--border-strong);
+  display: flex;
+}
+
+.rating-star-btn.is-active {
+  color: var(--star);
+}
+
+.rating-star-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.anime-details-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+}
+
+.btn-details-primary,
+.btn-details-secondary,
+.btn-details-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 8px;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-details-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--primary);
+}
+
+.btn-details-secondary {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.btn-details-danger {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+.btn-details-primary:disabled,
+.btn-details-danger:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.anime-details-error,
+.anime-details-message {
+  border-radius: 8px;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.82rem;
+  margin-bottom: 0.5rem;
+}
+
+.anime-details-error {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--danger);
+}
+
+.anime-details-message {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--success);
+}
+
+.anime-details-empty {
+  color: var(--text-subtle);
+  font-size: 0.82rem;
+  margin: 0;
+}
+
+.ratings-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ratings-season {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 0.6rem;
+}
+
+.ratings-season-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--text-strong);
+}
+
+.ratings-season-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--star);
+}
+
+.ratings-season-score.muted {
+  color: var(--text-subtle);
+}
+
+.ratings-episodes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+
+.ratings-episode-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.15rem 0.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.rating-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+  padding: 0.1rem;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Notificación in-app */
+.in-app-notification {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 1090;
+  width: min(22rem, calc(100vw - 2rem));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 0.75rem 0.85rem;
+  color: var(--text);
+}
+
+.in-app-notification-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+  margin-bottom: 0.2rem;
+  color: var(--text-strong);
+}
+
+.in-app-notification-body {
+  font-size: 0.82rem;
+  color: var(--text-subtle);
+  margin-bottom: 0.55rem;
+}
+
+.in-app-notification-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .in-app-notification {
+    bottom: calc(4.6rem + env(safe-area-inset-bottom));
+  }
+
+  .anime-details-modal {
+    max-height: 88vh;
+  }
+}

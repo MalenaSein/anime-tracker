@@ -8,7 +8,10 @@ async function initDatabase() {
       SELECT TABLE_NAME 
       FROM INFORMATION_SCHEMA.TABLES 
       WHERE TABLE_SCHEMA = DATABASE() 
-        AND TABLE_NAME IN ('usuarios', 'animes', 'schedules', 'push_subscriptions')
+        AND TABLE_NAME IN (
+          'usuarios', 'animes', 'schedules', 'push_subscriptions',
+          'anime_ratings', 'streaming_services', 'anime_streaming'
+        )
     `);
 
     const existingTables = tables.map(t => t.TABLE_NAME);
@@ -16,6 +19,9 @@ async function initDatabase() {
     const animesExists = existingTables.includes('animes');
     const schedulesExists = existingTables.includes('schedules');
     const pushSubscriptionsExists = existingTables.includes('push_subscriptions');
+    const animeRatingsExists = existingTables.includes('anime_ratings');
+    const streamingServicesExists = existingTables.includes('streaming_services');
+    const animeStreamingExists = existingTables.includes('anime_streaming');
 
     // ============================================
     // TABLA USUARIOS
@@ -189,6 +195,82 @@ async function initDatabase() {
       console.log('✅ Tabla "push_subscriptions" creada');
     } else {
       console.log('✅ Tabla "push_subscriptions" verificada');
+    }
+
+    // ============================================
+    // TABLA STREAMING_SERVICES
+    // ============================================
+    if (!streamingServicesExists) {
+      await db.query(`
+        CREATE TABLE streaming_services (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          slug VARCHAR(50) NOT NULL UNIQUE,
+          nombre VARCHAR(100) NOT NULL,
+          url_home VARCHAR(500) NULL,
+          activo BOOLEAN NOT NULL DEFAULT TRUE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "streaming_services" creada');
+    } else {
+      console.log('✅ Tabla "streaming_services" verificada');
+    }
+
+    await db.query(`
+      INSERT IGNORE INTO streaming_services (slug, nombre, url_home) VALUES
+        ('crunchyroll', 'Crunchyroll', 'https://www.crunchyroll.com'),
+        ('netflix', 'Netflix', 'https://www.netflix.com'),
+        ('prime-video', 'Prime Video', 'https://www.primevideo.com'),
+        ('disney-plus', 'Disney+', 'https://www.disneyplus.com'),
+        ('max', 'Max', 'https://www.max.com'),
+        ('apple-tv', 'Apple TV+', 'https://tv.apple.com'),
+        ('otro', 'Otro', NULL)
+    `);
+
+    // ============================================
+    // TABLA ANIME_RATINGS
+    // ============================================
+    if (!animeRatingsExists) {
+      await db.query(`
+        CREATE TABLE anime_ratings (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          user_id INT NOT NULL,
+          anime_id INT NOT NULL,
+          temporada INT NOT NULL,
+          episodio INT NOT NULL DEFAULT 0,
+          calificacion TINYINT NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          FOREIGN KEY (anime_id) REFERENCES animes(id) ON DELETE CASCADE,
+          UNIQUE KEY uq_anime_rating (user_id, anime_id, temporada, episodio),
+          INDEX idx_anime_ratings_anime (anime_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "anime_ratings" creada');
+    } else {
+      console.log('✅ Tabla "anime_ratings" verificada');
+    }
+
+    // ============================================
+    // TABLA ANIME_STREAMING (una fuente preferida por anime)
+    // ============================================
+    if (!animeStreamingExists) {
+      await db.query(`
+        CREATE TABLE anime_streaming (
+          anime_id INT PRIMARY KEY,
+          service_id INT NOT NULL,
+          url VARCHAR(500) NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (anime_id) REFERENCES animes(id) ON DELETE CASCADE,
+          FOREIGN KEY (service_id) REFERENCES streaming_services(id) ON DELETE RESTRICT,
+          INDEX idx_anime_streaming_service (service_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "anime_streaming" creada');
+    } else {
+      console.log('✅ Tabla "anime_streaming" verificada');
     }
 
     const [userCount] = await db.query('SELECT COUNT(*) as count FROM usuarios');

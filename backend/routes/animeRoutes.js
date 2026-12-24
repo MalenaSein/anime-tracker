@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const animeController = require('../controllers/animeController');
+const ratingController = require('../controllers/ratingController');
 const authMiddleware = require('../middleware/authMiddleware');
 
 // ============================================
@@ -26,6 +27,18 @@ router.post('/import', authMiddleware, animeController.importAnimes);
 // POST /api/animes/refresh-covers
 // Completar portadas faltantes de animes existentes
 router.post('/refresh-covers', authMiddleware, animeController.refreshCovers);
+
+// GET /api/animes/:id/ratings
+// Calificaciones por temporada y episodio del anime
+router.get('/:id/ratings', authMiddleware, ratingController.getRatings);
+
+// PUT /api/animes/:id/ratings
+// Crear o actualizar una calificación de temporada/episodio
+router.put('/:id/ratings', authMiddleware, ratingController.setRating);
+
+// DELETE /api/animes/:id/ratings?temporada=1&episodio=2
+// Eliminar una calificación de temporada/episodio
+router.delete('/:id/ratings', authMiddleware, ratingController.deleteRating);
 
 // PUT /api/animes/:id
 // Actualizar un anime (capítulos, estado, calificación)

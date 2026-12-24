@@ -14,6 +14,7 @@ const App = () => {
   const [authReady, setAuthReady] = useState(false);
   const [screen, setScreen] = useState('login');
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [inAppNotification, setInAppNotification] = useState(null);
 
   useEffect(() => {
     // onIdTokenChanged se dispara al iniciar sesión, al cerrarla Y cuando
@@ -81,6 +82,19 @@ const App = () => {
     const handleUpdateAvailable = () => setUpdateAvailable(true);
     window.addEventListener('sw:update-available', handleUpdateAvailable);
     return () => window.removeEventListener('sw:update-available', handleUpdateAvailable);
+  }, []);
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+
+    const handleServiceWorkerMessage = (event) => {
+      if (event.data?.type === 'in-app-notification' && event.data.notification) {
+        setInAppNotification(event.data.notification);
+      }
+    };
+
+    navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
   }, []);
 
   useEffect(() => {
@@ -190,6 +204,25 @@ const App = () => {
     );
   }
 
+  const handleOpenInAppNotification = () => {
+    const rawUrl = inAppNotification?.url;
+    setInAppNotification(null);
+    if (!rawUrl) return;
+
+    try {
+      const url = new URL(rawUrl, window.location.origin);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+      if (url.origin === window.location.origin) {
+        window.location.assign(url.href);
+      } else {
+        window.open(url.href, '_blank', 'noopener,noreferrer');
+      }
+    } catch {
+      // URL inválida: ignorar
+    }
+  };
+
   return (
     <>
       {content}
@@ -206,6 +239,28 @@ const App = () => {
           >
             Actualizar
           </button>
+        </div>
+      )}
+      {inAppNotification && (
+        <div className="in-app-notification" role="status">
+          <div className="in-app-notification-title">{inAppNotification.title}</div>
+          <div className="in-app-notification-body">{inAppNotification.body}</div>
+          <div className="in-app-notification-actions">
+            <button
+              type="button"
+              className="btn-details-secondary"
+              onClick={() => setInAppNotification(null)}
+            >
+              Cerrar
+            </button>
+            <button
+              type="button"
+              className="btn-details-primary"
+              onClick={handleOpenInAppNotification}
+            >
+              Ver
+            </button>
+          </div>
         </div>
       )}
     </>

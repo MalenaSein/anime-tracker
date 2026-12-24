@@ -80,6 +80,21 @@ La opción **Reemplazar mi lista actual** borra todos los animes y horarios ante
 importar (se ejecuta en una transacción: si algo falla, no borra nada).
 Los errores de importación se muestran en el modal.
 
+## Calificaciones y streaming
+
+Desde el menú de cada anime, **Streaming y calificaciones** abre un detalle donde se puede:
+
+- Elegir el servicio (Crunchyroll, Netflix, Prime Video, Disney+, Max, Apple TV+ u Otro)
+  y pegar la URL `https://` donde se ve el anime. Es una fuente preferida por anime.
+- Calificar temporadas y episodios con 1 a 5 estrellas, editar la nota y quitarla.
+   La calificación general del anime (`calificacion`) se mantiene aparte.
+
+Las notificaciones push y las notificaciones in-app usan la URL de streaming guardada
+si existe; si no, caen a `PUBLIC_APP_URL/?anime=<id>` (por defecto
+`https://malenasein.github.io/anime-tracker/`). El Service Worker solo acepta URLs
+`http(s)` y descarta cualquier otro esquema. El scheduler incluye el nombre del
+servicio en el botón de la notificación (`Ver en <servicio>`).
+
 ## Cuentas legacy
 
 La UI actual inicia sesión con Firebase (email/contraseña o Google). Al registrarse

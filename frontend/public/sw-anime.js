@@ -4,8 +4,8 @@
 // Fix: push notifications funcionan con app cerrada
 // ============================================
 
-const CACHE_NAME = 'anime-tracker-v4';
-const RUNTIME_CACHE = 'anime-tracker-runtime-v4';
+const CACHE_NAME = 'anime-tracker-v5';
+const RUNTIME_CACHE = 'anime-tracker-runtime-v5';
 
 // Base path dinámico: funciona en GitHub Pages (/anime-tracker),
 // en localhost y en cualquier dominio raíz.
@@ -17,6 +17,16 @@ const BASE_PATH = (() => {
     return '';
   }
 })();
+
+function safeHttpUrl(value, fallback) {
+  try {
+    const url = new URL(value, self.location.origin);
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url.href;
+  } catch {
+    // URL inválida: usar fallback
+  }
+  return fallback;
+}
 
 // ============================================
 // INSTALACIÓN
@@ -171,14 +181,20 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  const defaultAppUrl = safeHttpUrl(`${BASE_PATH}/`, `${self.location.origin}/`);
+  const rawData = data.data || {};
+  const fallbackUrl = safeHttpUrl(rawData.fallbackUrl, defaultAppUrl);
+  const targetUrl = safeHttpUrl(rawData.targetUrl, fallbackUrl);
+
   const options = {
     body: data.body,
     icon: data.icon,
     badge: data.badge,
     tag: data.tag || 'anime-notification',
     data: {
-      url: `${BASE_PATH}/`,   // Fix: URL correcta con base path
-      ...(data.data || {})
+      ...rawData,
+      url: targetUrl,
+      fallbackUrl
     },
     actions: data.actions || [
       { action: 'open', title: 'Ver ahora' },
@@ -192,9 +208,22 @@ self.addEventListener('push', (event) => {
 
   // event.waitUntil es CRÍTICO — le dice al browser
   // que mantenga el SW vivo hasta que la notificación se muestre
-  event.waitUntil(
-    self.registration.showNotification(data.title, options)
-  );
+  event.waitUntil((async () => {
+    await self.registration.showNotification(data.title, options);
+
+    // Notificación in-app para pestañas abiertas (mismo destino que el push)
+    const windowClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windowClients) {
+      client.postMessage({
+        type: 'in-app-notification',
+        notification: {
+          title: data.title,
+          body: data.body,
+          url: targetUrl
+        }
+      });
+    }
+  })());
 });
 
 // ============================================
@@ -207,22 +236,31 @@ self.addEventListener('notificationclick', (event) => {
 
   if (event.action === 'dismiss' || event.action === 'close') return;
 
-  // Fix: URL con base path de GitHub Pages
-  const targetUrl = event.notification.data?.url || `${BASE_PATH}/`;
+  // URL validada: solo http(s); fallback a la app
+  const defaultAppUrl = safeHttpUrl(`${BASE_PATH}/`, `${self.location.origin}/`);
+  const fallbackUrl = safeHttpUrl(event.notification.data?.fallbackUrl, defaultAppUrl);
+  const targetUrl = safeHttpUrl(event.notification.data?.url, fallbackUrl);
+  const appBase = `${self.location.origin}${BASE_PATH}`;
+  const isAppTarget = targetUrl === appBase
+    || targetUrl === `${appBase}/`
+    || targetUrl.startsWith(`${appBase}/`)
+    || targetUrl.startsWith(`${appBase}?`);
 
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clientList) => {
-        // Si ya hay una ventana abierta de la app, enfocarla
-        for (const client of clientList) {
-          if (client.url.includes(BASE_PATH) && 'focus' in client) {
-            return client.focus();
+  event.waitUntil((async () => {
+    if (isAppTarget) {
+      const clientList = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clientList) {
+        if (client.url.includes(BASE_PATH) && 'focus' in client) {
+          if (targetUrl !== client.url && typeof client.navigate === 'function') {
+            const navigated = await client.navigate(targetUrl).catch(() => null);
+            return (navigated || client).focus();
           }
+          return client.focus();
         }
-        // Si no, abrir nueva ventana
-        return clients.openWindow(targetUrl);
-      })
-  );
+      }
+    }
+    return clients.openWindow(targetUrl);
+  })());
 });
 
 self.addEventListener('notificationclose', (event) => {

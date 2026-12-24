@@ -6,7 +6,7 @@ Alcance: revisión estática de `backend/` y `frontend/src/`, build del frontend
 ## Estado actual
 
 - Build frontend: compila correctamente con `CI=false node node_modules/react-scripts/bin/react-scripts.js build`.
-- Tests backend: 23/23 pasan (`npm --prefix backend test`).
+- Tests backend: 32/32 pasan (`npm --prefix backend test`).
 - Tests frontend: 3/3 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
 - Fases 1 a 5 (fixes P0/P1/P2) implementadas y pusheadas a `main` en el commit `dd945dc3`.
 - P0-4 (cuentas legacy): decidida e implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
@@ -27,9 +27,11 @@ Alcance: revisión estática de `backend/` y `frontend/src/`, build del frontend
 
 ### Pendiente
 
-- **Fase 6** (deploy y prueba E2E en producción): verificar Render (`/ping`, `/health` con DB ready y `DB_NAME` correcto) y probar en GitHub Pages/Render los flujos completos.
-- **P2 decisiones abiertas**: offline de datos (hoy solo shell documentado y decidido no cachear datos), documentación del reproductor de música fijo y botón UI PWA (hechos), tests de integración con DB de prueba y tests de componentes frontend (faltan; el backend ya tiene tests unitarios de portadas, auth, DB, validaciones e importación).
-- **Fases 7-9** (nuevas funciones): calificaciones por temporada/episodio y streaming, perfiles/niveles/logros, suscripciones/publicidad. No iniciadas; requieren las decisiones pendientes al final del plan.
+- **Fase 7 (ratings y streaming)**: tablas `anime_ratings`, `streaming_services` (seed inicial) y `anime_streaming`; endpoints `/api/animes/:id/ratings` (GET/PUT/DELETE) y `/api/streaming` (servicios y fuente preferida); UI `AnimeDetailsModal` accesible desde el menú de cada anime; validaciones 1-5, ownership y URL https; scheduler con `targetUrl`/`fallbackUrl`, deep link a streaming o app y notificaciones in-app; SW v5 con sanitización de URL y `notificationclick`; tests backend (rating/streaming/links).
+- **Fase 6** (deploy y prueba E2E en producción): `/ping` y `/health` respondieron 200 con `db.ready: true` (23/12/2026); falta verificar el deploy del último backend y probar flujos completos en GitHub Pages/Render.
+- **Fase 8** (perfiles, foto, niveles y logros): pendiente; decisión tomada: sin Firebase Storage primero (avatar por URL/generado, perfil privado por defecto).
+- **Fase 9** (suscripciones y publicidad): pendiente; decisión tomada: modelar entitlements/planes con flags apagados (`ads.enabled=false`), sin cobros ni anuncios reales.
+- **P2 decisiones abiertas**: offline de datos (hoy solo shell documentado y decidido no cachear datos), documentación del reproductor de música fijo y botón UI PWA (hechos), tests de integración con DB de prueba y tests de componentes frontend (faltan; el backend ya tiene tests unitarios de portadas, auth, DB, validaciones, importación, ratings/streaming y links de notificación).
 
 ## Resumen ejecutivo
 

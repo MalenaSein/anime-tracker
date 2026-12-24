@@ -25,6 +25,18 @@ const isValidRating = (value) => {
 
 const isValidMinute = (value) => MINUTOS_VALIDOS.includes(Number(value));
 
+const isValidHttpsUrl = (value) => {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 500) return false;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === 'https:' && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+};
+
 module.exports = {
   ESTADOS_ANIME,
   MINUTOS_VALIDOS,
@@ -33,5 +45,6 @@ module.exports = {
   toInteger,
   isValidEstado,
   isValidRating,
-  isValidMinute
+  isValidMinute,
+  isValidHttpsUrl
 };

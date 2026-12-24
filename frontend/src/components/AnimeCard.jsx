@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronUp, ChevronDown, MoreVertical, Star, Trash2, Check, PlayCircle, Edit2, X, Save, PauseCircle } from 'lucide-react';
+import { ChevronUp, ChevronDown, MoreVertical, Star, Trash2, Check, PlayCircle, Edit2, X, Save, PauseCircle, Tv } from 'lucide-react';
 import { ANIME_TYPES } from '../constants/animeTypes';
+import AnimeDetailsModal from './AnimeDetailsModal';
 
 const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) => {
   const [showMenu, setShowMenu] = useState(false);
   const [showRating, setShowRating] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const [rating, setRating] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
   const [updatingCaps, setUpdatingCaps] = useState(false);
@@ -355,6 +357,12 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                 <Edit2 size={16} /> Editar
               </button>
             )}
+            <button onClick={() => handleMenuAction(() => setShowDetails(true))}
+              style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
+              onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
+              onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
+              <Tv size={16} /> Streaming y calificaciones
+            </button>
             {anime.estado !== 'por_ver' && (
               <button onClick={() => window.open(`https://www.google.com/search?q=${encodeURIComponent(anime.nombre + ' anime')}`, '_blank')}
                 style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
@@ -445,6 +453,10 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
               </div>
             </div>
           </div>
+        )}
+
+        {showDetails && (
+          <AnimeDetailsModal anime={anime} onClose={() => setShowDetails(false)} />
         )}
       </>
     );
@@ -583,6 +595,10 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
               <Edit2 size={16} /> Editar
             </button>
           )}
+          <button onClick={() => handleMenuAction(() => setShowDetails(true))} style={menuItemStyle()}
+            onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
+            <Tv size={16} /> Streaming y calificaciones
+          </button>
           {isWatching && (
             <>
               <button onClick={() => handleMenuAction(() => setShowRating(true))} style={menuItemStyle()}
@@ -648,6 +664,10 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
             </div>
           </div>
         </div>
+      )}
+
+      {showDetails && (
+        <AnimeDetailsModal anime={anime} onClose={() => setShowDetails(false)} />
       )}
     </>
   );

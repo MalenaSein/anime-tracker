@@ -63,7 +63,7 @@ const saveSubscription = async (userId, subscription) => {
 // ============================================
 // ENVIAR NOTIFICACIÓN DE EPISODIO
 // ============================================
-const sendEpisodeNotification = async (userEmail, animeName, episodeTime) => {
+const sendEpisodeNotification = async (userEmail, animeName, episodeTime, meta = {}) => {
   try {
     // Buscar suscripciones del usuario
     const [user] = await db.query(
@@ -95,10 +95,14 @@ const sendEpisodeNotification = async (userEmail, animeName, episodeTime) => {
       tag: `anime-${animeName}`,
       data: {
         anime: animeName,
-        time: episodeTime
+        time: episodeTime,
+        animeId: meta.animeId || null,
+        service: meta.service || null,
+        targetUrl: meta.targetUrl || null,
+        fallbackUrl: meta.fallbackUrl || null
       },
       actions: [
-        { action: 'open', title: 'Ver ahora' },
+        { action: 'open', title: meta.service ? `Ver en ${meta.service}` : 'Ver ahora' },
         { action: 'dismiss', title: 'Cerrar' }
       ]
     });
