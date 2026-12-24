@@ -243,3 +243,48 @@ export const scheduleAPI = {
     method: 'DELETE'
   })
 };
+// ============================================
+// API SOCIAL: AMIGOS
+// ============================================
+export const socialAPI = {
+  searchUsers: (q) => jsonRequest(`/social/users?q=${encodeURIComponent(q)}`),
+
+  getFriends: () => jsonRequest('/social/friends'),
+
+  sendFriendRequest: (username) => jsonRequest('/social/friends/request', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ username })
+  }),
+
+  respondFriendRequest: (requestId, accept) => jsonRequest('/social/friends/respond', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ request_id: requestId, accept })
+  }),
+
+  removeFriend: (friendId) => jsonRequest(`/social/friends/${friendId}`, {
+    method: 'DELETE'
+  })
+};
+
+// ============================================
+// API DE CLUBES
+// ============================================
+export const clubAPI = {
+  getAll: (q = '') => jsonRequest(`/clubs${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+
+  create: ({ name, description }) => jsonRequest('/clubs', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ name, description })
+  }),
+
+  get: (id) => jsonRequest(`/clubs/${id}`),
+
+  join: (id) => jsonRequest(`/clubs/${id}/join`, { method: 'POST' }),
+
+  leave: (id) => jsonRequest(`/clubs/${id}/leave`, { method: 'DELETE' }),
+
+  remove: (id) => jsonRequest(`/clubs/${id}`, { method: 'DELETE' })
+};

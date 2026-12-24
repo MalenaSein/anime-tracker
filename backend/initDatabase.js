@@ -12,7 +12,8 @@ async function initDatabase() {
           'usuarios', 'animes', 'schedules', 'push_subscriptions',
           'anime_ratings', 'streaming_services', 'anime_streaming',
           'user_profiles', 'user_stats', 'xp_events', 'achievements', 'user_achievements',
-          'plans', 'subscriptions', 'billing_events'
+          'plans', 'subscriptions', 'billing_events',
+          'friendships', 'clubs', 'club_members'
         )
     `);
 
@@ -24,6 +25,9 @@ async function initDatabase() {
     const animeRatingsExists = existingTables.includes('anime_ratings');
     const streamingServicesExists = existingTables.includes('streaming_services');
     const animeStreamingExists = existingTables.includes('anime_streaming');
+    const friendshipsExists = existingTables.includes('friendships');
+    const clubsExists = existingTables.includes('clubs');
+    const clubMembersExists = existingTables.includes('club_members');
 
     const tableExists = (name) => existingTables.includes(name);
 
@@ -440,6 +444,67 @@ async function initDatabase() {
       console.log('✅ Tabla "billing_events" creada');
     } else {
       console.log('✅ Tabla "billing_events" verificada');
+    }
+
+    // ============================================
+    // TABLAS SOCIALES: AMIGOS Y CLUBES
+    // ============================================
+    if (!friendshipsExists) {
+      await db.query(`
+        CREATE TABLE friendships (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          requester_id INT NOT NULL,
+          addressee_id INT NOT NULL,
+          status ENUM('pending', 'accepted') NOT NULL DEFAULT 'pending',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (requester_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          FOREIGN KEY (addressee_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          UNIQUE KEY unique_friendship (requester_id, addressee_id),
+          INDEX idx_friendships_addressee (addressee_id, status),
+          INDEX idx_friendships_requester (requester_id, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "friendships" creada');
+    } else {
+      console.log('✅ Tabla "friendships" verificada');
+    }
+
+    if (!clubsExists) {
+      await db.query(`
+        CREATE TABLE clubs (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          name VARCHAR(80) NOT NULL UNIQUE,
+          description VARCHAR(300) NULL,
+          owner_id INT NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (owner_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          INDEX idx_clubs_owner (owner_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "clubs" creada');
+    } else {
+      console.log('✅ Tabla "clubs" verificada');
+    }
+
+    if (!clubMembersExists) {
+      await db.query(`
+        CREATE TABLE club_members (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          club_id INT NOT NULL,
+          user_id INT NOT NULL,
+          role ENUM('owner', 'member') NOT NULL DEFAULT 'member',
+          joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          UNIQUE KEY unique_club_member (club_id, user_id),
+          INDEX idx_club_members_user (user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "club_members" creada');
+    } else {
+      console.log('✅ Tabla "club_members" verificada');
     }
 
     const [userCount] = await db.query('SELECT COUNT(*) as count FROM usuarios');

@@ -12,6 +12,7 @@ import ScheduleCalendar from '../components/ScheduleCalendar';
 import MusicPlayer from '../components/MusicPlayer';
 import MobileNav from '../components/MobileNav';
 import ProfileModal from '../components/ProfileModal';
+import SocialModal from '../components/SocialModal';
 import AdSlot from '../components/AdSlot';
 import useEntitlements from '../hooks/useEntitlements';
 import { ANIME_TYPES } from '../constants/animeTypes';
@@ -28,6 +29,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [showImportModal, setShowImportModal] = useState(false);
   const [showSeasonModal, setShowSeasonModal] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [showSocial, setShowSocial] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentUser, setCurrentUser] = useState(user);
   const [filters, setFilters] = useState({ tipo: '', rating: '', sortBy: 'updated' });
@@ -115,11 +117,17 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   };
 
   const updateAnime = async (id, updatedData) => {
+    const previousAnime = animes.find(a => a.id === id);
+    // Actualización optimista: el contador de capítulos cambia al instante
+    setAnimes((previous) => previous.map(a => a.id === id ? { ...a, ...updatedData } : a));
     try {
       const data = await animeAPI.update(id, updatedData);
       setAnimes((previous) => previous.map(a => a.id === id ? data : a));
       return true;
     } catch (err) {
+      if (previousAnime) {
+        setAnimes((previous) => previous.map(a => a.id === id ? previousAnime : a));
+      }
       console.error('Error al actualizar anime:', err);
       notify('error', err.message || 'No se pudo actualizar el anime');
       return false;
@@ -192,6 +200,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           user={currentUser}
           onLogout={onLogout}
           onOpenProfile={() => setShowProfile(true)}
+          onOpenSocial={() => setShowSocial(true)}
         />
 
         {loadError && (
@@ -294,15 +303,14 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
                 className="list-header hide-mobile"
                 style={{
                   gridTemplateColumns: activeTab === 'viendo'
-                    ? '80px 1fr 150px 150px 120px 100px'
-                    : '80px 1fr 150px 150px 120px 140px 100px'
+                    ? '80px 1fr 150px 150px 100px'
+                    : '80px 1fr 150px 150px 140px 100px'
                 }}
               >
                 <div>Portada</div>
                 <div>Nombre</div>
                 <div>Tipo</div>
                 <div>{activeTab === 'viendo' ? 'Capítulos' : 'Caps vistos'}</div>
-                <div>Búsqueda</div>
                 {activeTab !== 'viendo' && activeTab !== 'por_ver' && <div>Calificación</div>}
                 {activeTab === 'por_ver' && <div>Estado</div>}
                 <div>Acciones</div>
@@ -359,6 +367,12 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           onSelect={addNewSeason}
         />
 
+        <SocialModal
+          show={showSocial}
+          user={currentUser}
+          onClose={() => setShowSocial(false)}
+        />
+
         <ProfileModal
           show={showProfile}
           user={currentUser}
@@ -395,6 +409,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           setActiveTab('');
         }}
         onOpenProfile={() => setShowProfile(true)}
+        onOpenSocial={() => setShowSocial(true)}
         onLogout={onLogout}
       />
 

@@ -1,0 +1,431 @@
+const db = require('../config/database');
+const { isNonEmptyString, toInteger } = require('../utils/validation');
+const { sendDbErrorOr500 } = require('../utils/dbErrors');
+
+function parseId(value) {
+  return toInteger(value);
+}
+
+async function fetchFriendsPayload(userId) {
+  const [friends] = await db.query(
+    `SELECT f.id AS friendship_id,
+            u.id AS user_id, u.username, p.avatar_url,
+            f.updated_at AS since
+     FROM friendships f
+     JOIN usuarios u ON u.id = IF(f.requester_id = ?, f.addressee_id, f.requester_id)
+     LEFT JOIN user_profiles p ON p.user_id = u.id
+     WHERE (f.requester_id = ? OR f.addressee_id = ?) AND f.status = 'accepted'
+     ORDER BY f.updated_at DESC`,
+    [userId, userId, userId]
+  );
+
+  const [incoming] = await db.query(
+    `SELECT f.id AS request_id, u.id AS user_id, u.username, p.avatar_url, f.created_at
+     FROM friendships f
+     JOIN usuarios u ON u.id = f.requester_id
+     LEFT JOIN user_profiles p ON p.user_id = u.id
+     WHERE f.addressee_id = ? AND f.status = 'pending'
+     ORDER BY f.created_at DESC`,
+    [userId]
+  );
+
+  const [outgoing] = await db.query(
+    `SELECT f.id AS request_id, u.id AS user_id, u.username, p.avatar_url, f.created_at
+     FROM friendships f
+     JOIN usuarios u ON u.id = f.addressee_id
+     LEFT JOIN user_profiles p ON p.user_id = u.id
+     WHERE f.requester_id = ? AND f.status = 'pending'
+     ORDER BY f.created_at DESC`,
+    [userId]
+  );
+
+  return { friends, friendsCount: friends.length, incoming, outgoing };
+}
+
+async function fetchClub(clubId, userId) {
+  const [rows] = await db.query(
+    `SELECT c.id, c.name, c.description, c.owner_id, c.created_at,
+            u.username AS owner_username, p.avatar_url AS owner_avatar,
+            (SELECT COUNT(*) FROM club_members cm WHERE cm.club_id = c.id) AS member_count,
+            EXISTS(SELECT 1 FROM club_members cme WHERE cme.club_id = c.id AND cme.user_id = ?) AS joined
+     FROM clubs c
+     JOIN usuarios u ON u.id = c.owner_id
+     LEFT JOIN user_profiles p ON p.user_id = c.owner_id
+     WHERE c.id = ?`,
+    [userId, clubId]
+  );
+
+  if (rows.length === 0) return null;
+
+  return {
+    ...rows[0],
+    member_count: Number(rows[0].member_count),
+    joined: Boolean(Number(rows[0].joined))
+  };
+}
+
+async function fetchClubMembers(clubId) {
+  const [members] = await db.query(
+    `SELECT u.id AS user_id, u.username, p.avatar_url, cm.role, cm.joined_at
+     FROM club_members cm
+     JOIN usuarios u ON u.id = cm.user_id
+     LEFT JOIN user_profiles p ON p.user_id = u.id
+     WHERE cm.club_id = ?
+     ORDER BY cm.role = 'owner' DESC, cm.joined_at ASC`,
+    [clubId]
+  );
+  return members;
+}
+
+exports.searchUsers = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (query.length < 2 || query.length > 50) {
+      return res.status(400).json({ error: 'Ingresá al menos 2 caracteres para buscar usuarios' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT u.id, u.username, p.avatar_url, f.status, f.requester_id
+       FROM usuarios u
+       LEFT JOIN user_profiles p ON p.user_id = u.id
+       LEFT JOIN friendships f
+         ON (f.requester_id = ? AND f.addressee_id = u.id)
+         OR (f.requester_id = u.id AND f.addressee_id = ?)
+       WHERE u.id <> ? AND u.username LIKE ?
+       ORDER BY u.username ASC
+       LIMIT 20`,
+      [userId, userId, userId, `%${query}%`]
+    );
+
+    const users = rows.map((row) => {
+      let friendship = 'none';
+      if (row.status === 'accepted') friendship = 'friends';
+      else if (row.status === 'pending' && row.requester_id === userId) friendship = 'outgoing';
+      else if (row.status === 'pending') friendship = 'incoming';
+      return {
+        id: row.id,
+        username: row.username,
+        avatar_url: row.avatar_url,
+        friendship
+      };
+    });
+
+    res.json({ users });
+  } catch (error) {
+    console.error('❌ Error buscando usuarios:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getFriends = async (req, res) => {
+  try {
+    res.json(await fetchFriendsPayload(req.user.id));
+  } catch (error) {
+    console.error('❌ Error obteniendo amigos:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.sendFriendRequest = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    if (!isNonEmptyString(username) || username.length > 50) {
+      return res.status(400).json({ error: 'Usuario inválido' });
+    }
+
+    const [users] = await db.query(
+      'SELECT id, username FROM usuarios WHERE username = ?',
+      [username]
+    );
+    if (users.length === 0) {
+      return res.status(404).json({ error: 'Usuario no encontrado' });
+    }
+
+    const target = users[0];
+    if (target.id === userId) {
+      return res.status(400).json({ error: 'No podés agregarte a vos mismo' });
+    }
+
+    const [existing] = await db.query(
+      `SELECT id, requester_id, addressee_id, status
+       FROM friendships
+       WHERE (requester_id = ? AND addressee_id = ?)
+          OR (requester_id = ? AND addressee_id = ?)
+       LIMIT 1`,
+      [userId, target.id, target.id, userId]
+    );
+
+    if (existing.length > 0) {
+      const row = existing[0];
+      if (row.status === 'accepted') {
+        return res.status(409).json({ error: 'Ya son amigos' });
+      }
+      if (row.requester_id === userId) {
+        return res.status(409).json({ error: 'Ya enviaste una solicitud' });
+      }
+      await db.query(
+        `UPDATE friendships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        [row.id]
+      );
+      return res.json({ status: 'accepted', message: `Ahora son amigos con ${target.username}` });
+    }
+
+    await db.query(
+      `INSERT INTO friendships (requester_id, addressee_id, status) VALUES (?, ?, 'pending')`,
+      [userId, target.id]
+    );
+    res.status(201).json({ status: 'pending', message: 'Solicitud enviada' });
+  } catch (error) {
+    console.error('❌ Error enviando solicitud de amistad:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.respondFriendRequest = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const requestId = parseId(req.body?.request_id);
+    const accept = req.body?.accept;
+    if (requestId === null) {
+      return res.status(400).json({ error: 'Solicitud inválida' });
+    }
+    if (typeof accept !== 'boolean') {
+      return res.status(400).json({ error: 'accept debe ser booleano' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT id, status FROM friendships WHERE id = ? AND addressee_id = ?`,
+      [requestId, userId]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Solicitud no encontrada' });
+    }
+    if (rows[0].status !== 'pending') {
+      return res.status(409).json({ error: 'La solicitud ya fue respondida' });
+    }
+
+    if (accept) {
+      await db.query(
+        `UPDATE friendships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        [requestId]
+      );
+      return res.json({ status: 'accepted' });
+    }
+
+    await db.query('DELETE FROM friendships WHERE id = ?', [requestId]);
+    res.json({ status: 'rejected' });
+  } catch (error) {
+    console.error('❌ Error respondiendo solicitud:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.removeFriend = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const friendId = parseId(req.params.friendId);
+    if (friendId === null) {
+      return res.status(400).json({ error: 'Usuario inválido' });
+    }
+    if (friendId === userId) {
+      return res.status(400).json({ error: 'Usuario inválido' });
+    }
+
+    const [result] = await db.query(
+      `DELETE FROM friendships
+       WHERE (status = 'accepted' AND ((requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)))
+          OR (status = 'pending' AND requester_id = ? AND addressee_id = ?)`,
+      [userId, friendId, friendId, userId, userId, friendId]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'No existe esa amistad o solicitud' });
+    }
+
+    res.json({ message: 'Amistad o solicitud eliminada' });
+  } catch (error) {
+    console.error('❌ Error eliminando amistad:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getClubs = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const params = [userId];
+
+    let sql = `SELECT c.id, c.name, c.description, c.owner_id, c.created_at,
+                      u.username AS owner_username,
+                      (SELECT COUNT(*) FROM club_members cm WHERE cm.club_id = c.id) AS member_count,
+                      EXISTS(SELECT 1 FROM club_members cme WHERE cme.club_id = c.id AND cme.user_id = ?) AS joined
+               FROM clubs c
+               JOIN usuarios u ON u.id = c.owner_id`;
+
+    if (query) {
+      if (query.length > 80) {
+        return res.status(400).json({ error: 'Búsqueda demasiado larga' });
+      }
+      sql += ' WHERE c.name LIKE ? OR c.description LIKE ?';
+      params.push(`%${query}%`, `%${query}%`);
+    }
+
+    sql += ' ORDER BY joined DESC, member_count DESC, c.created_at DESC LIMIT 100';
+    const [rows] = await db.query(sql, params);
+
+    res.json({
+      clubs: rows.map((row) => ({
+        ...row,
+        member_count: Number(row.member_count),
+        joined: Boolean(Number(row.joined))
+      }))
+    });
+  } catch (error) {
+    console.error('❌ Error listando clubes:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.createClub = async (req, res) => {
+  let connection;
+  try {
+    const userId = req.user.id;
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+
+    if (!isNonEmptyString(name) || name.length < 3 || name.length > 80) {
+      return res.status(400).json({ error: 'El nombre del club debe tener entre 3 y 80 caracteres' });
+    }
+    if (description.length > 300) {
+      return res.status(400).json({ error: 'La descripción no puede superar los 300 caracteres' });
+    }
+
+    const [existing] = await db.query(
+      'SELECT id FROM clubs WHERE LOWER(name) = LOWER(?)',
+      [name]
+    );
+    if (existing.length > 0) {
+      return res.status(409).json({ error: 'Ya existe un club con ese nombre' });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [result] = await connection.query(
+      'INSERT INTO clubs (name, description, owner_id) VALUES (?, ?, ?)',
+      [name, description || null, userId]
+    );
+    await connection.query(
+      `INSERT INTO club_members (club_id, user_id, role) VALUES (?, ?, 'owner')`,
+      [result.insertId, userId]
+    );
+    await connection.commit();
+
+    const club = await fetchClub(result.insertId, userId);
+    res.status(201).json(club);
+  } catch (error) {
+    if (connection) await connection.rollback().catch(() => {});
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Ya existe un club con ese nombre' });
+    }
+    console.error('❌ Error creando club:', error);
+    return sendDbErrorOr500(res, error);
+  } finally {
+    if (connection) connection.release();
+  }
+};
+
+exports.getClub = async (req, res) => {
+  try {
+    const clubId = parseId(req.params.id);
+    if (clubId === null) {
+      return res.status(400).json({ error: 'Club inválido' });
+    }
+    const club = await fetchClub(clubId, req.user.id);
+    if (!club) {
+      return res.status(404).json({ error: 'Club no encontrado' });
+    }
+    res.json({ ...club, members: await fetchClubMembers(clubId) });
+  } catch (error) {
+    console.error('❌ Error obteniendo club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.joinClub = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const clubId = parseId(req.params.id);
+    if (clubId === null) {
+      return res.status(400).json({ error: 'Club inválido' });
+    }
+
+    const [rows] = await db.query('SELECT id FROM clubs WHERE id = ?', [clubId]);
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Club no encontrado' });
+    }
+
+    await db.query(
+      `INSERT IGNORE INTO club_members (club_id, user_id, role) VALUES (?, ?, 'member')`,
+      [clubId, userId]
+    );
+
+    const club = await fetchClub(clubId, userId);
+    res.json({ ...club, members: await fetchClubMembers(clubId) });
+  } catch (error) {
+    console.error('❌ Error uniéndose al club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.leaveClub = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const clubId = parseId(req.params.id);
+    if (clubId === null) {
+      return res.status(400).json({ error: 'Club inválido' });
+    }
+
+    const [rows] = await db.query('SELECT owner_id FROM clubs WHERE id = ?', [clubId]);
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Club no encontrado' });
+    }
+    if (rows[0].owner_id === userId) {
+      return res.status(400).json({ error: 'El dueño no puede salir del club; podés eliminarlo' });
+    }
+
+    await db.query(
+      'DELETE FROM club_members WHERE club_id = ? AND user_id = ?',
+      [clubId, userId]
+    );
+    res.json({ message: 'Saliste del club', joined: false });
+  } catch (error) {
+    console.error('❌ Error saliendo del club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.deleteClub = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const clubId = parseId(req.params.id);
+    if (clubId === null) {
+      return res.status(400).json({ error: 'Club inválido' });
+    }
+
+    const [rows] = await db.query('SELECT owner_id FROM clubs WHERE id = ?', [clubId]);
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Club no encontrado' });
+    }
+    if (rows[0].owner_id !== userId) {
+      return res.status(403).json({ error: 'Solo el dueño puede eliminar el club' });
+    }
+
+    await db.query('DELETE FROM clubs WHERE id = ? AND owner_id = ?', [clubId, userId]);
+    res.json({ message: 'Club eliminado' });
+  } catch (error) {
+    console.error('❌ Error eliminando club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};

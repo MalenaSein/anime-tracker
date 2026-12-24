@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { User, LogOut, Settings } from 'lucide-react';
+import { User, LogOut, Settings, Users } from 'lucide-react';
 import NotificationButton from './NotificationButton';
 import ThemeToggle from './ThemeToggle';
 
-const Navbar = ({ user, onLogout, onOpenProfile }) => {
+const Navbar = ({ user, onLogout, onOpenProfile, onOpenSocial }) => {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuRef = useRef(null);
 
@@ -41,6 +41,18 @@ const Navbar = ({ user, onLogout, onOpenProfile }) => {
       </div>
 
       <div className="navbar-actions">
+        {onOpenSocial && (
+          <button
+            type="button"
+            className="navbar-icon-btn"
+            aria-label="Amigos y clubes"
+            title="Amigos y clubes"
+            onClick={onOpenSocial}
+          >
+            <Users size={18} />
+          </button>
+        )}
+
         <ThemeToggle />
 
         <div className="user-menu-wrap" ref={userMenuRef}>
@@ -91,6 +103,23 @@ const Navbar = ({ user, onLogout, onOpenProfile }) => {
               </div>
 
               <NotificationButton />
+
+              {onOpenSocial && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item menu-item-button"
+                  onClick={() => {
+                    closeMenu();
+                    onOpenSocial();
+                  }}
+                >
+                  <span className="menu-item-main">
+                    <Users size={16} />
+                    <span>Amigos y clubes</span>
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"

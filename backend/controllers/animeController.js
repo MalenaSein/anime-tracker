@@ -222,7 +222,9 @@ exports.updateAnime = async (req, res) => {
 
     let updatedImagen = current.imagen_url;
     const nameChanged = updatedNombre.trim().toLowerCase() !== (current.nombre || '').trim().toLowerCase();
-    if (nameChanged || isPlaceholderImage(current.imagen_url)) {
+    // Solo resolver portada cuando cambia el nombre: actualizar capítulos/estado
+    // no debe esperar una búsqueda externa (AniList/Jikan).
+    if (nameChanged) {
       const cover = await resolveCover(updatedNombre);
       if (cover) updatedImagen = cover;
     }
@@ -246,7 +248,12 @@ exports.updateAnime = async (req, res) => {
     if (updatedEstado === 'completado' && current.estado !== 'completado') {
       await awardXp(userId, 'anime_completed', animeId);
     }
-    if (Number.isInteger(Number(normalizedCalificacion)) && Number(normalizedCalificacion) >= 1) {
+    const ratingChanged = normalizedCalificacion !== undefined
+      && normalizedCalificacion !== null
+      && Number.isInteger(Number(normalizedCalificacion))
+      && Number(normalizedCalificacion) >= 1
+      && Number(normalizedCalificacion) !== Number(current.calificacion);
+    if (ratingChanged) {
       await awardXp(userId, 'anime_rated', animeId);
     }
 

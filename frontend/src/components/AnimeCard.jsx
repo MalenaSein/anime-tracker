@@ -209,7 +209,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
       menuBtn: {
         width: '32px', height: '32px', padding: 0, border: 'none', background: 'transparent',
         cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: 'var(--text-muted)', flexShrink: 0, marginTop: '-0.2rem', marginRight: '-0.2rem'
+        color: 'var(--text-muted)', flexShrink: 0
       },
       editInput: {
         width: '100%', padding: '0.35rem 0.5rem', border: '1px solid var(--primary)',
@@ -255,11 +255,6 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                 />
               ) : (
                 <div style={ms.name}>{anime.nombre}</div>
-              )}
-              {!isEditing && (
-                <button ref={menuButtonRef} onClick={() => setShowMenu(!showMenu)} style={ms.menuBtn} aria-label="Acciones del anime">
-                  <MoreVertical size={19} />
-                </button>
               )}
             </div>
 
@@ -326,17 +321,24 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                   )}
                 </div>
 
-                {isWatching && (
-                  <div style={ms.controls}>
-                    <button onClick={() => handleUpdateCapitulos(-1)} disabled={updatingCaps} style={{ ...ms.capBtn, opacity: updatingCaps ? 0.5 : 1 }} aria-label="Restar capítulo">
-                      <ChevronDown size={17} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginLeft: 'auto' }}>
+                  {isWatching && (
+                    <div style={ms.controls}>
+                      <button onClick={() => handleUpdateCapitulos(-1)} disabled={updatingCaps} style={{ ...ms.capBtn, opacity: updatingCaps ? 0.5 : 1 }} aria-label="Restar capítulo">
+                        <ChevronDown size={17} />
+                      </button>
+                      <span style={ms.capNum}>{anime.capitulos_vistos}</span>
+                      <button onClick={() => handleUpdateCapitulos(1)} disabled={updatingCaps} style={{ ...ms.capBtn, opacity: updatingCaps ? 0.5 : 1 }} aria-label="Sumar capítulo">
+                        <ChevronUp size={17} />
+                      </button>
+                    </div>
+                  )}
+                  {!isEditing && (
+                    <button ref={menuButtonRef} onClick={() => setShowMenu(!showMenu)} style={ms.menuBtn} aria-label="Acciones del anime">
+                      <MoreVertical size={19} />
                     </button>
-                    <span style={ms.capNum}>{anime.capitulos_vistos}</span>
-                    <button onClick={() => handleUpdateCapitulos(1)} disabled={updatingCaps} style={{ ...ms.capBtn, opacity: updatingCaps ? 0.5 : 1 }} aria-label="Sumar capítulo">
-                      <ChevronUp size={17} />
-                    </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -361,7 +363,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
               style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
               onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
               onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
-              <Tv size={16} /> Streaming y calificaciones
+              <Tv size={16} /> Ver detalle del anime
             </button>
             {anime.estado !== 'por_ver' && (
               <button onClick={() => handleMenuAction(() => handleChangeEstado('por_ver'))}
@@ -369,14 +371,6 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                 onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
                 onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                 <Clock size={16} /> Mover a Por Ver
-              </button>
-            )}
-            {anime.estado !== 'por_ver' && (
-              <button onClick={() => window.open(`https://www.google.com/search?q=${encodeURIComponent(anime.nombre + ' anime')}`, '_blank')}
-                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
-                onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
-                🔍 Buscar en Google
               </button>
             )}
             {isWatching && (
@@ -478,8 +472,8 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     row: {
       display: 'grid',
       gridTemplateColumns: isWatching
-        ? '80px 1fr 150px 150px 120px 100px'
-        : '80px 1fr 150px 150px 120px 140px 100px',
+        ? '80px 1fr 150px 150px 100px'
+        : '80px 1fr 150px 150px 140px 100px',
       gap: '1rem', padding: '1rem', borderBottom: '1px solid var(--border)',
       alignItems: 'center', background: 'var(--surface)', transition: 'background-color 0.2s'
     },
@@ -549,13 +543,6 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
           )}
         </div>
 
-        <div>
-          {anime.estado !== 'por_ver' ? (
-            <a href={`https://www.google.com/search?q=${encodeURIComponent(anime.nombre + ' anime')}`} target="_blank" rel="noopener noreferrer" style={styles.link}>🔍 Google</a>
-          ) : (
-            <span style={{ color: 'var(--text-subtle)', fontSize: '0.875rem' }}>—</span>
-          )}
-        </div>
 
         {isNotWatching && (
           <div style={styles.starContainer}>
@@ -605,7 +592,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
           )}
           <button onClick={() => handleMenuAction(() => setShowDetails(true))} style={menuItemStyle()}
             onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
-            <Tv size={16} /> Streaming y calificaciones
+            <Tv size={16} /> Ver detalle del anime
           </button>
           {anime.estado !== 'por_ver' && (
             <button onClick={() => handleMenuAction(() => handleChangeEstado('por_ver'))} style={menuItemStyle()}

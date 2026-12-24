@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen, BarChart3, CalendarDays, Menu, X, Check,
-  User, Settings, LogOut, Sun, Moon
+  User, Settings, LogOut, Sun, Moon, Users
 } from 'lucide-react';
 import NotificationButton from './NotificationButton';
 import { useTheme } from '../hooks/useTheme';
@@ -18,6 +18,7 @@ const MobileNav = ({
   onShowStatistics,
   onShowSchedule,
   onOpenProfile,
+  onOpenSocial,
   onLogout
 }) => {
   const [sheet, setSheet] = useState(null);
@@ -153,6 +154,22 @@ const MobileNav = ({
                     )}
                   </div>
                 </div>
+
+                {onOpenSocial && (
+                  <button
+                    type="button"
+                    className="menu-item menu-item-button"
+                    onClick={() => {
+                      closeSheet();
+                      onOpenSocial();
+                    }}
+                  >
+                    <span className="menu-item-main">
+                      <Users size={16} />
+                      <span>Amigos y clubes</span>
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"

@@ -19,6 +19,21 @@ const StarsInput = ({ value, onChange, disabled = false, label }) => (
   </div>
 );
 
+const STATUS_LABELS = {
+  viendo: 'Viendo',
+  por_ver: 'Por ver',
+  pausado: 'Pausado',
+  completado: 'Completado',
+  abandonado: 'Abandonado'
+};
+
+const formatDate = (value) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
 const AnimeDetailsModal = ({ anime, onClose }) => {
   const [services, setServices] = useState([]);
   const [streaming, setStreaming] = useState(null);
@@ -212,7 +227,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
         <div className="anime-details-head">
           <div>
             <h3 className="anime-details-title">{anime.nombre}</h3>
-            <p className="anime-details-subtitle">Streaming y calificaciones</p>
+            <p className="anime-details-subtitle">Ficha, streaming y calificaciones</p>
           </div>
           <button type="button" className="anime-details-close" onClick={onClose} aria-label="Cerrar">
             <X size={18} />
@@ -227,6 +242,57 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
           <>
             {error && <div className="anime-details-error">{error}</div>}
             {message && <div className="anime-details-message">{message}</div>}
+
+            <section className="anime-details-info" aria-label="Ficha del anime">
+              <img
+                src={anime.imagen_url || 'https://placehold.co/120x170/374151/9ca3af?text=Anime'}
+                alt={anime.nombre}
+                className="anime-details-info-cover"
+                onError={(event) => {
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src = 'https://placehold.co/120x170/374151/9ca3af?text=Anime';
+                }}
+              />
+              <div className="anime-details-info-body">
+                <div className="anime-details-info-grid">
+                  <div>
+                    <span className="anime-details-info-label">Estado</span>
+                    <strong>{STATUS_LABELS[anime.estado] || anime.estado || '—'}</strong>
+                  </div>
+                  <div>
+                    <span className="anime-details-info-label">Tipo</span>
+                    <strong>{anime.tipo || '—'}</strong>
+                  </div>
+                  <div>
+                    <span className="anime-details-info-label">Capítulos vistos</span>
+                    <strong>{anime.capitulos_vistos ?? 0}</strong>
+                  </div>
+                  <div>
+                    <span className="anime-details-info-label">Calificación general</span>
+                    <strong>{anime.calificacion > 0 ? `${anime.calificacion} / 5 ★` : 'Sin calificar'}</strong>
+                  </div>
+                </div>
+                {anime.generos && (
+                  <p className="anime-details-info-text"><strong>Géneros:</strong> {anime.generos}</p>
+                )}
+                <p className="anime-details-info-text">
+                  Agregado el {formatDate(anime.created_at)} · Última actualización {formatDate(anime.updated_at)}
+                </p>
+                {streaming && (
+                  <p className="anime-details-info-text">
+                    <strong>Streaming:</strong> {streaming.service_nombre}
+                    {streaming.url && (
+                      <>
+                        {' · '}
+                        <a href={streaming.url} target="_blank" rel="noopener noreferrer" className="anime-details-info-link">
+                          Abrir enlace <ExternalLink size={12} />
+                        </a>
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+            </section>
 
             <section className="anime-details-section">
               <h4><Tv size={16} /> ¿Dónde lo estás viendo?</h4>

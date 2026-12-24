@@ -100,10 +100,13 @@ beforeEach(() => {
 });
 
 test('AnimeDetailsModal muestra streaming y guarda una calificación de temporada', async () => {
-  mount(<AnimeDetailsModal anime={{ id: 7, nombre: 'Naruto' }} onClose={jest.fn()} />);
+  mount(<AnimeDetailsModal anime={{ id: 7, nombre: 'Naruto', estado: 'viendo', tipo: 'TV', capitulos_vistos: 12, calificacion: 4 }} onClose={jest.fn()} />);
   await flush();
 
   expect(container.textContent).toContain('Naruto');
+  expect(container.querySelector('[aria-label="Ficha del anime"]')).not.toBeNull();
+  expect(container.textContent).toContain('Viendo');
+  expect(container.textContent).toContain('Capítulos vistos');
   expect(container.textContent).toContain('¿Dónde lo estás viendo?');
   expect(container.textContent).toContain('Tus calificaciones');
 

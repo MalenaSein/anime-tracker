@@ -84,11 +84,14 @@ Los errores de importación se muestran en el modal.
 
 Además de editar, eliminar y avanzar capítulos, el menú de cada anime permite **Mover a Por Ver**
 (desde cualquier otro estado), **Empezar a ver**, **Pausar/Reanudar**, **Abandonar**, **Retomar**,
-**Finalizar** con calificación, **Nueva Temporada** y abrir **Streaming y calificaciones**.
+**Finalizar** con calificación, **Nueva Temporada** y abrir **Ver detalle del anime**. La búsqueda
+externa en Google fue retirada del menú y de la lista. El contador de capítulos se actualiza de
+forma optimista al instante y el backend ya no consulta portadas externas al actualizar capítulos.
 
 ## Calificaciones y streaming
 
-Desde el menú de cada anime, **Streaming y calificaciones** abre un detalle donde se puede:
+Desde el menú de cada anime, **Ver detalle del anime** abre una ficha con portada, estado, tipo,
+capítulos vistos, calificación general, géneros, fechas y streaming guardado, además de:
 
 - Elegir el servicio (Crunchyroll, Netflix, Prime Video, Disney+, Max, Apple TV+ u Otro)
   y pegar la URL `https://` donde se ve el anime. Es una fuente preferida por anime.
@@ -121,6 +124,17 @@ en `/auth/me` y `/api/billing/me`), `GET /api/billing/plans` y un `POST /api/bil
 que responde `503 BILLING_DISABLED` sin proveedor configurado. El frontend tiene
 `useEntitlements`, `AdSlot` (no renderiza nada si `adsEnabled` es falso) y una sección
 **Premium** en el perfil con los planes en modo “próximamente”.
+
+## Amigos y clubes
+
+En **Amigos y clubes** (ícono de comunidad en la barra superior o desde el menú móvil) se puede:
+
+- Buscar usuarios por nombre, enviar solicitudes de amistad, aceptar/rechazar solicitudes y eliminar amigos.
+- Crear clubes con nombre y descripción, buscar clubes, unirse, salir y ver sus miembros; el dueño puede eliminar el club.
+
+Endpoints: `/api/social/users`, `/api/social/friends` (y `/request`, `/respond`, `/:friendId`) y
+`/api/clubs` (`/:id/join`, `/:id/leave`, `/:id`). Las tablas `friendships`, `clubs` y `club_members`
+se crean automáticamente al iniciar el backend.
 
 ## Cuentas legacy
 
@@ -176,7 +190,7 @@ Backend:
 ```bash
 npm start       # producción
 npm run dev     # nodemon
-npm test        # tests unitarios con node --test (43 tests)
+npm test        # tests unitarios con node --test (52 tests)
 ```
 
 Frontend:
@@ -184,7 +198,7 @@ Frontend:
 ```bash
 npm start
 npm run build
-npm test        # tests de utilidades y componentes (CRA/Jest, 6 tests)
+npm test        # tests de utilidades y componentes (CRA/Jest, 8 tests)
 npm run deploy  # gh-pages
 ```
 

@@ -1,13 +1,13 @@
 # Plan de auditoría y corrección - Anime Tracker
 
-Fecha: 2026-12-24 (actualizado tras completar Fases 1–5 y 7–9)
+Fecha: 2026-12-24 (actualizado con funciones sociales y mejoras de UX)
 Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests unitarios backend y tests de componentes frontend. No se realizaron pruebas contra la base de datos de producción, Firebase ni Web Push reales.
 
 ## Estado actual
 
 - Build frontend: compila correctamente con `CI=false node node_modules/react-scripts/bin/react-scripts.js build`.
-- Tests backend: 43/43 pasan (`npm --prefix backend test`).
-- Tests frontend: 6/6 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
+- Tests backend: 52/52 pasan (`npm --prefix backend test`).
+- Tests frontend: 8/8 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
 - Frontend desplegado en GitHub Pages con el último commit (workflow `Deploy Frontend to Pages` exitoso; bundle verificado con secciones nuevas).
 - Backend en Render: `/ping` y `/health` responden 200 con `db.ready: true`, pero el deploy sigue mostrando el commit viejo `dd3e528f`; falta redeploy manual/verificar auto-deploy y aplicar/verificar las tablas nuevas.
 - P0-4 (cuentas legacy): implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
@@ -27,13 +27,14 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 - **Fase 8 (commit `86fea93a`)**: tablas `user_profiles`, `user_stats`, `xp_events`, `achievements` (seed) y `user_achievements`; endpoints `/api/profile/me` y `/api/profile/:username` (privado por defecto, avatar por URL https, bio, color, favorito); XP idempotente con topes diarios, niveles cada 100 XP y logros; integración en completar/calificar/streaming; UI de perfil/progreso/logros en `ProfileModal`, avatar en `Navbar`; tests backend (`profileXp.test.js`).
 - **Fase 9 (commit `86fea93a`)**: tablas `plans` (seed free/premium), `subscriptions` y `billing_events`; `entitlements.js`, `billingProvider.js` stub, `/api/billing/me|plans|checkout|webhook` y entitlements en `/auth/me`; flags `BILLING_ENABLED=false` y `ADS_ENABLED=false` por defecto; frontend `useEntitlements`, `AdSlot` (no renderiza si está apagado) y panel Premium en el perfil; checkout responde 503 `BILLING_DISABLED` hasta configurar proveedor; tests backend (`billing.test.js`).
 - **Tests de componentes (commit `1263804a`)**: 3 pruebas nuevas para `AnimeDetailsModal` (streaming, validación, rating temporada) y `ProfileModal` (perfil/progreso/logros/privacidad); total frontend 6/6; documentación y `plan.md` actualizados.
+- **Funciones sociales y mejoras de UX**: tablas `friendships`, `clubs` y `club_members`; endpoints `/api/social/*` y `/api/clubs/*` para buscar usuarios, solicitudes/amistades, crear/unirse/salir/eliminar clubes y ver miembros; `SocialModal` accesible desde Navbar y MobileNav; ficha completa en **Ver detalle del anime**; retirada la búsqueda en Google; menú móvil de 3 puntos al costado del contador de capítulos; actualización optimista de capítulos y backend sin búsqueda externa de portada al actualizar capítulos/estado; tests backend sociales (52/52) y componentes (8/8).
 
 ### Pendiente
 
 - **Fase 6 (deploy y prueba E2E en producción)**:
-  - Hacer redeploy manual en Render o verificar por qué no tomó los últimos commits (sigue en `dd3e528f`).
-  - Verificar en `/health` que el backend corre el commit nuevo y que la DB creó las tablas nuevas (`anime_ratings`, `streaming_services`, `anime_streaming`, `user_profiles`, `user_stats`, `xp_events`, `achievements`, `user_achievements`, `plans`, `subscriptions`, `billing_events`).
-  - Probar en producción: registro/login/logout/Google/reset/verificación de email; CRUD de animes y **Mover a Por Ver**; importar JSON/TSV; calendario y push real; ratings de temporada/episodio y streaming con deep links; perfil/XP/logros/privacidad; Premium deshabilitado y checkout 503; PWA/offline shell/aviso de actualización; música.
+  - ~~Hacer redeploy manual en Render~~ (hecho: el backend pasó a `1263804a`; verificar el próximo deploy con funciones sociales).
+  - Verificar en `/health` el commit nuevo y que la DB creó las tablas nuevas (`anime_ratings`, `streaming_services`, `anime_streaming`, `user_profiles`, `user_stats`, `xp_events`, `achievements`, `user_achievements`, `plans`, `subscriptions`, `billing_events`, `friendships`, `clubs`, `club_members`).
+  - Probar en producción: registro/login/logout/Google/reset/verificación de email; CRUD de animes, **Mover a Por Ver**, **Ver detalle del anime**; importar JSON/TSV; calendario y push real; ratings de temporada/episodio y streaming con deep links; perfil/XP/logros/privacidad; amigos y clubes; Premium deshabilitado y checkout 503; PWA/offline shell/aviso de actualización; música; contador de capítulos en móvil.
   - Revisar logs de Render durante las pruebas.
 - **Pendientes opcionales / fuera de alcance actual**:
   - Tests de integración con MySQL/TiDB de prueba (no hay DB local en el entorno).
@@ -60,7 +61,8 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 | Nueva | Ratings por temporada/episodio y streaming con deep links | Hecho (`faa978c9`) |
 | Nueva | Perfiles, XP, niveles, logros y privacidad | Hecho (`86fea93a`) |
 | Nueva | Entitlements Premium/ads con flags apagados | Hecho (`86fea93a`) |
-| Deploy | Backend Render desactualizado y E2E de producción | Pendiente (Fase 6) |
+| Deploy | Backend Render actualizado (redeploy manual) y E2E de producción | Backend en `1263804a`; falta verificar tablas nuevas/E2E |
+| Nueva | Amigos, solicitudes y clubes (crear/unirse/miembros) | Hecho (funciones sociales) |
 
 ## Inventario de funcionalidades
 
