@@ -7,10 +7,11 @@ const pool = mysql.createPool({
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
-  port: process.env.DB_PORT,
+  port: process.env.DB_PORT || 3306,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
+  connectTimeout: 10000,
   ssl: {
     // Por defecto no validamos el certificado para mantener compatibilidad
     // con proveedores que usan CAs propias (Aiven, PlanetScale, etc.).
@@ -22,13 +23,21 @@ const pool = mysql.createPool({
 const promisePool = pool.promise();
 
 // Probamos la conexión
-promisePool.query('SELECT 1')
-  .then(() => {
-    console.log('✅ Conectado a MySQL exitosamente');
-  })
-  .catch((err) => {
-    console.error('❌ Error conectando a MySQL:', err.message);
-    console.error('💡 Verifica tus variables: DB_HOST, DB_USER, DB_PASSWORD, DB_NAME');
-  });
+if (process.env.DB_HOST) {
+  promisePool.query('SELECT 1')
+    .then(() => {
+      console.log('✅ Conectado a MySQL exitosamente');
+    })
+    .catch((err) => {
+      console.error(`❌ Error conectando a MySQL (${process.env.DB_HOST}:${process.env.DB_PORT || 3306}):`, err.message);
+      if (err.code === 'ENOTFOUND') {
+        console.error('💡 El host de la base de datos no existe. Verificá que el servicio siga activo y actualizá DB_HOST.');
+      } else {
+        console.error('💡 Verifica tus variables: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME');
+      }
+    });
+} else {
+  console.warn('⚠️ DB_HOST no configurado. El backend arrancará sin base de datos.');
+}
 
 module.exports = promisePool;

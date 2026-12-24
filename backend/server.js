@@ -12,8 +12,7 @@ const missingEnv = REQUIRED_ENV.filter((key) => !process.env[key]);
 
 if (missingEnv.length > 0) {
   console.error('💥 Faltan variables de entorno obligatorias:', missingEnv.join(', '));
-  console.error('   Revisá backend/.env.example');
-  process.exit(1);
+  console.error('   Revisá backend/.env.example. El servidor arrancará en modo degradado.');
 }
 
 // JWT_SECRET solo es necesario para los usuarios legacy (token propio).
@@ -90,11 +89,38 @@ app.use((req, res, next) => {
 // ============================================
 // HEALTH CHECK
 // ============================================
+const dbState = {
+  ready: false,
+  initializing: false,
+  attempts: 0,
+  lastError: null,
+  lastAttemptAt: null
+};
+const DB_RETRY_MS = Number(process.env.DB_RETRY_MS) || 15000;
+
 app.get('/ping', (req, res) => {
   res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
-    uptime: Math.floor(process.uptime()) + 's'
+    uptime: Math.floor(process.uptime()) + 's',
+    db: dbState.ready ? 'ready' : 'unavailable'
+  });
+});
+
+app.get('/health', (req, res) => {
+  const healthy = dbState.ready && missingEnv.length === 0;
+  res.status(healthy ? 200 : 503).json({
+    status: healthy ? 'ok' : 'degraded',
+    commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'unknown',
+    uptime: Math.floor(process.uptime()) + 's',
+    missingEnv,
+    db: {
+      ready: dbState.ready,
+      initializing: dbState.initializing,
+      attempts: dbState.attempts,
+      lastAttemptAt: dbState.lastAttemptAt,
+      lastError: dbState.lastError
+    }
   });
 });
 
@@ -106,6 +132,7 @@ app.get('/', (req, res) => {
     message: 'API de Anime Tracker funcionando',
     version: '2.0.0',
     commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'unknown',
+    db: dbState.ready ? 'ready' : 'unavailable',
     features: ['auth', 'animes', 'import', 'refresh-covers', 'schedules', 'push'],
     endpoints: {
       auth: '/api/auth',
@@ -137,6 +164,18 @@ app.use((err, req, res, next) => {
     return res.status(403).json({ error: err.message });
   }
 
+  const dbErrorCodes = [
+    'ENOTFOUND',
+    'ECONNREFUSED',
+    'ETIMEDOUT',
+    'ECONNRESET',
+    'PROTOCOL_CONNECTION_LOST',
+    'ER_ACCESS_DENIED_ERROR'
+  ];
+  if (dbErrorCodes.includes(err.code)) {
+    return res.status(503).json({ error: 'Base de datos no disponible. Intentá nuevamente más tarde.' });
+  }
+
   res.status(500).json({ error: 'Error interno del servidor' });
 });
 
@@ -145,24 +184,56 @@ app.use((err, req, res, next) => {
 // ============================================
 const PORT = process.env.PORT || 3001;
 
-async function startServer() {
+function describeDbError(error) {
+  if (error.code === 'ENOTFOUND') {
+    return `DB_HOST "${process.env.DB_HOST}" no existe en DNS (ENOTFOUND). ` +
+      'El servicio de MySQL/Aiven probablemente fue eliminado o cambió de host; actualizá DB_HOST en Render.';
+  }
+  return error.message;
+}
+
+async function initializeDatabase() {
+  if (missingEnv.length > 0) {
+    dbState.lastError = `Faltan variables de entorno: ${missingEnv.join(', ')}`;
+    return;
+  }
+
+  if (dbState.initializing) return;
+  dbState.initializing = true;
+  dbState.attempts += 1;
+  dbState.lastAttemptAt = new Date().toISOString();
+
   try {
     await initDatabase();
+    dbState.ready = true;
+    dbState.lastError = null;
     scheduleNotifications();
-
-    app.listen(PORT, () => {
-      console.log('');
-      console.log('╔═══════════════════════════════════════╗');
-      console.log('🚀 Servidor corriendo en puerto', PORT);
-      console.log('🔗 URL:', `http://localhost:${PORT}`);
-      console.log('📧 Sistema de notificaciones: ACTIVO');
-      console.log('╚═══════════════════════════════════════╝');
-      console.log('');
-    });
   } catch (error) {
-    console.error('💥 Error fatal al iniciar:', error);
-    process.exit(1);
+    dbState.ready = false;
+    dbState.lastError = describeDbError(error);
+
+    console.error(`❌ No se pudo inicializar la base de datos (intento ${dbState.attempts}):`);
+    console.error(`   ${dbState.lastError}`);
+    console.error(`   Reintentando en ${Math.round(DB_RETRY_MS / 1000)}s. El servidor HTTP sigue activo.`);
+
+    setTimeout(initializeDatabase, DB_RETRY_MS).unref?.();
+  } finally {
+    dbState.initializing = false;
   }
+}
+
+function startServer() {
+  app.listen(PORT, () => {
+    console.log('');
+    console.log('╔═══════════════════════════════════════╗');
+    console.log('🚀 Servidor corriendo en puerto', PORT);
+    console.log('🔗 URL:', `http://localhost:${PORT}`);
+    console.log('📧 Sistema de notificaciones: se activa cuando la DB esté lista');
+    console.log('╚═══════════════════════════════════════╝');
+    console.log('');
+  });
+
+  initializeDatabase();
 }
 
 startServer();
