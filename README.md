@@ -170,7 +170,7 @@ Backend:
 ```bash
 npm start       # producción
 npm run dev     # nodemon
-npm test        # tests unitarios con node --test (17 tests)
+npm test        # tests unitarios con node --test (43 tests)
 ```
 
 Frontend:
@@ -178,7 +178,7 @@ Frontend:
 ```bash
 npm start
 npm run build
-npm test        # tests de utilidades (CRA/Jest)
+npm test        # tests de utilidades y componentes (CRA/Jest, 6 tests)
 npm run deploy  # gh-pages
 ```
 
