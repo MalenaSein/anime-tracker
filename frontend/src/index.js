@@ -15,25 +15,33 @@ root.render(
 // 🔥 ACTIVAR SERVICE WORKER PARA PWA
 // ============================================
 // Cambiamos de unregister() a register()
+let waitingRegistration = null;
+let reloadOnControllerChange = false;
+
+function reloadOnce() {
+  if (reloadOnControllerChange) return;
+  reloadOnControllerChange = true;
+  window.location.reload();
+}
+
+window.addEventListener('sw:apply-update', () => {
+  if (!waitingRegistration) return;
+  navigator.serviceWorker.addEventListener('controllerchange', reloadOnce, { once: true });
+
+  if (waitingRegistration.waiting) {
+    waitingRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+  } else {
+    window.location.reload();
+  }
+});
+
 serviceWorkerRegistration.register({
   onSuccess: () => {
     console.log('✅ PWA lista (shell offline disponible)');
   },
   onUpdate: (registration) => {
     console.log('🔄 Nueva versión disponible');
-    if (!window.confirm('Hay una actualización disponible. ¿Recargar?')) return;
-
-    let reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloaded) return;
-      reloaded = true;
-      window.location.reload();
-    }, { once: true });
-
-    if (registration.waiting) {
-      registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-    } else {
-      window.location.reload();
-    }
+    waitingRegistration = registration;
+    window.dispatchEvent(new CustomEvent('sw:update-available'));
   }
 });

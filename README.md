@@ -97,8 +97,9 @@ si no hay `JWT_SECRET`.
 
 El Service Worker cachea únicamente el shell de la app (HTML, JS/CSS e íconos).
 Los datos del backend (animes, horarios) requieren conexión: si no hay red se
-muestra un error de conexión y no se sirven datos desactualizados. La actualización
-del SW pide confirmación al usuario y recién entonces activa la nueva versión.
+muestra un error de conexión y no se sirven datos desactualizados. Cuando hay una
+nueva versión del SW se muestra un aviso en la parte superior con un botón
+**Actualizar**; recién al pulsarlo se activa y recarga la nueva versión.
 
 ## Notificaciones
 
@@ -106,6 +107,17 @@ Al cerrar sesión se desuscribe el navegador y se elimina la suscripción push d
 usuario, para que otro usuario del mismo dispositivo no reciba notificaciones de
 la cuenta anterior. El scheduler notifica solo animes en estado `viendo` y usa
 `SCHEDULER_TIMEZONE` (por defecto `America/Argentina/Buenos_Aires`).
+
+Los horarios se pueden activar o desactivar individualmente con el ícono de campana.
+Para cambiar el día, la hora o el anime de un horario existente hay que eliminarlo
+y crearlo de nuevo.
+
+## Música
+
+El reproductor flotante usa una playlist fija de YouTube definida en
+`frontend/src/components/MusicPlayer.jsx` (`PLAYLIST_ID`), con volumen, salto de
+pista y control de reproducción; se recuerda la pista/posición mientras la pestaña
+sigue abierta.
 
 ## Seguridad
 

@@ -6,7 +6,7 @@ Alcance: revisión estática de `backend/` y `frontend/src/`, build del frontend
 ## Estado actual
 
 - Build frontend: compila correctamente con `CI=false node node_modules/react-scripts/bin/react-scripts.js build`.
-- Tests backend: 19/19 pasan (`npm --prefix backend test`).
+- Tests backend: 23/23 pasan (`npm --prefix backend test`).
 - Tests frontend: 3/3 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
 - Fases 1 a 5 (fixes P0/P1/P2) implementadas y pusheadas a `main` en el commit `dd945dc3`.
 - P0-4 (cuentas legacy): decidida e implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
@@ -23,11 +23,12 @@ Alcance: revisión estática de `backend/` y `frontend/src/`, build del frontend
 - **Fase 3 (P1-2/P1-3 portadas e importación)**: eliminado botón manual “Actualizar portadas”; portada automática al crear/editar anime (bundled primero, fallback AniList/Jikan, concurrencia limitada y caché de fallos); `/refresh-covers` usado internamente por la importación; límite JSON 2 MB con manejo 400/413; parser TSV con estrellas, rating numérico 0-5 y vacío como `null`; input acepta `.json/.tsv/.txt`; errores de importación visibles en el modal.
 - **Fase 4 (P1-4/P1-5 UX y validaciones)**: rating en edición móvil; estrellas visibles en abandonados con rating; bloqueo de doble click en capítulos (`updatingCaps`); calificación 0/null preservada y modal de rating reseteado al cancelar; validaciones de longitud de nombre/tipo y `isValidRating` rechaza string vacío; helper `dbErrors` traduce errores de DB a 503; tests unitarios de validaciones, auth, DB y parser TSV.
 - **Fase 5 (P2 PWA/música/docs)**: manifest con `start_url`/`scope` relativos (`./`); SW sin `skipWaiting` en install y confirmación única de actualización recargando al `controllerchange`; `MusicPlayer` clampeado al redimensionar/minimizar y `touch-action: none` en el handle; README y `.env.example` actualizados (MySQL/TiDB, tests, legacy, offline shell, notificaciones).
+- **P2 extra**: aviso de actualización PWA con botón **Actualizar** en la UI (reemplaza `window.confirm`); documentación de edición de horarios y playlist fija de música; tests de portadas automáticas al crear/editar animes (`animeCovers.test.js`).
 
 ### Pendiente
 
 - **Fase 6** (deploy y prueba E2E en producción): verificar Render (`/ping`, `/health` con DB ready y `DB_NAME` correcto) y probar en GitHub Pages/Render los flujos completos.
-- **P2 decisiones abiertas**: offline de datos (hoy solo shell documentado), botón UI de actualización PWA (hoy `window.confirm`), documentación del reproductor de música fijo, tests de integración/componentes.
+- **P2 decisiones abiertas**: offline de datos (hoy solo shell documentado y decidido no cachear datos), documentación del reproductor de música fijo y botón UI PWA (hechos), tests de integración con DB de prueba y tests de componentes frontend (faltan; el backend ya tiene tests unitarios de portadas, auth, DB, validaciones e importación).
 - **Fases 7-9** (nuevas funciones): calificaciones por temporada/episodio y streaming, perfiles/niveles/logros, suscripciones/publicidad. No iniciadas; requieren las decisiones pendientes al final del plan.
 
 ## Resumen ejecutivo

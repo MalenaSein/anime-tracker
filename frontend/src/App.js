@@ -13,6 +13,7 @@ const App = () => {
   const [currentUser, setCurrentUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [screen, setScreen] = useState('login');
+  const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
     // onIdTokenChanged se dispara al iniciar sesión, al cerrarla Y cuando
@@ -77,6 +78,12 @@ const App = () => {
   }, []);
 
   useEffect(() => {
+    const handleUpdateAvailable = () => setUpdateAvailable(true);
+    window.addEventListener('sw:update-available', handleUpdateAvailable);
+    return () => window.removeEventListener('sw:update-available', handleUpdateAvailable);
+  }, []);
+
+  useEffect(() => {
     const handleExpired = async () => {
       const { signOut } = await import('firebase/auth');
       await signOut(auth);
@@ -138,51 +145,70 @@ const App = () => {
     localStorage.setItem('user', JSON.stringify(updatedUser));
   };
 
+  let content;
+
   if (!authReady) {
-    return (
+    content = (
       <div className="page-loading">
         <div className="page-loading-text">Cargando...</div>
       </div>
     );
-  }
-
-  if (!currentUser) {
+  } else if (!currentUser) {
     if (screen === 'register') {
-      return (
+      content = (
         <Register
           onRegister={(user) => setCurrentUser(user)}
           onSwitchToLogin={() => setScreen('login')}
         />
       );
+    } else if (screen === 'forgot') {
+      content = <ForgotPassword onBack={() => setScreen('login')} />;
+    } else {
+      content = (
+        <Login
+          onLogin={(user) => setCurrentUser(user)}
+          onSwitchToRegister={() => setScreen('register')}
+          onForgotPassword={() => setScreen('forgot')}
+        />
+      );
     }
-    if (screen === 'forgot') {
-      return <ForgotPassword onBack={() => setScreen('login')} />;
-    }
-    return (
-      <Login
-        onLogin={(user) => setCurrentUser(user)}
-        onSwitchToRegister={() => setScreen('register')}
-        onForgotPassword={() => setScreen('forgot')}
-      />
-    );
-  }
-
-  if (currentUser.authMethod === 'firebase' && currentUser.emailVerified === false) {
-    return (
+  } else if (currentUser.authMethod === 'firebase' && currentUser.emailVerified === false) {
+    content = (
       <VerifyEmail
         user={currentUser}
         onVerified={handleVerified}
         onLogout={handleLogout}
       />
     );
+  } else {
+    content = (
+      <Dashboard
+        user={currentUser}
+        onLogout={handleLogout}
+        onUserUpdated={handleUserUpdated}
+      />
+    );
   }
 
   return (
-    <Dashboard
-      user={currentUser}
-      onLogout={handleLogout}
-      onUserUpdated={handleUserUpdated}
-    />
+    <>
+      {content}
+      {updateAvailable && (
+        <div className="pwa-update-banner" role="status">
+          <span>Hay una actualización disponible.</span>
+          <button
+            type="button"
+            className="pwa-update-btn"
+            onClick={() => {
+              setUpdateAvailable(false);
+              window.dispatchEvent(new CustomEvent('sw:apply-update'));
+            }}
+          >
+            Actualizar
+          </button>
+        </div>
+      )}
+    </>
   );
 };
 
