@@ -4118,6 +4118,13 @@ button, a {
   background: var(--surface);
 }
 
+.wa-app-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-strong);
+  letter-spacing: 0.02em;
+}
+
 .wa-head-left {
   display: flex;
   align-items: center;
@@ -4557,4 +4564,209 @@ button, a {
 .social-item-unread {
   border-color: var(--danger);
   background: var(--danger-soft);
+}
+
+/* ============================================
+   CLUB FEED & GROUP CHAT MODALS
+   ============================================ */
+.wa-club-feed-modal,
+.wa-club-chat-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.wa-club-feed-header,
+.wa-club-chat-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.wa-club-feed-title,
+.wa-club-chat-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-club-feed-name,
+.wa-club-chat-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-club-chat-subtitle {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.wa-club-feed-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.wa-club-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.wa-club-feed-item {
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 0.85rem;
+}
+
+.wa-club-feed-user {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.5rem;
+}
+
+.wa-club-feed-user-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-club-feed-user-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-club-feed-time {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.wa-club-feed-content {
+  font-size: 0.9rem;
+  color: var(--text);
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.wa-club-chat-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.wa-club-chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.wa-club-chat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  max-width: 75%;
+}
+
+.wa-club-chat-item.wa-club-chat-mine {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.wa-club-chat-bubble {
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.wa-club-chat-item:not(.wa-club-chat-mine) .wa-club-chat-bubble {
+  background: var(--surface-2);
+  color: var(--text);
+  border-radius: 10px 10px 10px 2px;
+}
+
+.wa-club-chat-item.wa-club-chat-mine .wa-club-chat-bubble {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: 10px 10px 2px 10px;
+}
+
+.wa-club-chat-time {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+.wa-club-chat-item.wa-club-chat-mine .wa-club-chat-time {
+  margin-left: 0.4rem;
+}
+
+.wa-club-chat-input-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+
+.wa-club-chat-input {
+  flex: 1;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.wa-club-chat-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  cursor: pointer;
+}
+
+.wa-club-chat-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wa-action-btn.wa-club-chat-btn {
+  margin-right: 0.5rem;
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   X, Users, UserPlus, Check, Search, Trash2, Loader2, User, MessageCircle,
-  Clapperboard, MessageSquare, Plus, Edit3, Send
+  Clapperboard, MessageSquare, Plus, MoreVertical, Send, Film
 } from 'lucide-react';
 import { socialAPI, clubAPI } from '../services/api';
 import PublicProfileModal from '../components/PublicProfileModal';
@@ -10,20 +10,20 @@ import WatchPartyModal from '../components/WatchPartyModal';
 
 const EMPTY_FRIENDS = { friends: [], incoming: [], outgoing: [], friendsCount: 0 };
 
-const Avatar = ({ url, alt, size = 40 }) => (
-  <span className="wa-avatar">
+const Avatar = ({ url, alt, size = 44 }) => (
+  <span className="wa-avatar" style={{ width: size, height: size }}>
     {url ? (
-      <img src={url} alt={alt} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+      <img src={url} alt={alt} onError={(event) => { event.currentTarget.style.display = 'none'; }} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
     ) : (
       <User size={Math.round(size * 0.55)} />
     )}
   </span>
 );
 
-const ClubAvatar = ({ name, url, size = 40 }) => (
-  <span className="wa-avatar wa-club-avatar">
+const ClubAvatar = ({ name, url, size = 44 }) => (
+  <span className="wa-avatar wa-club-avatar" style={{ width: size, height: size }}>
     {url ? (
-      <img src={url} alt={name} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+      <img src={url} alt={name} onError={(event) => { event.currentTarget.style.display = 'none'; }} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
     ) : (
       <span className="wa-club-initials">{name ? name.charAt(0).toUpperCase() : '?'}</span>
     )}
@@ -55,6 +55,14 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   const [creatingClub, setCreatingClub] = useState(false);
   const [newClubName, setNewClubName] = useState('');
   const [newClubDesc, setNewClubDesc] = useState('');
+  const [clubChatId, setClubChatId] = useState(null);
+  const [clubChatMessages, setClubChatMessages] = useState([]);
+  const [clubChatContent, setClubChatContent] = useState('');
+  const [clubChatLoading, setClubChatLoading] = useState(false);
+  const [clubPosts, setClubPosts] = useState([]);
+  const [clubPostsLoading, setClubPostsLoading] = useState(false);
+  const [clubForPosts, setClubForPosts] = useState(null);
+  const [clubForChat, setClubForChat] = useState(null);
   const flashTimerRef = useRef(null);
 
   useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
@@ -83,6 +91,52 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
       setClubsHasMore(data.hasMore);
     } catch (err) {
       if (!append) setError(err.message || 'No se pudo cargar los clubes');
+    }
+  };
+
+  const openClubChat = async (club) => {
+    setClubForChat(club);
+    setClubChatId(club.id);
+    setClubChatMessages([]);
+    setClubChatContent('');
+    setClubChatLoading(true);
+    try {
+      const data = await clubAPI.getMessages(club.id);
+      setClubChatMessages(data.messages || []);
+    } catch (err) {
+      setError(err.message || 'No se pudo cargar el chat grupal');
+    } finally {
+      setClubChatLoading(false);
+    }
+  };
+
+  const openClubPosts = async (club) => {
+    setClubForPosts(club);
+    setClubPosts([]);
+    setClubPostsLoading(true);
+    try {
+      const data = await clubAPI.getPosts(club.id);
+      setClubPosts(data.posts || []);
+    } catch (err) {
+      setError(err.message || 'No se pudo cargar los posts');
+    } finally {
+      setClubPostsLoading(false);
+    }
+  };
+
+  const sendClubMessage = async (event) => {
+    event.preventDefault();
+    if (!clubChatContent.trim()) return;
+    setClubChatLoading(true);
+    try {
+      await clubAPI.createMessage(clubChatId, clubChatContent.trim());
+      setClubChatContent('');
+      const data = await clubAPI.getMessages(clubChatId);
+      setClubChatMessages(data.messages || []);
+    } catch (err) {
+      setError(err.message || 'No se pudo enviar el mensaje');
+    } finally {
+      setClubChatLoading(false);
     }
   };
 
@@ -203,12 +257,12 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   };
 
   const handleRemoveFriend = async (friend) => {
-    if (!window.confirm(`¿Eliminar la amistad o solicitud con ${friend.username}?`)) return;
+    if (!window.confirm(`¿Eliminar la amistad con ${friend.username}?`)) return;
     setError('');
     setBusyKey(`friend-${friend.user_id}`);
     try {
       await socialAPI.removeFriend(friend.user_id);
-      flash('Contacto eliminado');
+      flash('Amigo eliminado');
       await refreshFriends();
     } catch (err) {
       setError(err.message || 'No se pudo eliminar');
@@ -305,29 +359,35 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
   };
 
+  const formatClubTime = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  };
+
+  const optionsMenuOpen = React.useRef(false);
+
   return (
     <div className="friends-page">
       <div className="friends-head">
-        <div className="wa-head-left">
-          <span className="wa-title">{activeTab === 'amigos' ? 'Amigos' : 'Clubes'}</span>
-          <div className="wa-tabs">
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === 'amigos' ? 'nav-tab-active' : ''}`}
-              aria-pressed={activeTab === 'amigos'}
-              onClick={() => setActiveTab('amigos')}
-            >
-              Amigos
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === 'clubes' ? 'nav-tab-active' : ''}`}
-              aria-pressed={activeTab === 'clubes'}
-              onClick={() => setActiveTab('clubes')}
-            >
-              Clubes
-            </button>
-          </div>
+        <span className="wa-app-title">Anime Tracker</span>
+        <div className="wa-tabs">
+          <button
+            type="button"
+            className={`nav-tab ${activeTab === 'amigos' ? 'nav-tab-active' : ''}`}
+            aria-pressed={activeTab === 'amigos'}
+            onClick={() => setActiveTab('amigos')}
+          >
+            Amigos
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeTab === 'clubes' ? 'nav-tab-active' : ''}`}
+            aria-pressed={activeTab === 'clubes'}
+            onClick={() => setActiveTab('clubes')}
+          >
+            Clubes
+          </button>
         </div>
         {activeTab === 'clubes' && (
           <button type="button" className="wa-new-club" onClick={() => setCreatingClub(true)}>
@@ -385,7 +445,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                   value={userQuery}
                   onChange={(event) => setUserQuery(event.target.value)}
                   className="anime-details-input"
-                  placeholder="Nombre de usuario"
+                  placeholder="Buscar usuarios"
                   aria-label="Buscar usuarios"
                 />
                 <button type="submit" className="btn-details-primary" disabled={searchingUsers}>
@@ -471,7 +531,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                         onClick={() => setChatFriend(friend)}
                       >
                         <div className="wa-friend-left">
-                          <Avatar url={friend.avatar_url} alt={friend.username} size={50} />
+                          <Avatar url={friend.avatar_url} alt={friend.username} size={48} />
                           <div className="wa-friend-info">
                             <div className="wa-friend-name">{friend.username}</div>
                             <div className="wa-finder-preview">
@@ -487,20 +547,21 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                           </div>
                         </div>
                         <div className="wa-friend-actions">
-                          <button type="button" className="wa-action-btn" title="Mensaje">
-                            <MessageCircle size={16} />
-                          </button>
-                          <button type="button" className="wa-action-btn" title="Perfil" onClick={(e) => {
+                          <button type="button" className="wa-action-btn" title="Menú" onClick={(e) => {
                             e.stopPropagation();
-                            setProfileUsername(friend.username);
+                            // Opciones: silenciar, eliminar, ver perfil, ver anime juntos
+                            const action = window.prompt(
+                              `Opciones con ${friend.username}:\n1. Ver perfil\n2. Ver anime juntos\n3. Eliminar amigo\n\nEscribí el número de la opción:`
+                            );
+                            if (action === '1') {
+                              setProfileUsername(friend.username);
+                            } else if (action === '2') {
+                              setInviteFriend(friend);
+                            } else if (action === '3') {
+                              handleRemoveFriend(friend);
+                            }
                           }}>
-                            <User size={16} />
-                          </button>
-                          <button type="button" className="wa-action-btn wa-action-delete" title="Eliminar" onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemoveFriend(friend);
-                          }}>
-                            <Trash2 size={16} />
+                            <MoreVertical size={18} />
                           </button>
                         </div>
                       </li>
@@ -541,7 +602,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                   value={clubQuery}
                   onChange={(event) => setClubQuery(event.target.value)}
                   className="anime-details-input"
-                  placeholder="Nombre del club"
+                  placeholder="Buscar clubes"
                   aria-label="Buscar clubes"
                 />
                 <button type="submit" className="btn-details-primary" disabled={searchingClubs}>
@@ -560,10 +621,10 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                     <li
                       key={club.id}
                       className={`social-item wa-club-item ${club.joined ? 'wa-club-joined' : ''}`}
-                      onClick={() => onOpenClubs(club.id)}
+                      onClick={() => openClubPosts(club)}
                     >
                       <div className="wa-club-left">
-                        <ClubAvatar name={club.name} url={club.avatar_url} size={50} />
+                        <ClubAvatar name={club.name} url={club.avatar_url} size={48} />
                         <div className="wa-club-info">
                           <div className="wa-club-name">{club.name}</div>
                           <div className="wa-club-preview">
@@ -580,14 +641,24 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                       </div>
                       <div className="wa-club-actions">
                         {club.joined ? (
-                          <button
-                            type="button"
-                            className="btn-details-secondary wa-club-leave-btn"
-                            onClick={(e) => { e.stopPropagation(); handleLeaveClub(club); }}
-                            disabled={busyKey === `club-${club.id}`}
-                          >
-                            Salir
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="wa-action-btn wa-club-chat-btn"
+                              title="Chat grupal"
+                              onClick={(e) => { e.stopPropagation(); openClubChat(club); }}
+                            >
+                              <MessageCircle size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-details-secondary wa-club-leave-btn"
+                              onClick={(e) => { e.stopPropagation(); handleLeaveClub(club); }}
+                              disabled={busyKey === `club-${club.id}`}
+                            >
+                              Salir
+                            </button>
+                          </>
                         ) : (
                           <button
                             type="button"
@@ -619,6 +690,96 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
           </>
         )}
       </div>
+
+      {clubForPosts && (
+        <div className="wa-club-feed-modal">
+          <div className="wa-club-feed-header">
+            <button type="button" className="wa-action-btn" onClick={() => setClubForPosts(null)}>
+              <X size={18} />
+            </button>
+            <div className="wa-club-feed-title">
+              <ClubAvatar name={clubForPosts.name} url={clubForPosts.avatar_url} size={32} />
+              <span className="wa-club-feed-name">{clubForPosts.name}</span>
+            </div>
+            <button type="button" className="wa-action-btn" title="Nuevo post" onClick={() => {
+              const content = window.prompt('Escribí tu post:');
+              if (content && content.trim()) {
+                clubAPI.createPost(clubForPosts.id, content.trim()).then(() => {
+                  openClubPosts(clubForPosts);
+                }).catch((err) => setError(err.message || 'No se pudo crear el post'));
+              }
+            }}>
+              <Plus size={18} />
+            </button>
+          </div>
+          <div className="wa-club-feed-body">
+            {clubPostsLoading ? (
+              <div className="anime-details-loading"><Loader2 size={20} className="spin" /> Cargando...</div>
+            ) : clubPosts.length === 0 ? (
+              <p className="anime-details-empty">No hay posts aún. Sé el primero en publicar.</p>
+            ) : (
+              <ul className="wa-club-feed-list">
+                {clubPosts.map((post) => (
+                  <li key={post.id} className="wa-club-feed-item">
+                    <div className="wa-club-feed-user">
+                      <Avatar url={post.avatar_url} alt={post.username || 'Usuario'} size={32} />
+                      <div className="wa-club-feed-user-info">
+                        <div className="wa-club-feed-user-name">{post.username || 'Usuario'}</div>
+                        <div className="wa-club-feed-time">{formatClubTime(post.created_at)}</div>
+                      </div>
+                    </div>
+                    <div className="wa-club-feed-content">{post.content}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {clubForChat && (
+        <div className="wa-club-chat-modal">
+          <div className="wa-club-chat-header">
+            <button type="button" className="wa-action-btn" onClick={() => setClubForChat(null)}>
+              <X size={18} />
+            </button>
+            <div className="wa-club-chat-title">
+              <ClubAvatar name={clubForChat.name} url={clubForChat.avatar_url} size={32} />
+              <span className="wa-club-chat-name">{clubForChat.name}</span>
+              <span className="wa-club-chat-subtitle">Chat grupal</span>
+            </div>
+          </div>
+          <div className="wa-club-chat-body">
+            {clubChatLoading ? (
+              <div className="anime-details-loading"><Loader2 size={20} className="spin" /> Cargando...</div>
+            ) : clubChatMessages.length === 0 ? (
+              <p className="anime-details-empty">Sin mensajes aún. Escribí el primero.</p>
+            ) : (
+              <ul className="wa-club-chat-list">
+                {clubChatMessages.map((msg) => (
+                  <li key={msg.id} className={`wa-club-chat-item ${msg.user_id === user.id ? 'wa-club-chat-mine' : ''}`}>
+                    <div className="wa-club-chat-bubble">{msg.content}</div>
+                    <div className="wa-club-chat-time">{formatClubTime(msg.created_at)}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <form onSubmit={sendClubMessage} className="wa-club-chat-input-form">
+            <input
+              type="text"
+              value={clubChatContent}
+              onChange={(event) => setClubChatContent(event.target.value)}
+              placeholder="Escribí un mensaje..."
+              className="wa-club-chat-input"
+              disabled={clubChatLoading}
+            />
+            <button type="submit" className="wa-club-chat-send" disabled={clubChatLoading || !clubChatContent.trim()}>
+              <Send size={18} />
+            </button>
+          </form>
+        </div>
+      )}
 
       {profileUsername && (
         <PublicProfileModal
