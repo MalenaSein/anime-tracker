@@ -246,8 +246,8 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 
 > **Nota:** varios de estos ítems ya se resolvieron: Fase A → editar `por_ver` (11) y finalizar sin calificar (12); Fase B → edición de horarios (3), géneros (1), perfil público (4), búsqueda de clubes (5), stats/logros (6, 7), paginación (13), columnas legacy (2) y validación de `markRead` (15); Fase C/D → suscripciones push reasignables (14).
 
-1. **Recuperación de contraseña legacy sin implementar** — Se crean/migran `recovery_pin`, `reset_token`, `reset_token_expiry` (`backend/initDatabase.js:50-52,69-79`), pero no existe ningún endpoint ni controlador que las use. El reset real va por Firebase.
-2. **Edición de horarios incompleta** — `PUT /api/schedules/:id` solo permite `notification_enabled` (`backend/controllers/scheduleController.js:103-141`). No se puede cambiar día, hora o anime sin borrar y recrear (el README lo admite).
+1. ~~**Recuperación de contraseña legacy sin implementar**~~ ✅ **Resuelto por diseño:** las columnas `recovery_pin`, `reset_token`, `reset_token_expiry` se eliminan deliberadamente en `backend/initDatabase.js:110-118`. El reset de contraseña va por Firebase (no por endpoints legacy).
+2. ~~**Edición de horarios incompleta**~~ ✅ **Resuelto:** `PUT /api/schedules/:id` acepta `anime_id`, `day`, `hour`, `minute` y `notification_enabled` (`backend/controllers/scheduleController.js:116-211`); el frontend (`ScheduleCalendar.jsx`) envía todos los campos al editar.
 3. ~~**Géneros de anime sin persistir**~~ ✅ **Resuelto:** `createAnime`, `updateAnime` e `importAnimes` aceptan y guardan `generos`; el frontend los envía desde `AnimeCard` y `refresh-covers` los completa desde AniList/Jikan.
 4. ~~**Perfil público sin UI**~~ ✅ **Resuelto:** `PublicProfileModal` se consume desde `FriendsPage` (menú de opciones de cada amigo: ver perfil), `SocialModal` (botón Perfil en resultados de búsqueda y solicitudes recibidas) y `ClubsPage` (dueño del club).
 5. ~~**Búsqueda de clubes server-side sin usar**~~ ✅ **Resuelto:** `ClubsPage` llama a `clubAPI.getAll(clubQuery)` que pasa `q=` al backend (`GET /api/clubs?q=`).
@@ -260,8 +260,21 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 12. ~~**No se puede finalizar sin calificar**~~ ✅ **Resuelto (Fase A):** se permite completar con `calificacion: 0` ("Finalizar sin calificar").
 13. ~~**Notificaciones sin paginación**~~ ✅ **Resuelto:** `notificationController.list` usa paginación por cursor (`before`/`nextCursor`, límite 30).
 14. ~~**Suscripciones push reasignables**~~ ✅ **Resuelto (Fase D):** la unicidad pasó a `(user_id, endpoint)` y el upsert no reasigna `user_id`.
-15. **`markRead` no valida `affectedRows`** — Devuelve `{ok:true}` aunque la notificación no exista (`backend/controllers/notificationController.js:76-94`).
+15. ~~**`markRead` no valida `affectedRows`**~~ ✅ **Resuelto:** devuelve `404` si `affectedRows === 0` (`backend/controllers/notificationController.js:104`).
 16. ~~**Paginación en posts/mensajes de club**~~ ✅ **Resuelto:** `getClubPosts` y `getClubMessages` aceptan `limit`/`before` y devuelven `hasMore`/`nextCursor`; el frontend carga más publicaciones/mensajes con botón "Cargar más".
+
+---
+
+## 5. Elementos pendientes (operativos / infraestructura)
+
+Los siguientes ítems no son cambios de código, requieren configuración de infraestructura, cuentas de prueba reales o integraciones de terceros:
+
+| Ítem | Qué falta | Naturaleza |
+|------|-----------|------------|
+| Avatares storage persistente | Apuntar `UPLOAD_DIR` a disco persistente de Render | Configuración de despliegue |
+| Anuncios red publicitaria real | Integrar red de anuncios + revisión legal de Términos/Privacidad | Operativo / Legal |
+| Pagos sandbox E2E | Probar Mercado Pago en sandbox (alta, autorización, renovación, rechazo, cancelación) | Operativo / QA |
+| Método de pago internacional (MoR) | Integrar Paddle o Lemon Squeezy para cobrar fuera de LatAm | Desarrollo de terceros |
 
 ---
 
