@@ -1377,6 +1377,10 @@ button, a {
     letter-spacing: 0.03em;
   }
 
+  .nav-tab-calendar {
+    display: none;
+  }
+
   .mobile-list-heading {
     display: flex;
     align-items: baseline;
@@ -2646,5 +2650,778 @@ button, a {
 @media (max-width: 820px) {
   .clubs-page-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+
+/* Clubes con estética tipo Twitter */
+.clubs-twitter {
+  gap: 0.85rem;
+}
+
+.clubs-twitter-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.clubs-twitter-top-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.clubs-twitter-top-left .clubs-page-title {
+  font-size: 1.3rem;
+  line-height: 1.1;
+}
+
+.clubs-twitter-top-subtitle {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--text-subtle);
+  font-size: 0.72rem;
+}
+
+.clubs-twitter-round-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.clubs-twitter-round-btn:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.clubs-twitter-top-create {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clubs-twitter-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 300px;
+  gap: 1rem;
+  align-items: start;
+}
+
+.clubs-twitter-sidebar,
+.clubs-twitter-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  position: sticky;
+  top: 0.75rem;
+}
+
+.clubs-twitter-card {
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.clubs-twitter-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+  color: var(--text-strong);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.clubs-twitter-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.clubs-twitter-search {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--text-subtle);
+}
+
+.clubs-twitter-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.clubs-twitter-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.25rem;
+  color: var(--text-subtle);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.clubs-twitter-side-empty {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.clubs-twitter-club-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.clubs-twitter-club-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem;
+  border-radius: 12px;
+}
+
+.clubs-twitter-club-row:hover,
+.clubs-twitter-club-row.is-selected {
+  background: var(--surface-2);
+}
+
+.clubs-twitter-club-main {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.clubs-twitter-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), #f59e0b);
+  color: var(--on-primary);
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.clubs-twitter-avatar.lg {
+  width: 64px;
+  height: 64px;
+  border: 3px solid var(--surface);
+  font-size: 1.5rem;
+}
+
+.clubs-twitter-avatar.sm {
+  width: 30px;
+  height: 30px;
+  font-size: 0.75rem;
+}
+
+.clubs-twitter-club-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 0.05rem;
+}
+
+.clubs-twitter-club-text strong {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clubs-twitter-club-text small {
+  overflow: hidden;
+  color: var(--text-subtle);
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clubs-twitter-join-mini {
+  flex-shrink: 0;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clubs-twitter-join-mini:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.clubs-twitter-joined-badge {
+  flex-shrink: 0;
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.63rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.clubs-twitter-main {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.clubs-twitter-banner {
+  height: 110px;
+  background: linear-gradient(135deg, var(--primary), #f59e0b 55%, #8b5cf6);
+}
+
+.clubs-twitter-club-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.clubs-twitter-club-header-body {
+  padding: 0 1rem 0.95rem;
+}
+
+.clubs-twitter-club-identity {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 35px;
+}
+
+.clubs-twitter-club-identity .clubs-twitter-avatar.lg {
+  margin-top: -32px;
+}
+
+.clubs-twitter-club-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.clubs-twitter-club-header-body h3 {
+  margin: 0.45rem 0 0.15rem;
+  color: var(--text-strong);
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.clubs-twitter-handle {
+  color: var(--text-subtle);
+  font-size: 0.75rem;
+}
+
+.clubs-twitter-club-desc {
+  margin: 0.5rem 0 0;
+  color: var(--text);
+  font-size: 0.86rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.clubs-twitter-publish,
+.clubs-twitter-following-btn,
+.clubs-twitter-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.clubs-twitter-publish {
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.clubs-twitter-publish:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.clubs-twitter-following-btn {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.clubs-twitter-following-btn:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.clubs-twitter-delete-btn {
+  border: 1px solid var(--danger);
+  background: transparent;
+  color: var(--danger);
+}
+
+.clubs-twitter-mobile-back {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clubs-twitter-tabs {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+
+.clubs-twitter-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.clubs-twitter-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  flex: 1;
+  min-width: max-content;
+  padding: 0.8rem 1rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clubs-twitter-tab:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.clubs-twitter-tab.is-active {
+  border-bottom-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.clubs-twitter-composer {
+  display: flex;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.clubs-twitter-composer-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.clubs-twitter-composer textarea {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.clubs-twitter-composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.clubs-twitter-feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.clubs-twitter-post {
+  display: flex;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.clubs-twitter-post:last-child {
+  border-bottom: 0;
+}
+
+.clubs-twitter-post .social-avatar,
+.clubs-twitter-chat-item .social-avatar {
+  width: 34px;
+  height: 34px;
+}
+
+.clubs-twitter-post-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.clubs-twitter-post-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.clubs-twitter-post-user {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--text-strong);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.clubs-twitter-post-time {
+  color: var(--text-subtle);
+  font-size: 0.69rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.clubs-twitter-post-text {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.clubs-twitter-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 2.5rem 1rem;
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 0.82rem;
+}
+
+.clubs-twitter-empty strong {
+  color: var(--text-strong);
+  font-size: 0.92rem;
+}
+
+.clubs-twitter-chat {
+  display: flex;
+  flex-direction: column;
+  max-height: 520px;
+  overflow-y: auto;
+  padding: 0.9rem 1rem;
+}
+
+.clubs-twitter-chat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.clubs-twitter-chat-item {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.45rem;
+  max-width: 88%;
+}
+
+.clubs-twitter-chat-item.own {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.clubs-twitter-chat-bubble {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 16px 16px 16px 4px;
+  background: var(--surface-2);
+}
+
+.clubs-twitter-chat-item.own .clubs-twitter-chat-bubble {
+  border-color: var(--primary);
+  border-radius: 16px 16px 4px 16px;
+  background: var(--primary-soft);
+}
+
+.clubs-twitter-chat-bubble strong {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+.clubs-twitter-chat-bubble p {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.clubs-twitter-chat-bubble small {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.25rem;
+  color: var(--text-subtle);
+  font-size: 0.63rem;
+}
+
+.clubs-twitter-chat-delete {
+  padding: 0.1rem;
+}
+
+.clubs-twitter-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.clubs-twitter-chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  outline: none;
+  background: var(--sunken);
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+.clubs-twitter-chat-form input:focus {
+  border-color: var(--primary);
+}
+
+.clubs-twitter-members-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.clubs-twitter-member {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.86rem;
+}
+
+.clubs-twitter-member:last-child {
+  border-bottom: 0;
+}
+
+.clubs-twitter-join-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.clubs-twitter-join-prompt .clubs-twitter-members-list {
+  width: 100%;
+  border-top: 1px solid var(--border);
+}
+
+.clubs-twitter-aside-card h4,
+.clubs-twitter-card h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 0.45rem;
+  color: var(--text-strong);
+  font-size: 0.88rem;
+}
+
+.clubs-twitter-aside-text {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.clubs-twitter-aside-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.65rem;
+}
+
+.clubs-twitter-aside-members .social-avatar {
+  width: 26px;
+  height: 26px;
+}
+
+@media (max-width: 1000px) {
+  .clubs-twitter-layout {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+
+  .clubs-twitter-aside {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .clubs-twitter-layout {
+    display: block;
+  }
+
+  .clubs-twitter-sidebar,
+  .clubs-twitter-aside {
+    position: static;
+  }
+
+  .clubs-twitter-main {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .clubs-page:not(.clubs-page--detail-open) .clubs-twitter-main {
+    display: none;
+  }
+
+  .clubs-page.clubs-page--detail-open .clubs-twitter-sidebar {
+    display: none;
+  }
+
+  .clubs-page.clubs-page--detail-open .clubs-twitter-top-create {
+    display: none;
+  }
+
+  .clubs-twitter-mobile-back {
+    display: inline-flex;
+  }
+
+  .clubs-twitter-banner {
+    height: 88px;
+  }
+
+  .clubs-twitter-club-header {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+
+  .clubs-twitter-tabs,
+  .clubs-twitter-composer,
+  .clubs-twitter-feed,
+  .clubs-twitter-chat,
+  .clubs-twitter-chat-form,
+  .clubs-twitter-members-list,
+  .clubs-twitter-join-prompt,
+  .clubs-twitter-empty {
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .clubs-twitter-chat {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .clubs-twitter-members-list,
+  .clubs-twitter-join-prompt {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .clubs-twitter-feed,
+  .clubs-twitter-composer {
+    border-bottom: 1px solid var(--border);
   }
 }

@@ -142,7 +142,7 @@ test('ClubsPage muestra publicaciones y chat del club para miembros', async () =
   await flush();
 
   await act(async () => {
-    findButton('Ver').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    findButton('Otakus').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await Promise.resolve();
   });
   await flush();

@@ -329,7 +329,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
 
             <button
               onClick={() => { setShowSchedule(true); setShowStatistics(false); setShowClubs(false); setActiveTab(''); }}
-              className={`nav-tab ${showSchedule ? 'nav-tab-active' : ''}`}
+              className={`nav-tab nav-tab-calendar ${showSchedule ? 'nav-tab-active' : ''}`}
             >
               Calendario
             </button>

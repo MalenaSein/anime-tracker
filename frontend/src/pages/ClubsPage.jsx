@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, Users, Plus, Trash2, LogOut, Loader2, User,
-  MessageSquare, FileText, Send, X
+  MessageSquare, FileText, Send, X, Search
 } from 'lucide-react';
 import { clubAPI } from '../services/api';
 
@@ -39,6 +39,7 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
   const [clubQuery, setClubQuery] = useState('');
   const [newClub, setNewClub] = useState({ name: '', description: '' });
   const [creatingClub, setCreatingClub] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedClub, setSelectedClub] = useState(null);
   const [clubTab, setClubTab] = useState('posts');
   const [clubPosts, setClubPosts] = useState([]);
@@ -362,6 +363,15 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
     }
   };
 
+  const handleCloseClub = () => {
+    setSelectedClub(null);
+    setClubTab('posts');
+    setClubPosts([]);
+    setClubMessages([]);
+    setPostContent('');
+    setChatContent('');
+  };
+
   const filteredClubs = clubs.filter((club) => {
     const query = clubQuery.trim().toLowerCase();
     if (!query) return true;
@@ -373,17 +383,35 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
   const selectedIsOwner = isOwner(selectedClub);
 
   return (
-    <div className="clubs-page" aria-label="Página de clubes">
-      <div className="clubs-page-head">
-        <div>
-          <h2 className="clubs-page-title"><Users size={22} /> Clubes</h2>
-          <p className="clubs-page-subtitle">Creá un club, unite a otros y compartí publicaciones y chat con sus miembros.</p>
+    <div
+      className={`clubs-page clubs-twitter ${selectedClub ? 'clubs-page--detail-open' : ''}`}
+      aria-label="Página de clubes"
+    >
+      <div className="clubs-twitter-top">
+        <div className="clubs-twitter-top-left">
+          {onBack && (
+            <button
+              type="button"
+              className="clubs-twitter-round-btn"
+              onClick={onBack}
+              aria-label="Volver a mis animes"
+              title="Volver a mis animes"
+            >
+              <ArrowLeft size={18} />
+            </button>
+          )}
+          <div>
+            <h2 className="clubs-page-title">Clubes</h2>
+            <span className="clubs-twitter-top-subtitle">Comunidad anime</span>
+          </div>
         </div>
-        {onBack && (
-          <button type="button" className="btn btn-ghost" onClick={onBack}>
-            <ArrowLeft size={16} /> Volver a mis animes
-          </button>
-        )}
+        <button
+          type="button"
+          className="clubs-twitter-top-create"
+          onClick={() => setShowCreateForm((open) => !open)}
+        >
+          <Plus size={16} /> {showCreateForm ? 'Cerrar' : 'Crear club'}
+        </button>
       </div>
 
       {error && <div className="anime-details-error">{error}</div>}
@@ -394,229 +422,250 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
           <Loader2 size={20} className="spin" /> Cargando clubes...
         </div>
       ) : (
-        <div className="clubs-page-grid">
-          <div className="clubs-page-panel">
-            <section className="social-section">
-              <h4><Plus size={16} /> Crear club</h4>
-              <form className="social-create-form" onSubmit={handleCreateClub}>
-                <input
-                  type="text"
-                  value={newClub.name}
-                  onChange={(event) => setNewClub({ ...newClub, name: event.target.value })}
-                  className="anime-details-input"
-                  placeholder="Nombre del club (3 a 80 caracteres)"
-                  aria-label="Nombre del club"
-                />
-                <input
-                  type="text"
-                  value={newClub.description}
-                  onChange={(event) => setNewClub({ ...newClub, description: event.target.value })}
-                  className="anime-details-input"
-                  placeholder="Descripción breve (opcional)"
-                  aria-label="Descripción del club"
-                />
-                <button type="submit" className="btn-details-primary" disabled={creatingClub}>
-                  <Plus size={14} /> {creatingClub ? 'Creando...' : 'Crear club'}
-                </button>
-              </form>
-            </section>
+        <div className="clubs-twitter-layout">
+          <aside className="clubs-twitter-sidebar" aria-label="Lista de clubes">
+            {showCreateForm && (
+              <div className="clubs-twitter-card">
+                <div className="clubs-twitter-card-head">
+                  <span>Nuevo club</span>
+                  <button
+                    type="button"
+                    className="social-icon-btn"
+                    onClick={() => setShowCreateForm(false)}
+                    aria-label="Cerrar formulario de club"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+                <form className="clubs-twitter-create-form" onSubmit={handleCreateClub}>
+                  <input
+                    type="text"
+                    value={newClub.name}
+                    onChange={(event) => setNewClub({ ...newClub, name: event.target.value })}
+                    className="anime-details-input"
+                    placeholder="Nombre del club"
+                    aria-label="Nombre del club"
+                  />
+                  <input
+                    type="text"
+                    value={newClub.description}
+                    onChange={(event) => setNewClub({ ...newClub, description: event.target.value })}
+                    className="anime-details-input"
+                    placeholder="Descripción breve (opcional)"
+                    aria-label="Descripción del club"
+                  />
+                  <button type="submit" className="clubs-twitter-publish" disabled={creatingClub}>
+                    <Plus size={14} /> {creatingClub ? 'Creando...' : 'Crear club'}
+                  </button>
+                </form>
+              </div>
+            )}
 
-            <section className="social-section">
-              <h4><Users size={16} /> Clubes ({filteredClubs.length})</h4>
+            <div className="clubs-twitter-search">
+              <Search size={15} />
               <input
                 type="text"
                 value={clubQuery}
                 onChange={(event) => setClubQuery(event.target.value)}
-                className="anime-details-input social-filter"
-                placeholder="Filtrar clubes..."
+                placeholder="Buscar clubes"
                 aria-label="Filtrar clubes"
               />
-              {filteredClubs.length === 0 ? (
-                <p className="anime-details-empty">No hay clubes todavía. Creá el primero.</p>
-              ) : (
-                <ul className="social-list">
-                  {filteredClubs.map((club) => {
-                    const owner = isOwner(club);
-                    return (
-                      <li key={club.id} className="social-item social-club-item">
-                        <div className="social-club-info">
+            </div>
+
+            <div className="clubs-twitter-side-head">
+              <span>Clubes</span>
+              <span>{filteredClubs.length}</span>
+            </div>
+
+            {filteredClubs.length === 0 ? (
+              <div className="clubs-twitter-card clubs-twitter-side-empty">
+                No hay clubes todavía. Creá el primero.
+              </div>
+            ) : (
+              <ul className="clubs-twitter-club-list">
+                {filteredClubs.map((club) => {
+                  const owner = isOwner(club);
+                  const selected = selectedClub?.id === club.id;
+                  const initial = (club.name || '?').trim().charAt(0).toUpperCase();
+                  return (
+                    <li
+                      key={club.id}
+                      className={`clubs-twitter-club-row ${selected ? 'is-selected' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className="clubs-twitter-club-main"
+                        onClick={() => handleViewClub(club)}
+                      >
+                        <span className="clubs-twitter-avatar">{initial}</span>
+                        <span className="clubs-twitter-club-text">
                           <strong>{club.name}</strong>
-                          <span className="social-note">
-                            {club.member_count} {club.member_count === 1 ? 'miembro' : 'miembros'} · Dueño: {club.owner_username}
-                          </span>
-                          {club.description && <span className="social-club-desc">{club.description}</span>}
-                        </div>
-                        <div className="social-actions">
+                          <small>
+                            {club.member_count} {club.member_count === 1 ? 'miembro' : 'miembros'}
+                            {club.description ? ` · ${club.description}` : ''}
+                          </small>
+                        </span>
+                      </button>
+                      {!club.joined ? (
+                        <button
+                          type="button"
+                          className="clubs-twitter-join-mini"
+                          onClick={() => handleJoinClub(club)}
+                          disabled={busyKey === `club-${club.id}`}
+                        >
+                          Unirme
+                        </button>
+                      ) : (
+                        <span className="clubs-twitter-joined-badge">{owner ? 'Dueño' : 'Unido'}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </aside>
+
+          <section className="clubs-twitter-main" ref={clubDetailRef} aria-label="Detalle del club">
+            {selectedClub ? (
+              <>
+                <div className="clubs-twitter-club-header">
+                  <div className="clubs-twitter-banner" />
+                  <div className="clubs-twitter-club-header-body">
+                    <div className="clubs-twitter-club-identity">
+                      <span className="clubs-twitter-avatar lg">
+                        {(selectedClub.name || '?').trim().charAt(0).toUpperCase()}
+                      </span>
+                      <div className="clubs-twitter-club-header-actions">
+                        <button
+                          type="button"
+                          className="clubs-twitter-mobile-back"
+                          onClick={handleCloseClub}
+                        >
+                          <ArrowLeft size={15} /> Clubes
+                        </button>
+                        {!selectedClub.joined && (
                           <button
                             type="button"
-                            className="btn-details-secondary"
-                            onClick={() => handleViewClub(club)}
+                            className="clubs-twitter-publish"
+                            onClick={() => handleJoinClub(selectedClub)}
+                            disabled={busyKey === `club-${selectedClub.id}`}
                           >
-                            Ver
+                            Unirme al club
                           </button>
-                          {!club.joined && (
-                            <button
-                              type="button"
-                              className="btn-details-primary"
-                              onClick={() => handleJoinClub(club)}
-                              disabled={busyKey === `club-${club.id}`}
-                            >
-                              Unirme
-                            </button>
-                          )}
-                          {club.joined && !owner && (
-                            <button
-                              type="button"
-                              className="btn-details-secondary"
-                              onClick={() => handleLeaveClub(club)}
-                              disabled={busyKey === `club-${club.id}`}
-                            >
-                              <LogOut size={14} /> Salir
-                            </button>
-                          )}
-                          {owner && (
-                            <button
-                              type="button"
-                              className="btn-details-danger"
-                              onClick={() => handleDeleteClub(club)}
-                              disabled={busyKey === `club-${club.id}`}
-                            >
-                              <Trash2 size={14} /> Eliminar
-                            </button>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-          </div>
+                        )}
+                        {selectedClub.joined && !selectedIsOwner && (
+                          <button
+                            type="button"
+                            className="clubs-twitter-following-btn"
+                            onClick={() => handleLeaveClub(selectedClub)}
+                            disabled={busyKey === `club-${selectedClub.id}`}
+                          >
+                            <LogOut size={14} /> Salir del club
+                          </button>
+                        )}
+                        {selectedIsOwner && (
+                          <button
+                            type="button"
+                            className="clubs-twitter-delete-btn"
+                            onClick={() => handleDeleteClub(selectedClub)}
+                            disabled={busyKey === `club-${selectedClub.id}`}
+                          >
+                            <Trash2 size={14} /> Eliminar
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <h3>{selectedClub.name}</h3>
+                    <div className="clubs-twitter-handle">
+                      Dueño: @{selectedClub.owner_username} · {selectedClub.member_count}{' '}
+                      {selectedClub.member_count === 1 ? 'miembro' : 'miembros'}
+                    </div>
+                    {selectedClub.description && (
+                      <p className="clubs-twitter-club-desc">{selectedClub.description}</p>
+                    )}
+                  </div>
+                </div>
 
-          <div className="clubs-page-panel">
-            {selectedClub ? (
-              <section
-                ref={clubDetailRef}
-                className="social-section social-club-detail"
-                aria-label="Detalle del club"
-              >
-                <div className="social-club-detail-head">
-                  <h4>{selectedClub.name}</h4>
-                  <button
-                    type="button"
-                    className="anime-details-close"
-                    onClick={() => setSelectedClub(null)}
-                    aria-label="Cerrar detalle del club"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-                {selectedClub.description && (
-                  <p className="social-club-desc">{selectedClub.description}</p>
-                )}
-                <p className="social-note">
-                  Dueño: {selectedClub.owner_username} · {selectedClub.member_count} {selectedClub.member_count === 1 ? 'miembro' : 'miembros'}
-                </p>
-                <div className="social-actions">
-                  {!selectedClub.joined && (
-                    <button
-                      type="button"
-                      className="btn-details-primary"
-                      onClick={() => handleJoinClub(selectedClub)}
-                      disabled={busyKey === `club-${selectedClub.id}`}
-                    >
-                      Unirme al club
-                    </button>
-                  )}
-                  {selectedClub.joined && !selectedIsOwner && (
-                    <button
-                      type="button"
-                      className="btn-details-secondary"
-                      onClick={() => handleLeaveClub(selectedClub)}
-                      disabled={busyKey === `club-${selectedClub.id}`}
-                    >
-                      Salir del club
-                    </button>
-                  )}
-                  {selectedIsOwner && (
-                    <button
-                      type="button"
-                      className="btn-details-danger"
-                      onClick={() => handleDeleteClub(selectedClub)}
-                      disabled={busyKey === `club-${selectedClub.id}`}
-                    >
-                      Eliminar club
-                    </button>
-                  )}
-                </div>
                 {selectedClub.joined ? (
                   <>
-                    <div className="social-subtabs" aria-label="Actividad del club">
+                    <div className="clubs-twitter-tabs" role="tablist" aria-label="Actividad del club">
                       <button
                         type="button"
-                        className="social-subtab"
+                        role="tab"
+                        className={`clubs-twitter-tab ${clubTab === 'posts' ? 'is-active' : ''}`}
                         onClick={() => setClubTab('posts')}
-                        aria-pressed={clubTab === 'posts'}
+                        aria-selected={clubTab === 'posts'}
                       >
-                        <FileText size={14} /> Publicaciones
+                        <FileText size={15} /> Publicaciones
                       </button>
                       <button
                         type="button"
-                        className="social-subtab"
+                        role="tab"
+                        className={`clubs-twitter-tab ${clubTab === 'chat' ? 'is-active' : ''}`}
                         onClick={() => setClubTab('chat')}
-                        aria-pressed={clubTab === 'chat'}
+                        aria-selected={clubTab === 'chat'}
                       >
-                        <MessageSquare size={14} /> Chat grupal
+                        <MessageSquare size={15} /> Chat grupal
                       </button>
                       <button
                         type="button"
-                        className="social-subtab"
+                        role="tab"
+                        className={`clubs-twitter-tab ${clubTab === 'members' ? 'is-active' : ''}`}
                         onClick={() => setClubTab('members')}
-                        aria-pressed={clubTab === 'members'}
+                        aria-selected={clubTab === 'members'}
                       >
-                        <Users size={14} /> Miembros ({selectedClub.member_count ?? (selectedClub.members || []).length})
+                        <Users size={15} /> Miembros ({selectedClub.member_count ?? (selectedClub.members || []).length})
                       </button>
                     </div>
+
                     {loadingFeed ? (
                       <div className="anime-details-loading">
                         <Loader2 size={16} className="spin" /> Cargando actividad...
                       </div>
                     ) : clubTab === 'posts' ? (
                       <>
-                        <form className="social-create-form" onSubmit={handleCreatePost}>
-                          <textarea
-                            value={postContent}
-                            onChange={(event) => setPostContent(event.target.value)}
-                            className="anime-details-input club-post-textarea"
-                            placeholder="Compartí una recomendación o novedad con el club..."
-                            aria-label="Publicación para el club"
-                            maxLength={1000}
-                            rows={3}
-                          />
-                          <div className="club-form-foot">
-                            <span className="social-note">{postContent.length}/1000</span>
-                            <button
-                              type="submit"
-                              className="btn-details-primary"
-                              disabled={sendingPost || !postContent.trim()}
-                            >
-                              <FileText size={14} /> {sendingPost ? 'Publicando...' : 'Publicar'}
-                            </button>
+                        <form className="clubs-twitter-composer" onSubmit={handleCreatePost}>
+                          <span className="clubs-twitter-avatar sm">
+                            {(user?.username || '?').charAt(0).toUpperCase()}
+                          </span>
+                          <div className="clubs-twitter-composer-body">
+                            <textarea
+                              value={postContent}
+                              onChange={(event) => setPostContent(event.target.value)}
+                              placeholder="¿Qué está pasando en el club?"
+                              aria-label="Publicación para el club"
+                              maxLength={1000}
+                              rows={3}
+                            />
+                            <div className="clubs-twitter-composer-foot">
+                              <span className="social-note">{postContent.length}/1000</span>
+                              <button
+                                type="submit"
+                                className="clubs-twitter-publish"
+                                disabled={sendingPost || !postContent.trim()}
+                              >
+                                {sendingPost ? 'Publicando...' : 'Publicar'}
+                              </button>
+                            </div>
                           </div>
                         </form>
                         {clubPosts.length === 0 ? (
-                          <p className="anime-details-empty">Todavía no hay publicaciones. Escribí la primera.</p>
+                          <div className="clubs-twitter-empty">
+                            <FileText size={28} />
+                            <strong>Todavía no hay publicaciones</strong>
+                            <span>Escribí la primera para iniciar la conversación.</span>
+                          </div>
                         ) : (
-                          <ul className="club-feed">
+                          <ul className="clubs-twitter-feed">
                             {clubPosts.map((post) => (
-                              <li key={post.id} className="club-feed-item">
-                                <div className="club-feed-head">
-                                  <div className="social-user">
-                                    <Avatar url={post.avatar_url} alt={post.username} />
-                                    <strong>{post.username}</strong>
-                                  </div>
-                                  <div className="club-feed-meta">
-                                    <span className="social-note">{formatClubDate(post.created_at)}</span>
+                              <li key={post.id} className="clubs-twitter-post">
+                                <Avatar url={post.avatar_url} alt={post.username} />
+                                <div className="clubs-twitter-post-body">
+                                  <div className="clubs-twitter-post-head">
+                                    <span className="clubs-twitter-post-user">
+                                      {post.username}
+                                      <span className="clubs-twitter-post-time">{formatClubDate(post.created_at)}</span>
+                                    </span>
                                     {post.can_delete && (
                                       <button
                                         type="button"
@@ -629,8 +678,8 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                                       </button>
                                     )}
                                   </div>
+                                  <p className="clubs-twitter-post-text">{post.content}</p>
                                 </div>
-                                <p className="club-feed-content">{post.content}</p>
                               </li>
                             ))}
                           </ul>
@@ -638,56 +687,60 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                       </>
                     ) : clubTab === 'chat' ? (
                       <>
-                        <div className="club-chat" aria-label="Chat grupal">
+                        <div className="clubs-twitter-chat" aria-label="Chat grupal">
                           {clubMessages.length === 0 ? (
-                            <p className="anime-details-empty">Todavía no hay mensajes. Iniciá la conversación.</p>
+                            <div className="clubs-twitter-empty">
+                              <MessageSquare size={28} />
+                              <strong>Todavía no hay mensajes</strong>
+                              <span>Iniciá la conversación con el club.</span>
+                            </div>
                           ) : (
-                            <ul className="club-chat-list">
-                              {clubMessages.map((item) => (
-                                <li
-                                  key={item.id}
-                                  className={`club-chat-item${item.user_id === user?.dbId ? ' own' : ''}`}
-                                >
-                                  <div className="club-chat-head">
-                                    <div className="social-user">
-                                      <Avatar url={item.avatar_url} alt={item.username} />
-                                      <strong>{item.username}</strong>
+                            <ul className="clubs-twitter-chat-list">
+                              {clubMessages.map((item) => {
+                                const own = item.user_id === user?.dbId;
+                                return (
+                                  <li
+                                    key={item.id}
+                                    className={`clubs-twitter-chat-item${own ? ' own' : ''}`}
+                                  >
+                                    <Avatar url={item.avatar_url} alt={item.username} />
+                                    <div className="clubs-twitter-chat-bubble">
+                                      {!own && <strong>{item.username}</strong>}
+                                      <p>{item.content}</p>
+                                      <small>
+                                        {formatClubDate(item.created_at)}
+                                        {item.can_delete && (
+                                          <button
+                                            type="button"
+                                            className="social-icon-btn clubs-twitter-chat-delete"
+                                            onClick={() => handleDeleteMessage(item)}
+                                            disabled={busyKey === `message-${item.id}`}
+                                            aria-label={`Eliminar mensaje de ${item.username}`}
+                                          >
+                                            <Trash2 size={12} />
+                                          </button>
+                                        )}
+                                      </small>
                                     </div>
-                                    <div className="club-chat-meta">
-                                      <span className="social-note">{formatClubDate(item.created_at)}</span>
-                                      {item.can_delete && (
-                                        <button
-                                          type="button"
-                                          className="social-icon-btn"
-                                          onClick={() => handleDeleteMessage(item)}
-                                          disabled={busyKey === `message-${item.id}`}
-                                          aria-label={`Eliminar mensaje de ${item.username}`}
-                                        >
-                                          <Trash2 size={14} />
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                  <p className="club-chat-text">{item.content}</p>
-                                </li>
-                              ))}
+                                  </li>
+                                );
+                              })}
                             </ul>
                           )}
                           <div ref={chatEndRef} />
                         </div>
-                        <form className="social-inline-form club-chat-form" onSubmit={handleCreateMessage}>
+                        <form className="clubs-twitter-chat-form" onSubmit={handleCreateMessage}>
                           <input
                             type="text"
                             value={chatContent}
                             onChange={(event) => setChatContent(event.target.value)}
-                            className="anime-details-input"
                             placeholder="Escribí un mensaje..."
                             aria-label="Mensaje para el chat del club"
                             maxLength={500}
                           />
                           <button
                             type="submit"
-                            className="btn-details-primary"
+                            className="clubs-twitter-publish"
                             disabled={sendingMessage || !chatContent.trim()}
                           >
                             <Send size={14} /> {sendingMessage ? 'Enviando...' : 'Enviar'}
@@ -695,40 +748,84 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                         </form>
                       </>
                     ) : (
-                      <ul className="social-members">
+                      <ul className="clubs-twitter-members-list">
                         {(selectedClub.members || []).map((member) => (
-                          <li key={member.user_id}>
+                          <li key={member.user_id} className="clubs-twitter-member">
                             <Avatar url={member.avatar_url} alt={member.username} />
                             <span>{member.username}</span>
-                            {member.role === 'owner' && <span className="social-note">Dueño</span>}
+                            {member.role === 'owner' && <span className="clubs-twitter-joined-badge">Dueño</span>}
                           </li>
                         ))}
                       </ul>
                     )}
                   </>
                 ) : (
-                  <>
-                    <p className="social-note">
+                  <div className="clubs-twitter-join-prompt">
+                    <p className="clubs-twitter-club-desc">
                       Unite al club para ver las publicaciones y participar del chat grupal.
                     </p>
-                    <ul className="social-members">
+                    <button
+                      type="button"
+                      className="clubs-twitter-publish"
+                      onClick={() => handleJoinClub(selectedClub)}
+                      disabled={busyKey === `club-${selectedClub.id}`}
+                    >
+                      Unirme al club
+                    </button>
+                    <ul className="clubs-twitter-members-list">
                       {(selectedClub.members || []).map((member) => (
-                        <li key={member.user_id}>
+                        <li key={member.user_id} className="clubs-twitter-member">
                           <Avatar url={member.avatar_url} alt={member.username} />
                           <span>{member.username}</span>
-                          {member.role === 'owner' && <span className="social-note">Dueño</span>}
+                          {member.role === 'owner' && <span className="clubs-twitter-joined-badge">Dueño</span>}
                         </li>
                       ))}
                     </ul>
-                  </>
+                  </div>
                 )}
-              </section>
+              </>
             ) : (
-              <div className="anime-details-empty">
-                Elegí un club de la lista o tocá <strong>Ver</strong> para abrir sus publicaciones y chat.
+              <div className="clubs-twitter-empty">
+                <Users size={34} />
+                <strong>Elegí un club</strong>
+                <span>Seleccioná un club de la lista para ver sus publicaciones y chat.</span>
               </div>
             )}
-          </div>
+          </section>
+
+          <aside className="clubs-twitter-aside" aria-label="Información de clubes">
+            <div className="clubs-twitter-card">
+              <h4><Users size={16} /> Comunidad</h4>
+              <p className="clubs-twitter-aside-text">
+                {clubs.length} {clubs.length === 1 ? 'club disponible' : 'clubes disponibles'} ·{' '}
+                {clubs.filter((club) => club.joined).length} {clubs.filter((club) => club.joined).length === 1 ? 'unido' : 'unidos'}
+              </p>
+            </div>
+            {selectedClub && (
+              <div className="clubs-twitter-card">
+                <h4><MessageSquare size={16} /> Sobre este club</h4>
+                <p className="clubs-twitter-aside-text">
+                  Creado por <strong>@{selectedClub.owner_username}</strong>
+                </p>
+                <p className="clubs-twitter-aside-text">
+                  {(selectedClub.members || []).length} {(selectedClub.members || []).length === 1 ? 'miembro visible' : 'miembros visibles'}
+                </p>
+                <div className="clubs-twitter-aside-members">
+                  {(selectedClub.members || []).slice(0, 6).map((member) => (
+                    <span key={member.user_id} title={member.username}>
+                      <Avatar url={member.avatar_url} alt={member.username} />
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="clubs-twitter-card">
+              <h4>Reglas del club</h4>
+              <p className="clubs-twitter-aside-text">
+                Respetá a los miembros, compartí recomendaciones y evitá spoilers sin aviso.
+              </p>
+            </div>
+          </aside>
         </div>
       )}
     </div>
