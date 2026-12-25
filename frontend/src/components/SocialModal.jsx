@@ -38,6 +38,7 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
   const [chatFriend, setChatFriend] = useState(null);
   const [inviteFriend, setInviteFriend] = useState(null);
   const [openPartyId, setOpenPartyId] = useState(null);
+  const [activeTab, setActiveTab] = useState('amigos');
   const flashTimerRef = useRef(null);
 
   useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
@@ -172,12 +173,30 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
         onClick={(event) => event.stopPropagation()}
       >
         <div className="social-head">
-          <span className="social-head-title"><Users size={18} /> Amigos</span>
-          {onOpenClubs && (
-            <button type="button" className="social-tab" onClick={onOpenClubs}>
-              <Users size={16} /> Ir a Clubes
-            </button>
-          )}
+          <div className="social-head-left">
+            <span className="social-head-title"><Users size={18} /> Amigos</span>
+            <div className="social-tabs">
+              <button
+                type="button"
+                className={`social-tab ${activeTab === 'amigos' ? 'is-active' : ''}`}
+                aria-pressed={activeTab === 'amigos'}
+                onClick={() => setActiveTab('amigos')}
+              >
+                Amigos
+              </button>
+              <button
+                type="button"
+                className={`social-tab ${activeTab === 'clubes' ? 'is-active' : ''}`}
+                aria-pressed={activeTab === 'clubes'}
+                onClick={() => {
+                  setActiveTab('clubes');
+                  onOpenClubs();
+                }}
+              >
+                Clubes
+              </button>
+            </div>
+          </div>
           <button type="button" className="anime-details-close" onClick={onClose} aria-label="Cerrar">
             <X size={18} />
           </button>

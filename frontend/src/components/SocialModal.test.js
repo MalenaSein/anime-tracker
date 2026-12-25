@@ -76,14 +76,14 @@ test('SocialModal lista amigos y acepta solicitudes', async () => {
   expect(socialAPI.respondFriendRequest).toHaveBeenCalledWith(3, true);
 });
 
-test('SocialModal deriva a la página de clubes sin cargar clubes dentro del modal', async () => {
+test('SocialModal deriva a la página de clubes al tocar la pestaña Clubes', async () => {
   const onOpenClubs = jest.fn();
   mount(<SocialModal show onClose={jest.fn()} onOpenClubs={onOpenClubs} />);
   await flush();
 
   expect(container.textContent).not.toContain('Crear club');
   act(() => {
-    findButton('Ir a Clubes').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    findButton('Clubes').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 
   expect(onOpenClubs).toHaveBeenCalledTimes(1);

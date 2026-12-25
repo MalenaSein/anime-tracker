@@ -67,29 +67,19 @@ test('MobileNav muestra Animes, Social, Calendario y Menú sin Estadísticas', (
   expect(props.onSelectTab).toHaveBeenCalledWith('viendo');
 });
 
-test('MobileNav abre una hoja Social con accesos a Amigos y Clubes', () => {
+test('MobileNav: al tocar Social abre directamente amigos, sin hoja de elección', () => {
   const props = renderNav();
 
   act(() => {
     findButton('Social').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 
-  expect(container.textContent).toContain('Amigos y clubes');
-  expect(container.textContent).toContain('Amigos');
-  expect(container.textContent).toContain('Clubes');
-
-  act(() => {
-    findButton('Amigos').dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  });
+  // No se muestra la hoja de elección Amigos/Clubes
+  expect(container.textContent).not.toContain('Amigos y clubes');
+  expect(container.textContent).not.toContain('Clubes');
+  // Llama directamente a onOpenSocial
   expect(props.onOpenSocial).toHaveBeenCalledTimes(1);
-
-  act(() => {
-    findButton('Social').dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  });
-  act(() => {
-    findButton('Clubes').dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  });
-  expect(props.onOpenClubs).toHaveBeenCalledTimes(1);
+  expect(props.onOpenClubs).not.toHaveBeenCalled();
 });
 
 test('MobileNav: el menú no duplica Amigos/Clubes ni tema/notificaciones y ofrece Configuración', () => {

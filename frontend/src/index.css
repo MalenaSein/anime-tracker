@@ -2049,6 +2049,41 @@ button, a {
   color: var(--text-strong);
 }
 
+.social-head-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-right: auto;
+}
+
+.social-tabs {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.social-tabs .social-tab {
+  border: none;
+  border-radius: 0;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.social-tabs .social-tab.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.social-tabs .social-tab:first-child {
+  border-right: 1px solid var(--border);
+}
+
 .social-head .anime-details-close {
   margin-left: auto;
 }
