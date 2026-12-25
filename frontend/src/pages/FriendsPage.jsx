@@ -63,9 +63,20 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   const [clubPostsLoading, setClubPostsLoading] = useState(false);
   const [clubForPosts, setClubForPosts] = useState(null);
   const [clubForChat, setClubForChat] = useState(null);
+  const [menuOpenFriendId, setMenuOpenFriendId] = useState(null);
   const flashTimerRef = useRef(null);
 
   useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (menuOpenFriendId && !event.target.closest('.wa-friend-actions')) {
+        setMenuOpenFriendId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [menuOpenFriendId]);
 
   const flash = (text) => {
     setMessage(text);
@@ -541,23 +552,41 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                                 {unread > 0 && <span className="wa-unread-badge">{unread}</span>}
                               </div>
                             </div>
-                            <div className="wa-friend-actions">
-                              <button type="button" className="wa-action-btn" title="Menú" onClick={(e) => {
-                                e.stopPropagation();
-                                const action = window.prompt(
-                                  `Opciones con ${friend.username}:\n1. Ver perfil\n2. Ver anime juntos\n3. Eliminar amigo\n\nEscribí el número de la opción:`
-                                );
-                                if (action === '1') {
+                        <div className="wa-friend-actions">
+                          <div className="wa-menu">
+                            <button type="button" className="wa-action-btn" title="Menú" onClick={(e) => {
+                              e.stopPropagation();
+                              setMenuOpenFriendId(menuOpenFriendId === friend.friendship_id ? null : friend.friendship_id);
+                            }}>
+                              <MoreVertical size={18} />
+                            </button>
+                            {menuOpenFriendId === friend.friendship_id && (
+                              <div className="wa-menu-dropdown">
+                                <button type="button" className="wa-menu-item" onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMenuOpenFriendId(null);
                                   setProfileUsername(friend.username);
-                                } else if (action === '2') {
+                                }}>
+                                  <User size={14} /> Ver perfil
+                                </button>
+                                <button type="button" className="wa-menu-item" onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMenuOpenFriendId(null);
                                   setInviteFriend(friend);
-                                } else if (action === '3') {
+                                }}>
+                                  <Clapperboard size={14} /> Ver anime juntos
+                                </button>
+                                <button type="button" className="wa-menu-item wa-menu-item-danger" onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMenuOpenFriendId(null);
                                   handleRemoveFriend(friend);
-                                }
-                              }}>
-                                <MoreVertical size={18} />
-                              </button>
-                            </div>
+                                }}>
+                                  <Trash2 size={14} /> Eliminar amigo
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
                           </li>
                         );
                       })}

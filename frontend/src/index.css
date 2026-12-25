@@ -4707,3 +4707,64 @@ button, a {
 .wa-action-btn.wa-club-chat-btn {
   margin-right: 0.5rem;
 }
+
+/* ============================================
+   MENÚ DESPLEGABLE DE AMIGOS
+   ============================================ */
+.wa-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.wa-menu-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  min-width: 160px;
+  margin-top: 0.4rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  z-index: 1100;
+  padding: 0.4rem 0;
+  animation: dropdownFade 0.15s ease-out;
+}
+
+@keyframes dropdownFade {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wa-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1rem;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.88rem;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.wa-menu-item:hover {
+  background: var(--surface-2);
+}
+
+.wa-menu-item-danger {
+  color: var(--danger);
+}
+
+.wa-menu-item-danger:hover {
+  background: var(--danger-soft);
+}
