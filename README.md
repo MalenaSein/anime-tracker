@@ -53,8 +53,10 @@ npm start
 
 ## Deploy
 
-- **Backend (Render):** definir las variables de `backend/.env.example`. El endpoint
-  `GET /ping` sirve para mantenerlo despierto con UptimeRobot.
+- **Backend (Render):** definir las variables de `backend/.env.example` (incluidas las
+  `STRIPE_*` si se habilitan pagos) y registrar el webhook de Stripe apuntando a
+  `https://<backend>/api/billing/webhook`. El endpoint `GET /ping` sirve para mantenerlo
+  despierto con UptimeRobot.
   - Si el servicio usa la raíz del repo: build `npm install`, start `npm start`.
     El `postinstall` de la raíz instala las dependencias de `backend/`.
   - Si el servicio usa `backend/` como Root Directory: build `npm ci`, start `npm start`.
@@ -116,14 +118,31 @@ Las acciones otorgan XP con tope diario e idempotencia por anime/temporada/episo
 iniciales se desbloquean una sola vez y dan XP extra. Todos estos datos se eliminan
 en cascada al borrar la cuenta.
 
-## Premium y anuncios
+## Premium, pagos y anuncios
 
-La monetización está apagada por defecto (`BILLING_ENABLED=false`, `ADS_ENABLED=false`):
-no hay cobros ni anuncios reales. El backend expone `GET /api/billing/me` (entitlements
-en `/auth/me` y `/api/billing/me`), `GET /api/billing/plans` y un `POST /api/billing/checkout`
-que responde `503 BILLING_DISABLED` sin proveedor configurado. El frontend tiene
-`useEntitlements`, `AdSlot` (no renderiza nada si `adsEnabled` es falso) y una sección
-**Premium** en el perfil con los planes en modo “próximamente”.
+La monetización sigue apagada por defecto (`BILLING_ENABLED=false`, `ADS_ENABLED=false`):
+sin variables configuradas no hay cobros ni anuncios reales y `/api/billing/checkout`
+responde `503 BILLING_DISABLED`. El backend expone `GET /api/billing/me` (entitlements
+también en `/auth/me`), `GET /api/billing/plans`, `POST /api/billing/checkout`,
+`POST /api/billing/portal` y `POST /api/billing/webhook`.
+
+La integración de pagos usa **Stripe Billing** (Checkout + Customer Portal + webhooks):
+
+1. Crear un precio recurrente en Stripe y copiar su ID a `STRIPE_PRICE_PREMIUM`.
+2. Definir `BILLING_ENABLED=true`, `BILLING_PROVIDER=stripe`, `STRIPE_SECRET_KEY`,
+   `STRIPE_WEBHOOK_SECRET` y `PUBLIC_APP_URL` (por ejemplo
+   `https://anime-tracker-yape.onrender.com` para la API o la URL pública usada para volver).
+   Opcionalmente `PREMIUM_PRICE_CENTAVOS` y `PREMIUM_CURRENCY` para el precio visible.
+3. En Stripe Dashboard, registrar el webhook `https://TU-BACKEND/api/billing/webhook`
+   con los eventos `checkout.session.completed`, `customer.subscription.created`,
+   `customer.subscription.updated`, `customer.subscription.deleted` e
+   `invoice.payment_failed`, y habilitar el Customer Portal de facturación.
+4. Verificar en sandbox upgrade, renovación, cancelación al fin del período, pago fallido
+   y reintento de un webhook duplicado (se deduplica en `billing_events`).
+
+El frontend usa `useEntitlements`, abre Stripe Checkout desde el panel **Premium** del perfil
+y permite gestionar/cancelar la suscripción desde el portal. `AdSlot` no renderiza nada
+mientras `adsEnabled` sea falso.
 
 ## Amigos y clubes
 

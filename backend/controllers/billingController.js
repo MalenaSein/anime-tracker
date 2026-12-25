@@ -29,7 +29,28 @@ exports.getPlans = async (req, res) => {
 
 exports.createCheckout = async (req, res) => {
   try {
-    const session = await billingProvider.createCheckoutSession(req.user.id, req.body || {});
+    const plan = req.body?.plan || 'premium';
+    if (plan !== 'premium') {
+      return res.status(400).json({ error: 'Plan inválido', code: 'INVALID_PLAN' });
+    }
+    const entitlements = await getEntitlements(req.user.id);
+    if (entitlements.premium) {
+      return res.status(409).json({ error: 'Ya tenés Premium activo', code: 'ALREADY_PREMIUM' });
+    }
+    const session = await billingProvider.createCheckoutSession(req.user.id, {
+      plan,
+      email: req.user.email
+    });
+    res.json(session);
+  } catch (error) {
+    const status = error.statusCode || 503;
+    res.status(status).json({ error: error.message, code: error.code || 'BILLING_ERROR' });
+  }
+};
+
+exports.createPortal = async (req, res) => {
+  try {
+    const session = await billingProvider.createPortalSession(req.user.id);
     res.json(session);
   } catch (error) {
     const status = error.statusCode || 503;

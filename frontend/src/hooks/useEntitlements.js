@@ -21,24 +21,25 @@ const useEntitlements = () => {
   const [entitlements, setEntitlements] = useState(DEFAULT_ENTITLEMENTS);
   const [loading, setLoading] = useState(true);
 
+  const refresh = async () => {
+    try {
+      const data = await billingAPI.me();
+      const next = { ...DEFAULT_ENTITLEMENTS, ...data };
+      setEntitlements(next);
+      return next;
+    } catch {
+      // Si falla, se mantienen los defaults (gratis, sin anuncios).
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    let cancelled = false;
-
-    billingAPI.me()
-      .then((data) => {
-        if (!cancelled) setEntitlements({ ...DEFAULT_ENTITLEMENTS, ...data });
-      })
-      .catch(() => {
-        // Si falla, se mantienen los defaults (gratis, sin anuncios).
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => { cancelled = true; };
+    refresh();
   }, []);
 
-  return { entitlements, loading };
+  return { entitlements, loading, refresh };
 };
 
 export default useEntitlements;

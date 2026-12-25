@@ -1,19 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { X, Crown, Check } from 'lucide-react';
+import { X, Crown, Check, Loader2, ExternalLink } from 'lucide-react';
 import { billingAPI } from '../services/api';
 import useEntitlements from '../hooks/useEntitlements';
 
 const formatPrice = (plan) => {
-  if (!plan.precio_centavos) return 'Gratis';
+  if (!plan.precio_centavos) {
+    return plan.code === 'premium' ? 'Precio en checkout' : 'Gratis';
+  }
   return `${(plan.precio_centavos / 100).toFixed(2)} ${plan.moneda}`;
 };
 
 const PremiumModal = ({ onClose }) => {
-  const { entitlements } = useEntitlements();
+  const { entitlements, refresh } = useEntitlements();
   const [plans, setPlans] = useState([]);
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [processing, setProcessing] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -31,6 +34,49 @@ const PremiumModal = ({ onClose }) => {
       });
     return () => { cancelled = true; };
   }, []);
+
+  const handleCheckout = async () => {
+    setError('');
+    setProcessing('checkout');
+    try {
+      const session = await billingAPI.checkout('premium');
+      if (session?.url) {
+        window.location.href = session.url;
+      } else {
+        setError('El servidor no devolvió una URL de pago');
+      }
+    } catch (err) {
+      setError(err.message || 'No se pudo iniciar el pago');
+    } finally {
+      setProcessing('');
+    }
+  };
+
+  const handlePortal = async () => {
+    setError('');
+    setProcessing('portal');
+    try {
+      const session = await billingAPI.portal();
+      if (session?.url) {
+        window.location.href = session.url;
+      } else {
+        setError('El servidor no devolvió una URL del portal');
+      }
+    } catch (err) {
+      setError(err.message || 'No se pudo abrir la gestión de la suscripción');
+    } finally {
+      setProcessing('');
+    }
+  };
+
+  const handleRefresh = async () => {
+    setError('');
+    setProcessing('refresh');
+    await refresh();
+    setProcessing('');
+  };
+
+  const premiumPlan = plans.find((plan) => plan.code === 'premium');
 
   return (
     <>
@@ -55,10 +101,15 @@ const PremiumModal = ({ onClose }) => {
       }}>
         Plan actual: <strong>{entitlements.planName}</strong>
         {entitlements.premium ? ' · Premium activo' : ''}
+        {entitlements.expiresAt && (
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-subtle)', marginTop: '0.2rem' }}>
+            Próximo período: {new Date(entitlements.expiresAt).toLocaleDateString('es-AR')}
+          </div>
+        )}
       </div>
 
       {error && (
-        <div style={{ color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '0.75rem' }}>{error}</div>
+        <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '0.75rem' }}>{error}</div>
       )}
       {loading ? (
         <div style={{ color: 'var(--text-subtle)', fontSize: '0.85rem' }}>Cargando planes...</div>
@@ -91,19 +142,59 @@ const PremiumModal = ({ onClose }) => {
         ))}
       </ul>
 
-      <button
-        type="button"
-        disabled
-        style={{
-          width: '100%', padding: '0.75rem', borderRadius: '0.5rem',
-          border: 'none', background: 'var(--border-strong)', color: 'var(--text-subtle)',
-          cursor: 'not-allowed', fontWeight: 600
-        }}
-      >
-        {billingEnabled ? 'Checkout no configurado' : 'Pagos próximamente'}
-      </button>
+      {entitlements.premium ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <button
+            type="button"
+            onClick={handlePortal}
+            disabled={!billingEnabled || processing === 'portal'}
+            style={{
+              width: '100%', padding: '0.75rem', borderRadius: '0.5rem',
+              border: 'none', background: !billingEnabled ? 'var(--border-strong)' : 'var(--primary)',
+              color: !billingEnabled ? 'var(--text-subtle)' : 'var(--on-primary)',
+              cursor: !billingEnabled ? 'not-allowed' : 'pointer', fontWeight: 600,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem'
+            }}
+          >
+            {processing === 'portal' ? <Loader2 size={16} /> : <ExternalLink size={16} />}
+            Gestionar suscripción
+          </button>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={processing === 'refresh'}
+            style={{
+              width: '100%', padding: '0.55rem', borderRadius: '0.5rem',
+              border: '1px solid var(--border)', background: 'var(--surface-2)',
+              color: 'var(--text)', cursor: 'pointer', fontSize: '0.8rem'
+            }}
+          >
+            Actualizar estado
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={handleCheckout}
+          disabled={!billingEnabled || processing === 'checkout'}
+          style={{
+            width: '100%', padding: '0.75rem', borderRadius: '0.5rem',
+            border: 'none', background: billingEnabled ? 'var(--primary)' : 'var(--border-strong)',
+            color: billingEnabled ? 'var(--on-primary)' : 'var(--text-subtle)',
+            cursor: billingEnabled ? 'pointer' : 'not-allowed', fontWeight: 600,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem'
+          }}
+        >
+          {processing === 'checkout' && <Loader2 size={16} />}
+          {billingEnabled
+            ? `Suscribirme${premiumPlan && premiumPlan.precio_centavos ? ` · ${formatPrice(premiumPlan)}` : ''}`
+            : 'Pagos próximamente'}
+        </button>
+      )}
       <p style={{ fontSize: '0.75rem', color: 'var(--text-subtle)', margin: '0.5rem 0 0', textAlign: 'center' }}>
-        Los pagos están deshabilitados por ahora. Las funciones básicas siguen siendo gratis.
+        {billingEnabled
+          ? 'El pago se procesa de forma segura con Stripe. Podés cancelar desde el portal de suscripción.'
+          : 'Los pagos están deshabilitados por ahora. Las funciones básicas siguen siendo gratis.'}
       </p>
     </>
   );

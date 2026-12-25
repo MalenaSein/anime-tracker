@@ -401,11 +401,22 @@ async function initDatabase() {
       console.log('✅ Tabla "plans" verificada');
     }
 
+    const premiumPriceCentavos = Number.parseInt(process.env.PREMIUM_PRICE_CENTAVOS || '0', 10);
+    const premiumCurrency = (process.env.PREMIUM_CURRENCY || 'ARS').trim().toUpperCase().slice(0, 10);
+    const safePremiumPrice = Number.isInteger(premiumPriceCentavos) && premiumPriceCentavos >= 0
+      ? premiumPriceCentavos
+      : 0;
+
     await db.query(`
-      INSERT IGNORE INTO plans (code, nombre, descripcion, precio_centavos, moneda, periodo) VALUES
+      INSERT INTO plans (code, nombre, descripcion, precio_centavos, moneda, periodo) VALUES
         ('free', 'Gratis', 'Funciones básicas y exportación de tu lista', 0, 'ARS', 'monthly'),
-        ('premium', 'Premium', 'Sin anuncios y funciones extras (pago próximamente)', 0, 'ARS', 'monthly')
-    `);
+        ('premium', 'Premium', 'Sin anuncios y funciones extras', ?, ?, 'monthly')
+      ON DUPLICATE KEY UPDATE
+        nombre = VALUES(nombre),
+        descripcion = VALUES(descripcion),
+        precio_centavos = VALUES(precio_centavos),
+        moneda = VALUES(moneda)
+    `, [safePremiumPrice, premiumCurrency]);
 
     if (!tableExists('subscriptions')) {
       await db.query(`
@@ -416,6 +427,7 @@ async function initDatabase() {
           status ENUM('active', 'trialing', 'past_due', 'canceled') NOT NULL DEFAULT 'active',
           provider VARCHAR(30) NULL,
           provider_subscription_id VARCHAR(255) NULL,
+          provider_customer_id VARCHAR(255) NULL,
           current_period_end DATETIME NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -426,6 +438,15 @@ async function initDatabase() {
       `);
       console.log('✅ Tabla "subscriptions" creada');
     } else {
+      const [subColumns] = await db.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'subscriptions'
+          AND COLUMN_NAME IN ('provider_customer_id')
+      `);
+      if (!subColumns.some(col => col.COLUMN_NAME === 'provider_customer_id')) {
+        await db.query(`ALTER TABLE subscriptions ADD COLUMN provider_customer_id VARCHAR(255) NULL AFTER provider_subscription_id`);
+        console.log('✅ Columna provider_customer_id agregada a subscriptions');
+      }
       console.log('✅ Tabla "subscriptions" verificada');
     }
 

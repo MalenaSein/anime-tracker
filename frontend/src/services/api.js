@@ -218,6 +218,10 @@ export const billingAPI = {
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify({ plan })
+  }),
+
+  portal: () => jsonRequest('/billing/portal', {
+    method: 'POST'
   })
 };
 
