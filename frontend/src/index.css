@@ -4103,3 +4103,422 @@ button, a {
     max-height: 9rem;
   }
 }
+
+/* ============================================
+   FRIENDS PAGE - WHATSAPP STYLE
+   ============================================ */
+.friends-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 0.85rem 0 0.85rem;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--surface);
+}
+
+.wa-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.wa-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  padding: 0.45rem 0.75rem;
+  min-width: 0;
+}
+
+.wa-search-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.88rem;
+  outline: none;
+  min-width: 0;
+}
+
+.wa-search-clear {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.2rem;
+}
+
+.wa-new-club {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wa-new-club:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.wa-create-club-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem;
+  margin: 0.85rem;
+}
+
+.wa-create-club-card h3 {
+  margin: 0 0 0.9rem 0;
+  font-size: 1rem;
+  color: var(--text-strong);
+}
+
+.wa-create-club-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.wa-create-input,
+.wa-create-textarea {
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.9rem;
+  outline: none;
+  resize: vertical;
+}
+
+.wa-create-textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.wa-create-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.3rem;
+}
+
+.wa-create-cancel {
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wa-create-cancel:hover {
+  background: var(--surface-2);
+}
+
+.wa-create-save {
+  padding: 0.55rem 1rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wa-create-save:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.wa-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.wa-section h4 {
+  margin: 0.85rem 0.85rem 0.4rem 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.wa-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--border);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.wa-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wa-club-avatar {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.wa-club-initials {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.wa-friend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+}
+
+.wa-friend-item:hover {
+  background: var(--surface-2);
+}
+
+.wa-friend-unread {
+  background: var(--danger-soft);
+  border-left: 3px solid var(--danger);
+}
+
+.wa-friend-left {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-friend-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-friend-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-finder-preview {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-friend-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.wa-friend-time {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.wa-unread-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--on-primary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wa-friend-actions {
+  display: flex;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.wa-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.wa-action-btn:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.wa-action-delete {
+  color: var(--text-muted);
+}
+
+.wa-action-delete:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.wa-user-item,
+.wa-request-item,
+.wa-club-item {
+  padding: 0.65rem 0.85rem;
+}
+
+.wa-user-item .social-actions,
+.wa-request-item .social-actions {
+  gap: 0.5rem;
+}
+
+.wa-search-results,
+.wa-requests-list,
+.wa-friends-list,
+.wa-clubs-list {
+  gap: 0;
+}
+
+.wa-search-results .social-item,
+.wa-requests-list .social-item,
+.wa-friends-list .social-item,
+.wa-clubs-list .social-item {
+  border: none;
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+}
+
+.wa-club-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+}
+
+.wa-club-item:hover {
+  background: var(--surface-2);
+}
+
+.wa-club-joined {
+  background: var(--primary-soft);
+}
+
+.wa-club-left {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-club-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-club-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-club-preview {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-club-meta {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.wa-club-joined-badge,
+.wa-club-time {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.wa-club-joined-badge {
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+}
+
+.wa-club-time {
+  color: var(--text-muted);
+}
+
+.wa-club-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.wa-club-join-btn,
+.wa-club-leave-btn {
+  font-size: 0.8rem;
+  padding: 0.4rem 0.8rem;
+}
+
+.social-note {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.social-item-unread {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
