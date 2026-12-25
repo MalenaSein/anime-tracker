@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  X, Users, UserPlus, Check, Search, Trash2, Loader2, User, MessageCircle, Clapperboard
+  X, Users, UserPlus, Check, Search, Trash2, Loader2, User, MessageCircle, Clapperboard, MessageSquare
 } from 'lucide-react';
-import { socialAPI } from '../services/api';
+import { socialAPI, clubAPI } from '../services/api';
 import PublicProfileModal from '../components/PublicProfileModal';
 import DirectChatModal from '../components/DirectChatModal';
 import WatchPartyModal from '../components/WatchPartyModal';
@@ -23,14 +23,20 @@ const Avatar = ({ url, alt }) => (
   </span>
 );
 
-const FriendsPage = ({ user, onBack, onOpenClubs }) => {
+const FriendsPage = ({ user, onBack }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [friendsData, setFriendsData] = useState(EMPTY_FRIENDS);
+  const [clubs, setClubs] = useState([]);
+  const [clubsHasMore, setClubsHasMore] = useState(false);
+  const [clubsLoadingMore, setClubsLoadingMore] = useState(false);
+  const [clubsOffset, setClubsOffset] = useState(0);
   const [userQuery, setUserQuery] = useState('');
   const [userResults, setUserResults] = useState([]);
+  const [clubQuery, setClubQuery] = useState('');
   const [searchingUsers, setSearchingUsers] = useState(false);
+  const [searchingClubs, setSearchingClubs] = useState(false);
   const [busyKey, setBusyKey] = useState('');
   const [profileUsername, setProfileUsername] = useState('');
   const [threads, setThreads] = useState([]);
@@ -54,11 +60,30 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     setFriendsData(data);
   };
 
+  const loadClubs = async (append = false) => {
+    try {
+      const data = await clubAPI.getAll(clubQuery, { limit: 20, offset: append ? clubsOffset : 0 });
+      if (append) {
+        setClubs((previous) => [...previous, ...data.clubs]);
+        setClubsOffset(data.nextOffset);
+      } else {
+        setClubs(data.clubs);
+        setClubsOffset(data.nextOffset);
+      }
+      setClubsHasMore(data.hasMore);
+    } catch (err) {
+      if (!append) setError(err.message || 'No se pudo cargar los clubes');
+    }
+  };
+
   useEffect(() => {
     setError('');
     setMessage('');
     setUserResults([]);
     setUserQuery('');
+    setClubs([]);
+    setClubsOffset(0);
+    setClubQuery('');
 
     let cancelled = false;
     const load = async () => {
@@ -73,6 +98,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
         setFriendsData(friends);
         setThreads(threadsData.threads || []);
         setParties(partiesData.parties || []);
+        if (activeTab === 'clubes') {
+          await loadClubs();
+        }
       } catch (err) {
         if (!cancelled) setError(err.message || 'No se pudo cargar la comunidad');
       } finally {
@@ -81,7 +109,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     };
     load();
     return () => { cancelled = true; };
-  }, []);
+  }, [activeTab]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -107,6 +135,27 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
       setError(err.message || 'No se pudo buscar usuarios');
     } finally {
       setSearchingUsers(false);
+    }
+  };
+
+  const handleSearchClubs = async (event) => {
+    event.preventDefault();
+    setError('');
+    const query = clubQuery.trim();
+    if (query.length < 2) {
+      setError('Ingresá al menos 2 caracteres para buscar clubes');
+      return;
+    }
+    setSearchingClubs(true);
+    try {
+      const data = await clubAPI.getAll(query, { limit: 20, offset: 0 });
+      setClubs(data.clubs);
+      setClubsOffset(data.nextOffset);
+      setClubsHasMore(data.hasMore);
+    } catch (err) {
+      setError(err.message || 'No se pudo buscar clubes');
+    } finally {
+      setSearchingClubs(false);
     }
   };
 
@@ -158,6 +207,46 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     }
   };
 
+  const handleJoinClub = async (club) => {
+    setBusyKey(`club-${club.id}`);
+    try {
+      await clubAPI.join(club.id);
+      flash(`Te uniste a ${club.name}`);
+      setClubs((previous) => previous.map((c) => c.id === club.id ? { ...c, joined: true } : c));
+    } catch (err) {
+      setError(err.message || 'No se pudo unir al club');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const handleLeaveClub = async (club) => {
+    if (!window.confirm(`¿Salir del club ${club.name}?`)) return;
+    setBusyKey(`club-${club.id}`);
+    try {
+      await clubAPI.leave(club.id);
+      flash(`Saliste de ${club.name}`);
+      setClubs((previous) => previous.map((c) => c.id === club.id ? { ...c, joined: false } : c));
+    } catch (err) {
+      setError(err.message || 'No se pudo salir del club');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const unreadByFriend = React.useMemo(() => {
+    const map = {};
+    (threads || []).forEach((t) => { map[t.friend_id] = t.unread || 0; });
+    return map;
+  }, [threads]);
+
+  const friendsWithUnread = React.useMemo(() => {
+    return (friendsData.friends || []).map((friend) => ({
+      ...friend,
+      unread: unreadByFriend[friend.user_id] || 0
+    })).sort((a, b) => (b.unread || 0) - (a.unread || 0) || a.username.localeCompare(b.username));
+  }, [friendsData.friends, unreadByFriend]);
+
   return (
     <div className="friends-page">
       <div className="friends-head">
@@ -174,10 +263,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
             type="button"
             className={`nav-tab ${activeTab === 'clubes' ? 'nav-tab-active' : ''}`}
             aria-pressed={activeTab === 'clubes'}
-            onClick={() => {
-              setActiveTab('clubes');
-              onOpenClubs();
-            }}
+            onClick={() => setActiveTab('clubes')}
           >
             Clubes
           </button>
@@ -190,9 +276,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
 
         {loading ? (
           <div className="anime-details-loading">
-            <Loader2 size={20} className="spin" /> Cargando amigos...
+            <Loader2 size={20} className="spin" /> Cargando...
           </div>
-        ) : (
+        ) : activeTab === 'amigos' ? (
           <>
             <section className="social-section">
               <h4><Search size={16} /> Buscar personas</h4>
@@ -266,38 +352,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
               </section>
             )}
 
-            {threads.length > 0 && (
-              <section className="social-section">
-                <h4><MessageCircle size={16} /> Mensajes</h4>
-                <ul className="social-list">
-                  {threads.map((thread) => (
-                    <li key={thread.friend_id} className="social-item">
-                      <div className="social-user">
-                        <Avatar url={thread.avatar_url} alt={thread.username} />
-                        <span>
-                          {thread.username}
-                          {thread.unread > 0 && <span className="social-unread">{thread.unread}</span>}
-                        </span>
-                      </div>
-                      <div className="social-actions">
-                        <button
-                          type="button"
-                          className="btn-details-primary"
-                          onClick={() => setChatFriend({
-                            user_id: thread.friend_id,
-                            username: thread.username,
-                            avatar_url: thread.avatar_url
-                          })}
-                        >
-                          <MessageCircle size={14} /> Abrir
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
             {friendsData.incoming.length > 0 && (
               <section className="social-section">
                 <h4><UserPlus size={16} /> Solicitudes recibidas</h4>
@@ -341,49 +395,55 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
 
             <section className="social-section">
               <h4><Users size={16} /> Tus amigos ({friendsData.friendsCount})</h4>
-              {friendsData.friends.length === 0 ? (
+              {friendsWithUnread.length === 0 ? (
                 <p className="anime-details-empty">Todavía no tenés amigos. Buscá a alguien por su nombre de usuario.</p>
               ) : (
                 <ul className="social-list">
-                  {friendsData.friends.map((friend) => (
-                    <li key={friend.friendship_id} className="social-item">
-                      <div className="social-user">
-                        <Avatar url={friend.avatar_url} alt={friend.username} />
-                        <span>{friend.username}</span>
-                      </div>
-                      <div className="social-actions">
-                        <button
-                          type="button"
-                          className="social-tab"
-                          onClick={() => setProfileUsername(friend.username)}
-                        >
-                          Perfil
-                        </button>
-                        <button
-                          type="button"
-                          className="social-tab"
-                          onClick={() => setChatFriend(friend)}
-                        >
-                          <MessageCircle size={14} /> Mensaje
-                        </button>
-                        <button
-                          type="button"
-                          className="social-tab"
-                          onClick={() => setInviteFriend(friend)}
-                        >
-                          <Clapperboard size={14} /> Ver juntos
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-details-danger"
-                          onClick={() => handleRemoveFriend(friend)}
-                          disabled={busyKey === `friend-${friend.user_id}`}
-                        >
-                          <Trash2 size={14} /> Eliminar
-                        </button>
-                      </div>
-                    </li>
-                  ))}
+                  {friendsWithUnread.map((friend) => {
+                    const unread = friend.unread || 0;
+                    return (
+                      <li key={friend.friendship_id} className={`social-item ${unread > 0 ? 'social-item-unread' : ''}`}>
+                        <div className="social-user">
+                          <Avatar url={friend.avatar_url} alt={friend.username} />
+                          <span>
+                            {friend.username}
+                            {unread > 0 && <span className="social-unread">{unread}</span>}
+                          </span>
+                        </div>
+                        <div className="social-actions">
+                          <button
+                            type="button"
+                            className="social-tab"
+                            onClick={() => setProfileUsername(friend.username)}
+                          >
+                            Perfil
+                          </button>
+                          <button
+                            type="button"
+                            className="social-tab"
+                            onClick={() => setChatFriend(friend)}
+                          >
+                            <MessageCircle size={14} /> Mensaje
+                          </button>
+                          <button
+                            type="button"
+                            className="social-tab"
+                            onClick={() => setInviteFriend(friend)}
+                          >
+                            <Clapperboard size={14} /> Ver juntos
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-details-danger"
+                            onClick={() => handleRemoveFriend(friend)}
+                            disabled={busyKey === `friend-${friend.user_id}`}
+                          >
+                            <Trash2 size={14} /> Eliminar
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
@@ -420,6 +480,86 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                 </ul>
               </section>
             )}
+          </>
+        ) : (
+          <>
+            <section className="social-section">
+              <h4><MessageSquare size={16} /> Buscar clubes</h4>
+              <form className="social-inline-form" onSubmit={handleSearchClubs}>
+                <input
+                  type="text"
+                  value={clubQuery}
+                  onChange={(event) => setClubQuery(event.target.value)}
+                  className="anime-details-input"
+                  placeholder="Nombre del club"
+                  aria-label="Buscar clubes"
+                />
+                <button type="submit" className="btn-details-primary" disabled={searchingClubs}>
+                  <Search size={14} /> {searchingClubs ? 'Buscando...' : 'Buscar'}
+                </button>
+              </form>
+            </section>
+
+            <section className="social-section">
+              <h4><Users size={16} /> Clubes ({clubs.length})</h4>
+              {clubs.length === 0 ? (
+                <p className="anime-details-empty">No hay clubes. Creá uno o buscá uno por su nombre.</p>
+              ) : (
+                <ul className="social-list">
+                  {clubs.map((club) => (
+                    <li key={club.id} className="social-item">
+                      <div className="social-user">
+                        <span className="social-avatar"><MessageSquare size={16} /></span>
+                        <span>
+                          {club.name}
+                          {club.joined && <span className="social-note">Únido</span>}
+                        </span>
+                      </div>
+                      <div className="social-actions">
+                        <button
+                          type="button"
+                          className="social-tab"
+                          onClick={() => setProfileUsername(club.owner_username || '')}
+                        >
+                          Dueño: {club.owner_username}
+                        </button>
+                        {club.joined ? (
+                          <button
+                            type="button"
+                            className="btn-details-secondary"
+                            onClick={() => handleLeaveClub(club)}
+                            disabled={busyKey === `club-${club.id}`}
+                          >
+                            Salir
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-details-primary"
+                            onClick={() => handleJoinClub(club)}
+                            disabled={busyKey === `club-${club.id}`}
+                          >
+                            Unirme
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {clubsHasMore && !clubsLoadingMore && (
+                <button
+                  type="button"
+                  className="btn-details-primary"
+                  onClick={() => {
+                    setClubsLoadingMore(true);
+                    loadClubs(true).finally(() => setClubsLoadingMore(false));
+                  }}
+                >
+                  Cargar más clubes
+                </button>
+              )}
+            </section>
           </>
         )}
       </div>

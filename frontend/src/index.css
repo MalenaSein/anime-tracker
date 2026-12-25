@@ -2107,9 +2107,7 @@ button, a {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.75rem 0.85rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  padding: 0.75rem 0.85rem 0 0.85rem;
   position: sticky;
   top: 0;
   z-index: 5;
@@ -2176,6 +2174,11 @@ button, a {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-2);
+}
+
+.social-item-unread {
+  border-color: var(--danger);
+  background: var(--danger-soft);
 }
 
 .social-user {
