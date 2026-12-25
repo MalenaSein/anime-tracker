@@ -45,6 +45,9 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
   const [selectedClub, setSelectedClub] = useState(null);
   const [clubTab, setClubTab] = useState('posts');
   const [clubPosts, setClubPosts] = useState([]);
+  const [clubPostsHasMore, setClubPostsHasMore] = useState(false);
+  const [clubPostsNextCursor, setClubPostsNextCursor] = useState(null);
+  const [clubPostsLoadingMore, setClubPostsLoadingMore] = useState(false);
   const [clubMessages, setClubMessages] = useState([]);
   const [postContent, setPostContent] = useState('');
   const [chatContent, setChatContent] = useState('');
@@ -89,14 +92,30 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
     setLoadingFeed(true);
     try {
       const [postsData, messagesData] = await Promise.all([
-        clubAPI.getPosts(clubId),
-        clubAPI.getMessages(clubId)
+        clubAPI.getPosts(clubId, { limit: 30, before: clubPostsNextCursor }),
+        clubAPI.getMessages(clubId, { limit: 50 })
       ]);
       if (requestId !== clubRequestRef.current) return;
       setClubPosts(postsData?.posts || []);
+      setClubPostsHasMore(Boolean(postsData?.hasMore));
+      setClubPostsNextCursor(postsData?.nextCursor || null);
       applyMessages(messagesData?.messages || []);
     } finally {
       if (requestId === clubRequestRef.current) setLoadingFeed(false);
+    }
+  };
+
+  const loadMorePosts = async () => {
+    if (!clubPostsNextCursor || clubPostsLoadingMore) return;
+    setClubPostsLoadingMore(true);
+    try {
+      const data = await clubAPI.getPosts(selectedClub.id, { limit: 30, before: clubPostsNextCursor });
+      if (!data) return;
+      setClubPosts((previous) => [...previous, ...(data.posts || [])]);
+      setClubPostsHasMore(Boolean(data.hasMore));
+      setClubPostsNextCursor(data.nextCursor || null);
+    } finally {
+      setClubPostsLoadingMore(false);
     }
   };
 
@@ -753,7 +772,7 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                             <strong>Todavía no hay publicaciones</strong>
                             <span>Escribí la primera para iniciar la conversación.</span>
                           </div>
-                        ) : (
+                        ) : (<>
                           <ul className="clubs-twitter-feed">
                             {clubPosts.map((post) => (
                               <li key={post.id} className="clubs-twitter-post">
@@ -781,7 +800,16 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                               </li>
                             ))}
                           </ul>
-                        )}
+                          {clubPostsHasMore && !clubPostsLoadingMore && (
+                            <button
+                              type="button"
+                              className="btn-details-primary"
+                              onClick={loadMorePosts}
+                            >
+                              Cargar más publicaciones
+                            </button>
+                          )}
+                        </>)}
                       </>
                     ) : clubTab === 'chat' ? (
                       <>

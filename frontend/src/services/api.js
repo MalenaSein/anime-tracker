@@ -366,7 +366,13 @@ export const clubAPI = {
 
   remove: (id) => jsonRequest(`/clubs/${id}`, { method: 'DELETE' }),
 
-  getPosts: (id) => jsonRequest(`/clubs/${id}/posts`),
+  getPosts: (id, { limit, before } = {}) => {
+    const params = new URLSearchParams();
+    if (limit) params.set('limit', String(limit));
+    if (before) params.set('before', String(before));
+    const query = params.toString();
+    return jsonRequest(`/clubs/${id}/posts${query ? `?${query}` : ''}`);
+  },
 
   createPost: (id, content) => jsonRequest(`/clubs/${id}/posts`, {
     method: 'POST',
@@ -376,7 +382,13 @@ export const clubAPI = {
 
   deletePost: (id, postId) => jsonRequest(`/clubs/${id}/posts/${postId}`, { method: 'DELETE' }),
 
-  getMessages: (id) => jsonRequest(`/clubs/${id}/messages`),
+  getMessages: (id, { limit, before } = {}) => {
+    const params = new URLSearchParams();
+    if (limit) params.set('limit', String(limit));
+    if (before) params.set('before', String(before));
+    const query = params.toString();
+    return jsonRequest(`/clubs/${id}/messages${query ? `?${query}` : ''}`);
+  },
 
   createMessage: (id, content) => jsonRequest(`/clubs/${id}/messages`, {
     method: 'POST',

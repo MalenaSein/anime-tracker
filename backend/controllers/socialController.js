@@ -587,19 +587,35 @@ exports.getClubPosts = async (req, res) => {
       return res.status(403).json({ error: 'Tenés que unirte al club para ver las publicaciones' });
     }
 
-    const [rows] = await db.query(
-      `SELECT p.id, p.club_id, p.user_id, p.content, p.created_at,
+    const query = req.query || {};
+    const limitRaw = toInteger(query.limit);
+    const limit = limitRaw !== null && limitRaw > 0 && limitRaw <= 50 ? limitRaw : 30;
+    const before = toInteger(query.before);
+
+    const params = [clubId];
+    let sql = `SELECT p.id, p.club_id, p.user_id, p.content, p.created_at,
               u.username, pr.avatar_url
        FROM club_posts p
        JOIN usuarios u ON u.id = p.user_id
        LEFT JOIN user_profiles pr ON pr.user_id = p.user_id
-       WHERE p.club_id = ?
-       ORDER BY p.id DESC
-       LIMIT 100`,
-      [clubId]
-    );
+       WHERE p.club_id = ?`;
 
-    res.json({ posts: rows.map((row) => mapClubContent(row, req.user.id, access)) });
+    if (before !== null && before > 0) {
+      sql += ' AND p.id < ?';
+      params.push(before);
+    }
+
+    sql += ` ORDER BY p.id DESC LIMIT ${limit + 1}`;
+    const [rows] = await db.query(sql, params);
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+
+    res.json({
+      posts: page.map((row) => mapClubContent(row, req.user.id, access)),
+      hasMore,
+      nextCursor: hasMore ? page[page.length - 1].id : null
+    });
   } catch (error) {
     logger.error('❌ Error obteniendo publicaciones del club:', error);
     return sendDbErrorOr500(res, error);
@@ -693,20 +709,34 @@ exports.getClubMessages = async (req, res) => {
       return res.status(403).json({ error: 'Tenés que unirte al club para ver el chat' });
     }
 
-    const [rows] = await db.query(
-      `SELECT m.id, m.club_id, m.user_id, m.content, m.created_at,
-              u.username, pr.avatar_url
-       FROM club_messages m
-       JOIN usuarios u ON u.id = m.user_id
-       LEFT JOIN user_profiles pr ON pr.user_id = m.user_id
-       WHERE m.club_id = ?
-       ORDER BY m.id DESC
-       LIMIT 100`,
-      [clubId]
-    );
+    const query = req.query || {};
+    const limitRaw = toInteger(query.limit);
+    const limit = limitRaw !== null && limitRaw > 0 && limitRaw <= 50 ? limitRaw : 50;
+    const before = toInteger(query.before);
+
+    const params = [clubId];
+    let sql = `SELECT m.id, m.club_id, m.user_id, m.content, m.created_at,
+            u.username, pr.avatar_url
+     FROM club_messages m
+     JOIN usuarios u ON u.id = m.user_id
+     LEFT JOIN user_profiles pr ON pr.user_id = m.user_id
+     WHERE m.club_id = ?`;
+
+    if (before !== null && before > 0) {
+      sql += ' AND m.id < ?';
+      params.push(before);
+    }
+
+    sql += ` ORDER BY m.id DESC LIMIT ${limit + 1}`;
+    const [rows] = await db.query(sql, params);
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
 
     res.json({
-      messages: rows.reverse().map((row) => mapClubContent(row, req.user.id, access))
+      messages: page.reverse().map((row) => mapClubContent(row, req.user.id, access)),
+      hasMore,
+      nextCursor: hasMore ? page[page.length - 1].id : null
     });
   } catch (error) {
     logger.error('❌ Error obteniendo chat del club:', error);
