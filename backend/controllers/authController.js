@@ -12,7 +12,7 @@ const { getEntitlements } = require('../services/entitlements');
 const signToken = (user) => {
   if (!process.env.JWT_SECRET) return null;
   return jwt.sign(
-    { id: user.id, username: user.username },
+    { id: user.id, username: user.username, email: user.email || null },
     process.env.JWT_SECRET,
     { expiresIn: '7d' }
   );

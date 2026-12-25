@@ -11,8 +11,8 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 | Ítem | Estado |
 | --- | --- |
-| Tests backend | **96/96 pasan** (`npm --prefix backend test`) |
-| Tests frontend | **24/24 pasan**, 10 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
+| Tests backend | **109/109 pasan** (`npm --prefix backend test`) |
+| Tests frontend | **24/24 pasan**, 9 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
 | Build local | OK — `main.122691c7.js` + `main.46c47b98.css` |
 | Build en CI | OK — `main.e6545d2e.js` + `main.46c47b98.css` |
 | GitHub Pages | Sirve `main.e6545d2e.js` del commit `bf49a1af` |
@@ -59,26 +59,51 @@ Se incorporaron al repositorio junto con las Fases A y B. `imports/animes-import
 
 ---
 
+## 1.2 Estado de ejecución (Fases C y D completadas)
+
+### Fase C — Pagos e idempotencia ✅ (código)
+
+1. **Idempotencia de suscripciones** — `subscriptions` ahora tiene `UNIQUE (provider, provider_subscription_id)` (`backend/initDatabase.js`) y el upsert de ambos proveedores es un `INSERT ... ON DUPLICATE KEY UPDATE` atómico que **no reasigna `user_id`** (`mercadoPagoProvider.js`, `stripeProvider.js`).
+2. **Validación de `external_reference`** — antes de insertar se valida que el usuario exista (`SELECT id FROM usuarios`); si no, se registra el evento y se omite la suscripción (evita `ER_NO_REFERENCED_ROW` → 503 → reintentos de MP).
+3. **Firma de Mercado Pago** — el `data.id` firmado ya no cae en `query.id` (id de notificación), evitando fallos de verificación.
+4. **Pago único** — `payment`/`merchant_order` se registran en `billing_events` (auditoría) pero no se transforman en entitlements.
+5. **Pendiente operativo:** prueba E2E en sandbox de MP y definición de precios/trial/reembolsos/términos (Fase E).
+
+### Fase D — Seguridad e infraestructura ✅ (código)
+
+1. **`/health` endurecido** — solo expone `status`, `commit`, `uptime`, `db.ready`/`db.initializing`; ya no filtra `missingEnv`, `lastError` (con `DB_HOST`), `attempts` ni `lastAttemptAt` (`backend/server.js`).
+2. **Rate limits específicos** — `/api/animes/import` (20/15 min), `/api/animes/refresh-covers` (10/15 min) y `/api/billing/webhook` (120/min) además del límite global.
+3. **Idempotencia del scheduler push** — nueva tabla `schedule_notifications` con `UNIQUE (schedule_id, scheduled_for)`; cada ocurrencia se **reclama antes de enviar**, de modo que reinicios o múltiples instancias no reenvían. Se agregó guard de solapamiento (`isRunning`) (`backend/jobs/notificationScheduler.js`).
+4. **Suscripciones push por usuario** — la unicidad pasa de `endpoint` global a `(user_id, endpoint)`; se valida el endpoint (https, ≤500 chars) y el upsert ya no reasigna `user_id` (`pushNotificationService.js`, `initDatabase.js`, `pushRoutes.js`).
+5. **Privacidad de clubes** — `GET /api/clubs/:id` solo devuelve la lista de miembros si el solicitante pertenece al club; al resto le responde `members: []` + `membersRestricted: true` (`socialController.getClub`).
+6. **`email` en auth legacy** — el JWT legacy y el `authMiddleware` ahora incluyen/completan `email`, reparando el checkout Premium para usuarios legacy.
+7. **Validación `toInteger`** — rechaza booleanos y cadenas vacías (evita que `day: ''` se interprete como lunes).
+8. **Documentado** `DB_RETRY_MS` en `.env.example` (y `DB_SSL_STRICT` recomendado en producción).
+
+**Tests de las Fases C y D:** `scheduler.test.js` (idempotencia y dedupe en DB), `pushSubscription.test.js` (validación/upsert), casos de `external_reference` inexistente y pago único en `mercadoPagoWebhook.test.js`, usuario inexistente en `billingProvider.test.js`, privacidad de miembros en `clubCommunity.test.js` y `toInteger` en `validation.test.js`.
+
+---
+
 ## 2. Resumen ejecutivo por prioridad
 
 | Prioridad | Área | Estado |
 | --- | --- | --- |
-| **Alta** | Idempotencia de suscripciones (UNIQUE por proveedor + webhooks concurrentes) | Bug real, sin tests |
-| **Alta** | Deploy de Render atrasado (6 commits) | Pendiente operativo |
-| **Alta** | Idempotencia del scheduler push (solo memoria, multi-instancia) | Bug real |
-| **Media** | Editar animes en `por_ver` bloqueado | Bug de UX |
-| **Media** | Componentes anidados en `ScheduleCalendar` (remounts) | Bug de rendimiento/estado |
-| **Media** | Carrera al cambiar de club + polling del chat | Bug de UX |
-| **Media** | `GET /api/clubs/:id` no exige membresía | Decisión de privacidad |
-| **Media** | `PUT /api/schedules/:id` solo edita el toggle de notificación | Feature incompleta |
-| **Media** | Columnas legacy de recuperación de contraseña sin usar | Código muerto / feature a medias |
-| **Media** | `animes.generos` se muestra pero nunca se guarda | Feature incompleta |
-| **Media** | Cobertura de tests insuficiente en piezas críticas | Deuda |
-| **Media** | Pagos/aparte de flags apagados, sin sandbox E2E | Pendiente |
-| **Baja** | Timers sin cleanup, labels sin `htmlFor`, logs de depuración, código muerto | Deuda menor |
-| **Baja** | Endurecer `/health`, TLS de DB, rate limits específicos | Seguridad |
+| **Alta** | Idempotencia de suscripciones (UNIQUE por proveedor + webhooks concurrentes) | ✅ resuelto (Fase C) |
+| **Alta** | Idempotencia del scheduler push (solo memoria, multi-instancia) | ✅ resuelto (Fase D, tabla `schedule_notifications`) |
+| **Alta** | Deploy de Render atrasado (6 commits) | Pendiente operativo (Fase E) |
+| **Media** | Editar animes en `por_ver` bloqueado | ✅ resuelto (Fase A) |
+| **Media** | Componentes anidados en `ScheduleCalendar` (remounts) | ✅ resuelto (Fase A) |
+| **Media** | Carrera al cambiar de club + polling del chat | ✅ resuelto (Fase A) |
+| **Media** | `GET /api/clubs/:id` no exige membresía | ✅ resuelto (Fase D, miembros solo a integrantes) |
+| **Media** | `PUT /api/schedules/:id` solo edita el toggle de notificación | ✅ resuelto (Fase B) |
+| **Media** | Columnas legacy de recuperación de contraseña sin usar | ✅ resuelto (Fase B) |
+| **Media** | `animes.generos` se muestra pero nunca se guarda | ✅ resuelto (Fase B) |
+| **Media** | Cobertura de tests insuficiente en piezas críticas | Mejorada; siguen faltando HTTP de integración y `animeController` |
+| **Media** | Pagos/aparte de flags apagados, sin sandbox E2E | Pendiente operativo (Fase E) |
+| **Baja** | Timers sin cleanup, labels sin `htmlFor`, logs de depuración, código muerto | Deuda menor (parcial) |
+| **Baja** | Endurecer `/health` y rate limits específicos | ✅ resuelto (Fase D); TLS de DB documentado |
 
-No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los hallazgos son de correctitud, robustez y features a medias.
+No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los hallazgos restantes son operativos (deploy, sandbox de pagos) o deuda menor.
 
 ---
 
@@ -104,7 +129,7 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 
 ## 4. Funcionalidades a medio terminar / incompletas
 
-> **Nota:** varios de estos ítems ya se resolvieron en la Fase B (ver §1.1): edición de horarios (3), géneros (1), perfil público (4), búsqueda de clubes (5), stats/logros (6, 7), paginación (13), columnas legacy (2) y validación de `markRead` (15).
+> **Nota:** varios de estos ítems ya se resolvieron: Fase B → edición de horarios (3), géneros (1), perfil público (4), búsqueda de clubes (5), stats/logros (6, 7), paginación (13), columnas legacy (2) y validación de `markRead` (15); Fase C/D → suscripciones push reasignables (14).
 
 1. **Géneros de anime sin persistir** — La columna `animes.generos` se crea/migra (`backend/initDatabase.js:118,144-150`) y se muestra en la ficha (`frontend/src/components/AnimeDetailsModal.jsx:274-275`), pero **ningún** controlador la escribe (`createAnime`/`updateAnime`/import no la incluyen) ni se captura desde AniList. Siempre queda vacía.
 2. **Recuperación de contraseña legacy sin implementar** — Se crean/migran `recovery_pin`, `reset_token`, `reset_token_expiry` (`backend/initDatabase.js:50-52,69-79`), pero no existe ningún endpoint ni controlador que las use. El reset real va por Firebase.
@@ -119,7 +144,7 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 11. **Editar animes en `por_ver` bloqueado (bug de UX)** — `canEdit` excluye `'por_ver'` (`frontend/src/components/AnimeCard.jsx:168`), así que no se puede cambiar nombre ni tipo de un anime por ver.
 12. **No se puede finalizar sin calificar** — El botón "Finalizar" queda deshabilitado con `rating === 0` en móvil y desktop (`frontend/src/components/AnimeCard.jsx:440,640`). Decidir si es intencional o permitir completar sin estrellas.
 13. **Notificaciones sin paginación** — `LIMIT 30` fijo en la lista y `LIMIT 100` en clubes; no hay scroll infinito ni paginación.
-14. **Suscripciones push reasignables** — `saveSubscription` hace `ON DUPLICATE KEY UPDATE user_id` (`backend/services/pushNotificationService.js:41-56`); el endpoint es único global, por lo que otro usuario podría "robar" una suscripción existente.
+14. ~~**Suscripciones push reasignables**~~ ✅ **Resuelto (Fase D):** la unicidad pasó a `(user_id, endpoint)` y el upsert no reasigna `user_id`.
 15. **`markRead` no valida `affectedRows`** — Devuelve `{ok:true}` aunque la notificación no exista (`backend/controllers/notificationController.js:76-94`).
 
 ---
@@ -130,26 +155,28 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 
 ### 5.1 Backend
 
+> ✅ = resuelto en Fases A–D. ⏳ = sigue abierto.
+
 | Sev | Hallazgo | Evidencia |
 | --- | --- | --- |
-| Alta | `subscriptions` no tiene `UNIQUE (provider, provider_subscription_id)` y el upsert es SELECT→INSERT: webhooks concurrentes pueden duplicar suscripciones | `backend/initDatabase.js:430-460`, `backend/services/mercadoPagoProvider.js:228-270`, `backend/services/stripeProvider.js:167-209` |
-| Alta | Idempotencia del scheduler solo en memoria (`Set`): multi-instancia o reinicio puede reenviar notificaciones | `backend/jobs/notificationScheduler.js:10,53-84` |
-| Alta | El cron no evita solapamiento si una corrida tarda >60 s | `backend/jobs/notificationScheduler.js:18` |
-| Media | `authMiddleware` legacy no setea `email` en `req.user`; el checkout Premium usa `req.user.email` → falla para usuarios legacy | `backend/middleware/authMiddleware.js:219-229`, `backend/controllers/billingController.js:45-48` |
-| Media | Mercado Pago: `processWebhookEvent` ignora `payment`/`merchant_order` (pago único no soportado); se registra pero no se procesa | `backend/services/mercadoPagoProvider.js:272-289` |
-| Media | Mercado Pago: `dataId` con fallback a `query.id` pero la firma se calcula sobre ese valor; notificaciones "topic" pueden fallar verificación | `backend/services/mercadoPagoProvider.js:295-306` |
-| Media | `upsertSubscription` no valida que `external_reference` apunte a un usuario existente → `ER_NO_REFERENCED_ROW` propaga 503 y MP reintenta | `backend/services/mercadoPagoProvider.js:239-246` |
-| Media | `/health` expone `missingEnv`, `attempts`, `lastAttemptAt` y `lastError` (que puede incluir `DB_HOST`) sin auth | `backend/server.js:123-137,219-225` |
-| Media | TLS de DB con `rejectUnauthorized: false` por defecto (MITM hacia MySQL) | `backend/config/database.js:15-20` |
-| Media | Rate limiting no específico para `/animes/import`, `/animes/refresh-covers` (llamadas externas) ni webhook | `backend/server.js:78-95` |
-| Media | `scheduleController` sin paginación/tope: horarios ilimitados por usuario | `backend/controllers/scheduleController.js:8-98` |
-| Baja | `isValidRating` acepta 0 pero `ratingController` exige 1–5 (semántica inconsistente) | `backend/utils/validation.js:19-24`, `backend/controllers/ratingController.js:19-23` |
-| Baja | `toInteger` acepta booleanos y `''` (`toInteger(true)===1`, `toInteger('')===0`); permite valores raros en `day`/`hour` | `backend/utils/validation.js:12-15` |
-| Baja | Import permite `imagen_url` `http://` pero streaming/perfil exigen `https` | `backend/utils/animeImport.js:58-68` |
-| Baja | `billing_events.payload` guarda el body completo del webhook (posible PII) sin política de retención | `backend/initDatabase.js:462-473` |
-| Baja | Config parcial de Firebase deshabilita toda la auth Firebase (queda solo JWT legacy) | `backend/config/firebase.js:27-33,44-58` |
-| Baja | `DB_RETRY_MS` se usa pero no está en `.env.example` | `backend/server.js:112`, `backend/.env.example` |
-| Baja | `stripeProvider.getConfig` asume `stripe` pero `billingProvider` asume `mercadopago` | `backend/services/stripeProvider.js:23`, `backend/services/billingProvider.js:5` |
+| Alta | ✅ `subscriptions` ahora tiene `UNIQUE (provider, provider_subscription_id)` y upsert atómico; webhooks concurrentes no duplican | `backend/initDatabase.js`, `backend/services/mercadoPagoProvider.js`, `backend/services/stripeProvider.js` |
+| Alta | ✅ Idempotencia del scheduler en DB (`schedule_notifications` con `UNIQUE (schedule_id, scheduled_for)`), no solo memoria | `backend/jobs/notificationScheduler.js` |
+| Alta | ✅ El cron usa guard `isRunning`; no se solapa si una corrida tarda >60 s | `backend/jobs/notificationScheduler.js` |
+| Media | ✅ `authMiddleware` legacy completa `email` (desde el token o la DB); el checkout Premium ya no falla para usuarios legacy | `backend/middleware/authMiddleware.js`, `backend/controllers/authController.js` |
+| Media | ✅ Mercado Pago registra `payment`/`merchant_order` sin crear suscripción (pago único no soportado) | `backend/services/mercadoPagoProvider.js` |
+| Media | ✅ Mercado Pago firma sobre `data.id` (ya no cae en `query.id`) | `backend/services/mercadoPagoProvider.js` |
+| Media | ✅ `upsertSubscription` valida que `external_reference` apunte a un usuario existente antes de insertar | `backend/services/mercadoPagoProvider.js` |
+| Media | ✅ `/health` ya no expone `missingEnv`, `attempts`, `lastAttemptAt` ni `lastError` (`DB_HOST`) | `backend/server.js` |
+| Media | ⏳ TLS de DB con `rejectUnauthorized: false` por defecto; se documenta `DB_SSL_STRICT=true` para producción | `backend/config/database.js`, `backend/.env.example` |
+| Media | ✅ Rate limits específicos para `/animes/import`, `/animes/refresh-covers` y `/billing/webhook` | `backend/server.js` |
+| Media | ⏳ `scheduleController` sin paginación/tope: horarios ilimitados por usuario | `backend/controllers/scheduleController.js` |
+| Baja | ⏳ `isValidRating` acepta 0 pero `ratingController` exige 1–5 (semántica inconsistente) | `backend/utils/validation.js`, `backend/controllers/ratingController.js` |
+| Baja | ✅ `toInteger` rechaza booleanos y cadenas vacías (evita `day: ''` → lunes) | `backend/utils/validation.js` |
+| Baja | ⏳ Import permite `imagen_url` `http://` pero streaming/perfil exigen `https` | `backend/utils/animeImport.js` |
+| Baja | ⏳ `billing_events.payload` guarda el body completo del webhook (posible PII) sin política de retención | `backend/initDatabase.js` |
+| Baja | ⏳ Config parcial de Firebase deshabilita toda la auth Firebase (queda solo JWT legacy) | `backend/config/firebase.js` |
+| Baja | ✅ `DB_RETRY_MS` ahora está en `.env.example` | `backend/.env.example` |
+| Baja | ✅ `stripeProvider.getConfig` ya no asume `stripe` por defecto (consistente con `billingProvider`) | `backend/services/stripeProvider.js` |
 
 ### 5.2 Frontend
 
@@ -186,21 +213,22 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 ## 6. Seguridad y datos
 
 - **SQL injection:** no se detectó concatenación de input; todas las queries usan placeholders `?`. La interpolación `${column}` en `notificationService.js:81` viene de un mapa fijo.
-- **Ownership/IDOR:** animes, schedules, ratings, streaming, perfil, amistades y contenido de clubes validan pertenencia. **Excepción a decidir:** `GET /api/clubs/:id` (`routes/clubRoutes.js:14`, `socialController.js:468-483`) no exige membresía y expone la lista de miembros a cualquier autenticado.
-- **Webhooks:** firma HMAC con `timingSafeEqual` y ventana de timestamp en ambos proveedores, dedupe por `billing_events (provider, event_id)`. Falta UNIQUE por recurso de suscripción (ver 5.1).
+- **Ownership/IDOR:** animes, schedules, ratings, streaming, perfil, amistades y contenido de clubes validan pertenencia. `GET /api/clubs/:id` ahora solo expone la lista de miembros a quienes pertenecen al club (el resto recibe `membersRestricted`).
+- **Webhooks:** firma HMAC con `timingSafeEqual` y ventana de timestamp en ambos proveedores, dedupe por `billing_events (provider, event_id)` y `UNIQUE (provider, provider_subscription_id)` con upsert atómico.
 - **XP:** idempotente con `xp_events UNIQUE (user_id, type, ref_id)` y captura de `ER_DUP_ENTRY`.
-- **Pendiente:** `/health` verboso, TLS de DB estricto opcional, rate limits por endpoint, retención de `billing_events.payload`, Términos/Privacidad/consentimiento antes de habilitar anuncios o cobros.
+- **Push:** idempotencia del scheduler en DB y suscripciones únicas por `(user_id, endpoint)`.
+- **Pendiente:** TLS de DB estricto en producción (`DB_SSL_STRICT=true`), retención de `billing_events.payload` (posible PII), Términos/Privacidad/consentimiento antes de habilitar anuncios o cobros.
 
 ---
 
 ## 7. Cobertura de tests
 
-**Backend (14 archivos):** `animeCovers`, `animeImport`, `auth`, `billingProvider`, `billing`, `clubCommunity`, `dbErrors`, `mercadoPagoProvider`, `mercadoPagoWebhook`, `notifications`, `profileXp`, `ratingStreaming`, `social`, `validation`.
+**Backend (17 archivos):** `animeCovers`, `animeImport`, `auth`, `billingProvider`, `billing`, `clubCommunity`, `dbErrors`, `mercadoPagoProvider`, `mercadoPagoWebhook`, `notifications`, `profileXp`, `pushSubscription`, `ratingStreaming`, `scheduleController`, `scheduler`, `social`, `validation`.
 
-**Frontend (6 archivos):** `DetailsAndProfile`, `MobileNav`, `NotificationBell`, `SocialModal`, `ClubsPage`, `importParser`.
+**Frontend (9 suites):** `DetailsAndProfile`, `MobileNav`, `NotificationBell`, `SocialModal`, `ClubsPage`, `importParser`, entre otras.
 
 **Falta cubrir (prioridad):**
-- Backend: `scheduleController` y scheduler/timezone; `pushRoutes`/`pushNotificationService`; tests HTTP de integración (que ejerzan `authMiddleware`, ownership/IDOR, CORS, rate limit, `/health`); `stripeProvider` dedicado y ramas `checkout.session.completed` / `invoice.payment_failed`; `animeController` CRUD/ownership; `notificationController`.
+- Backend: tests HTTP de integración (que ejerzan `authMiddleware`, ownership/IDOR, CORS, rate limit, `/health` endurecido); `stripeProvider` dedicado y ramas `checkout.session.completed` / `invoice.payment_failed`; `animeController` CRUD/ownership; `notificationController`.
 - Frontend: `AnimeCard` (contador optimista de capítulos), `ScheduleCalendar` (crear/editar horarios), `Dashboard` (update optimista con rollback), `NotificationButton` (suscripción push), `Filters`, `Statistics`, `AddAnimeModal`, `ImportAnimeModal`, `SeasonModal`, `PremiumModal`, `MusicPlayer`, `Navbar`.
 
 ---
@@ -208,10 +236,10 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 ## 8. Deuda técnica y refactors recomendados
 
 1. **Migraciones gestionadas:** hoy `initDatabase.js` corre `ALTER TABLE` en cada arranque; conviene un runner de migraciones versionadas para evitar locks y facilitar rollback.
-2. **Componentes anidados** en `ScheduleCalendar`: extraer a nivel de módulo y memoizar.
+2. ~~**Componentes anidados** en `ScheduleCalendar`~~ ✅ resuelto (Fase A).
 3. **Logs:** reemplazar `console.log` por un logger con nivel y sin datos sensibles (usernames, VAPID).
-4. **Paginación/cursor** en notificaciones, clubes y posts/mensajes.
-5. **Idempotencia de scheduler** a nivel DB (tabla `sent_notifications` o `last_sent_at` en `schedules`).
+4. **Paginación/cursor** en notificaciones y clubes ✅ (Fase B); falta en posts/mensajes de club.
+5. ~~**Idempotencia de scheduler** a nivel DB~~ ✅ resuelto (tabla `schedule_notifications`, Fase D).
 6. **Constantes/contratos compartidos** entre frontend y backend para no repetir validaciones (p. ej. límites de longitud).
 7. **Accesibilidad:** `htmlFor`/`id`, `role="dialog"`/`aria-modal`, focus trap y `aria-expanded` en modales/filtros.
 
@@ -237,18 +265,18 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 6. Paginación de notificaciones y clubes.
 7. Quitar o implementar las columnas legacy de recuperación de contraseña.
 
-### Fase C — Pagos e idempotencia (media)
-1. `UNIQUE (provider, provider_subscription_id)` + upsert atómico en ambos proveedores.
-2. Validar `external_reference` y manejar `payment`/`merchant_order`.
-3. Probar Mercado Pago en sandbox: alta, autorización, renovación, pago rechazado, cancelación desde la app y desde MP, webhook duplicado.
-4. Definir precios, moneda, trial y política de reembolsos; términos y privacidad.
+### Fase C — Pagos e idempotencia (media) ✅ código completo; sandbox pendiente
+1. ✅ `UNIQUE (provider, provider_subscription_id)` + upsert atómico en ambos proveedores.
+2. ✅ Validar `external_reference` y manejar `payment`/`merchant_order`.
+3. ⏳ Probar Mercado Pago en sandbox: alta, autorización, renovación, pago rechazado, cancelación desde la app y desde MP, webhook duplicado.
+4. ⏳ Definir precios, moneda, trial y política de reembolsos; términos y privacidad.
 
-### Fase D — Seguridad e infraestructura (media)
-1. Endurecer `/health` (no exponer `missingEnv`/`lastError`/`DB_HOST`).
-2. `DB_SSL_STRICT` por defecto en producción; documentar.
-3. Rate limits específicos para import, refresh-covers y webhook.
-4. Unicidad de endpoint push por usuario y validación de propiedad.
-5. Decidir privacidad de `GET /api/clubs/:id` (exigir membresía o limitar campos).
+### Fase D — Seguridad e infraestructura (media) ✅ código completo
+1. ✅ Endurecer `/health` (no exponer `missingEnv`/`lastError`/`DB_HOST`).
+2. ✅ Documentar `DB_SSL_STRICT` (activar en producción).
+3. ✅ Rate limits específicos para import, refresh-covers y webhook.
+4. ✅ Unicidad de endpoint push por usuario y upsert sin reasignar dueño.
+5. ✅ Exigir membresía para ver los miembros de `GET /api/clubs/:id`.
 
 ### Fase E — Deploy y E2E (operativo)
 1. Redeploy de Render con los commits pendientes (`1734356f` … `3885a9f5`).
@@ -288,5 +316,6 @@ curl -s https://anime-tracker-yape.onrender.com/health
 - Antes de aplicar migraciones aditivas, hacer backup de la DB y confirmar que la versión de MySQL/TiDB soporta las FK usadas.
 - La integración de pagos ya está desplegada pero **apagada**: no habilitar cobros ni anuncios sin credenciales, términos, privacidad/consentimiento y validación sandbox.
 - El build local falla con `npm run build` por permisos de `node_modules/.bin/react-scripts`; usar el comando con `node` directo (documentado arriba). En CI funciona porque reinstala dependencias.
-- Pendiente decidir el destino de `imports/animes.csv` y `imports/animes-import.json` (untracked).
+- `imports/animes.csv` e `imports/animes-import.json` están versionados (ver §1).
+- Las migraciones nuevas (`UNIQUE` de `subscriptions`, `UNIQUE (user_id, endpoint)` de push y tabla `schedule_notifications`) se aplican en el arranque; si hubiera duplicados históricos, el `ALTER` se registra como advertencia y continúa.
 - El frontend elige portadas en runtime (AniList/Jikan); si la API externa falla, se conserva el placeholder.

@@ -283,3 +283,53 @@ test('deleteClubMessage permite al autor eliminar su mensaje', async () => {
     restoreDb();
   }
 });
+
+test('getClub no expone la lista de miembros a quien no pertenece al club', async () => {
+  let membersQueried = false;
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('EXISTS(SELECT 1 FROM club_members cme')) {
+      return [[{ id: 5, name: 'Shonen', owner_id: 2, member_count: 3, joined: 0 }]];
+    }
+    if (sql.includes('FROM club_members cm')) {
+      membersQueried = true;
+      return [[]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.getClub({ user: { id: 1 }, params: { id: '5' } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body.members, []);
+    assert.equal(res.body.membersRestricted, true);
+    assert.equal(membersQueried, false);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('getClub expone la lista de miembros a un integrante del club', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('EXISTS(SELECT 1 FROM club_members cme')) {
+      return [[{ id: 5, name: 'Shonen', owner_id: 2, member_count: 2, joined: 1 }]];
+    }
+    if (sql.includes('FROM club_members cm')) {
+      return [[
+        { user_id: 2, username: 'dueño', role: 'owner', joined_at: '2026-01-01T00:00:00.000Z' },
+        { user_id: 1, username: 'yo', role: 'member', joined_at: '2026-01-02T00:00:00.000Z' }
+      ]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.getClub({ user: { id: 1 }, params: { id: '5' } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.members.length, 2);
+    assert.equal(res.body.membersRestricted, undefined);
+  } finally {
+    restoreDb();
+  }
+});

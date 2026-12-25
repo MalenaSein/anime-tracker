@@ -225,20 +225,46 @@ function getPeriodEnd(preapproval) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+async function userExists(connection, userId) {
+  const [rows] = await connection.query(
+    'SELECT id FROM usuarios WHERE id = ? LIMIT 1',
+    [userId]
+  );
+  return rows.length > 0;
+}
+
+async function resolveSubscriptionUser(connection, existingUserId, externalReference) {
+  if (existingUserId) return existingUserId;
+
+  const referenceUser = Number(externalReference);
+  if (!Number.isInteger(referenceUser) || referenceUser <= 0) return null;
+
+  // Validar que el external_reference apunte a un usuario existente antes de
+  // insertar; de lo contrario la FK (ER_NO_REFERENCED_ROW) haría fallar el webhook.
+  if (!(await userExists(connection, referenceUser))) {
+    return null;
+  }
+  return referenceUser;
+}
+
 async function upsertSubscription(connection, preapproval) {
   if (!preapproval?.id) return;
+
+  const providerSubscriptionId = String(preapproval.id);
 
   const [existing] = await connection.query(
     `SELECT id, user_id
      FROM subscriptions
      WHERE provider = 'mercadopago' AND provider_subscription_id = ?
      LIMIT 1`,
-    [String(preapproval.id)]
+    [providerSubscriptionId]
   );
 
-  const referenceUser = Number(preapproval.external_reference);
-  const userId = existing[0]?.user_id
-    || (Number.isInteger(referenceUser) && referenceUser > 0 ? referenceUser : null);
+  const userId = await resolveSubscriptionUser(
+    connection,
+    existing[0]?.user_id,
+    preapproval.external_reference
+  );
 
   if (!userId) {
     console.warn(`⚠️ Webhook de Mercado Pago sin usuario asociado para suscripción ${preapproval.id}`);
@@ -250,23 +276,21 @@ async function upsertSubscription(connection, preapproval) {
   const customerId = preapproval.payer_id ? String(preapproval.payer_id) : null;
   const periodEnd = getPeriodEnd(preapproval);
 
-  if (existing.length > 0) {
-    await connection.query(
-      `UPDATE subscriptions
-       SET user_id = ?, plan_id = ?, status = ?, provider = 'mercadopago',
-           provider_subscription_id = ?, provider_customer_id = ?,
-           current_period_end = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ?`,
-      [userId, plan.id, status, String(preapproval.id), customerId, periodEnd, existing[0].id]
-    );
-  } else {
-    await connection.query(
-      `INSERT INTO subscriptions
-         (user_id, plan_id, status, provider, provider_subscription_id, provider_customer_id, current_period_end)
-       VALUES (?, ?, ?, 'mercadopago', ?, ?, ?)`,
-      [userId, plan.id, status, String(preapproval.id), customerId, periodEnd]
-    );
-  }
+  // Upsert atómico respaldado por UNIQUE (provider, provider_subscription_id):
+  // dos webhooks concurrentes del mismo recurso no pueden duplicar la fila.
+  // En el UPDATE no se reasigna user_id (evita apropiarse de otra suscripción).
+  await connection.query(
+    `INSERT INTO subscriptions
+       (user_id, plan_id, status, provider, provider_subscription_id, provider_customer_id, current_period_end)
+     VALUES (?, ?, ?, 'mercadopago', ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       plan_id = VALUES(plan_id),
+       status = VALUES(status),
+       provider_customer_id = VALUES(provider_customer_id),
+       current_period_end = VALUES(current_period_end),
+       updated_at = CURRENT_TIMESTAMP`,
+    [userId, plan.id, status, providerSubscriptionId, customerId, periodEnd]
+  );
 }
 
 async function processWebhookEvent(connection, eventType, dataId, config) {
@@ -285,6 +309,14 @@ async function processWebhookEvent(connection, eventType, dataId, config) {
       const preapproval = await mpRequest(config, `/preapproval/${encodeURIComponent(preapprovalId)}`);
       await upsertSubscription(connection, preapproval);
     }
+    return;
+  }
+
+  if (eventType === 'payment' || eventType === 'merchant_order') {
+    // Pago único: la app solo vende Premium como suscripción, así que el evento
+    // queda registrado en billing_events para auditoría pero no cambia entitlements.
+    console.log(`ℹ️ Webhook de Mercado Pago "${eventType}" registrado (pago único no soportado)`);
+    return;
   }
 }
 
@@ -292,7 +324,9 @@ async function handleWebhook(req) {
   const config = getConfig({ requireWebhookSecret: true });
   const query = req.query || {};
   const body = req.body || {};
-  const dataId = query['data.id'] || body.data?.id || query.id;
+  // El id que firma Mercado Pago es el del recurso (data.id), no el id de la
+  // notificación (query.id). Usarlo de forma consistente evita fallos de firma.
+  const dataId = query['data.id'] || body.data?.id;
   const xSignature = req.headers?.['x-signature'];
   const xRequestId = req.headers?.['x-request-id'];
 

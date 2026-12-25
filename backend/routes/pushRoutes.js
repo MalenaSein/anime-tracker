@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middleware/authMiddleware');
-const { saveSubscription } = require('../services/pushNotificationService');
+const { saveSubscription, normalizeSubscription } = require('../services/pushNotificationService');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 
 // ============================================
@@ -13,22 +13,14 @@ const { sendDbErrorOr500 } = require('../utils/dbErrors');
 router.post('/subscribe', authMiddleware, async (req, res) => {
   try {
     const userId = req.user.id;
-    const subscription = req.body;
 
-    if (
-      !subscription ||
-      typeof subscription.endpoint !== 'string' ||
-      !subscription.endpoint ||
-      !subscription.keys ||
-      typeof subscription.keys.p256dh !== 'string' ||
-      typeof subscription.keys.auth !== 'string'
-    ) {
+    if (!normalizeSubscription(req.body)) {
       return res.status(400).json({ error: 'Suscripción push inválida' });
     }
 
     console.log('📬 Nueva suscripción push para usuario:', userId);
 
-    await saveSubscription(userId, subscription);
+    await saveSubscription(userId, req.body);
 
     res.json({
       message: 'Suscripción guardada exitosamente',
@@ -36,6 +28,9 @@ router.post('/subscribe', authMiddleware, async (req, res) => {
     });
 
   } catch (error) {
+    if (error.statusCode && error.statusCode < 500) {
+      return res.status(error.statusCode).json({ error: error.message, code: error.code });
+    }
     console.error('❌ Error guardando suscripción:', error);
     return sendDbErrorOr500(res, error);
   }

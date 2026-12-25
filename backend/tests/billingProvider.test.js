@@ -109,6 +109,7 @@ test('handleWebhook registra evento y activa la suscripción Premium', async () 
       if (sql.includes('SELECT id FROM billing_events')) return [[]];
       if (sql.startsWith('INSERT INTO billing_events')) return [{}];
       if (sql.includes('FROM subscriptions') && sql.includes('provider_subscription_id')) return [[]];
+      if (sql.includes('FROM usuarios')) return [[{ id: 7 }]];
       if (sql.includes("SELECT id FROM plans WHERE code = 'premium'")) return [[{ id: 2 }]];
       if (sql.startsWith('INSERT INTO subscriptions')) return [{ insertId: 5 }];
       throw new Error(`Query no esperada: ${sql}`);
@@ -146,6 +147,54 @@ test('handleWebhook registra evento y activa la suscripción Premium', async () 
     assert.equal(insertSub.params[2], 'active');
     assert.equal(insertSub.params[3], 'sub_123');
     assert.equal(insertSub.params[4], 'cus_123');
+  } finally {
+    db.getConnection = originalGetConnection;
+    restoreEnv();
+  }
+});
+
+test('handleWebhook de Stripe ignora un usuario inexistente sin insertar', async () => {
+  const restoreEnv = withEnv(STRIPE_ENV);
+  const originalGetConnection = db.getConnection;
+  const queries = [];
+  const connection = {
+    async beginTransaction() {},
+    async commit() {},
+    async rollback() {},
+    release() {},
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.includes('SELECT id FROM billing_events')) return [[]];
+      if (sql.startsWith('INSERT INTO billing_events')) return [{}];
+      if (sql.includes('FROM subscriptions') && sql.includes('provider_subscription_id')) return [[]];
+      if (sql.includes('FROM usuarios')) return [[]];
+      throw new Error(`Query no esperada: ${sql}`);
+    }
+  };
+  db.getConnection = async () => connection;
+
+  try {
+    const event = {
+      id: 'evt_sub_missing',
+      type: 'customer.subscription.updated',
+      data: {
+        object: {
+          id: 'sub_missing',
+          customer: 'cus_missing',
+          status: 'active',
+          current_period_end: 1893456000,
+          metadata: { user_id: '404' }
+        }
+      }
+    };
+    const raw = JSON.stringify(event);
+    const result = await billingProvider.handleWebhook({
+      rawBody: Buffer.from(raw),
+      headers: { 'stripe-signature': signStripe(raw, STRIPE_ENV.STRIPE_WEBHOOK_SECRET) }
+    });
+
+    assert.equal(result.received, true);
+    assert.ok(!queries.some(({ sql }) => sql.startsWith('INSERT INTO subscriptions')));
   } finally {
     db.getConnection = originalGetConnection;
     restoreEnv();

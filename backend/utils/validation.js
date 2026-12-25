@@ -10,6 +10,8 @@ const isValidEmail = (value) =>
   typeof value === 'string' && EMAIL_REGEX.test(value.trim());
 
 const toInteger = (value) => {
+  if (typeof value === 'boolean') return null;
+  if (typeof value === 'string' && value.trim() === '') return null;
   const number = Number(value);
   return Number.isInteger(number) ? number : null;
 };

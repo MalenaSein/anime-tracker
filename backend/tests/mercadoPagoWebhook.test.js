@@ -81,6 +81,7 @@ test('handleWebhook de Mercado Pago consulta el preapproval y activa Premium', a
       if (sql.includes('SELECT id FROM billing_events')) return [[]];
       if (sql.startsWith('INSERT INTO billing_events')) return [{}];
       if (sql.includes('FROM subscriptions') && sql.includes("provider = 'mercadopago'")) return [[]];
+      if (sql.includes('FROM usuarios')) return [[{ id: 7 }]];
       if (sql.includes('FROM plans') && sql.includes("code = 'premium'")) return [[{ id: 2, precio_centavos: 4999, moneda: 'ARS' }]];
       if (sql.startsWith('INSERT INTO subscriptions')) return [{ insertId: 5 }];
       throw new Error(`Query no esperada: ${sql}`);
@@ -195,6 +196,102 @@ test('createPortalSession de Mercado Pago cancela el preapproval activo', async 
     assert.ok(queries.some(({ sql }) => sql.startsWith('UPDATE subscriptions')));
   } finally {
     db.query = originalQuery;
+    restoreEnv();
+  }
+});
+
+test('handleWebhook de Mercado Pago ignora external_reference inexistente sin insertar', async () => {
+  requests.length = 0;
+  fetchHandler = async () => ({ ...preapprovalResponse, external_reference: '999' });
+  const restoreEnv = withEnv({
+    BILLING_ENABLED: 'true',
+    BILLING_PROVIDER: 'mercadopago',
+    MERCADOPAGO_ACCESS_TOKEN: 'TEST-token',
+    MERCADOPAGO_WEBHOOK_SECRET: 'mp_secret'
+  });
+  const originalGetConnection = db.getConnection;
+  const queries = [];
+  const connection = {
+    async beginTransaction() {},
+    async commit() {},
+    async rollback() {},
+    release() {},
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.includes('SELECT id FROM billing_events')) return [[]];
+      if (sql.startsWith('INSERT INTO billing_events')) return [{}];
+      if (sql.includes('FROM subscriptions') && sql.includes("provider = 'mercadopago'")) return [[]];
+      if (sql.includes('FROM usuarios')) return [[]];
+      throw new Error(`Query no esperada: ${sql}`);
+    }
+  };
+  db.getConnection = async () => connection;
+
+  try {
+    const dataId = 'pre_1';
+    const requestId = 'req_1';
+    const ts = Math.floor(Date.now() / 1000);
+    const result = await mercadoPagoProvider.handleWebhook({
+      query: { 'data.id': dataId, type: 'subscription_preapproval' },
+      headers: {
+        'x-signature': signMercadoPago({ dataId, requestId, secret: 'mp_secret', ts }),
+        'x-request-id': requestId
+      },
+      body: { id: 99, action: 'updated', type: 'subscription_preapproval', data: { id: dataId } }
+    });
+
+    assert.equal(result.received, true);
+    assert.equal(result.duplicate, false);
+    assert.ok(!queries.some(({ sql }) => sql.startsWith('INSERT INTO subscriptions')));
+  } finally {
+    db.getConnection = originalGetConnection;
+    restoreEnv();
+  }
+});
+
+test('handleWebhook de Mercado Pago registra un pago único sin crear suscripción', async () => {
+  requests.length = 0;
+  fetchHandler = async () => ({ id: 'pay_1', status: 'approved' });
+  const restoreEnv = withEnv({
+    BILLING_ENABLED: 'true',
+    BILLING_PROVIDER: 'mercadopago',
+    MERCADOPAGO_ACCESS_TOKEN: 'TEST-token',
+    MERCADOPAGO_WEBHOOK_SECRET: 'mp_secret'
+  });
+  const originalGetConnection = db.getConnection;
+  const queries = [];
+  const connection = {
+    async beginTransaction() {},
+    async commit() {},
+    async rollback() {},
+    release() {},
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.includes('SELECT id FROM billing_events')) return [[]];
+      if (sql.startsWith('INSERT INTO billing_events')) return [{}];
+      throw new Error(`Query no esperada: ${sql}`);
+    }
+  };
+  db.getConnection = async () => connection;
+
+  try {
+    const dataId = 'pay_1';
+    const requestId = 'req_1';
+    const ts = Math.floor(Date.now() / 1000);
+    const result = await mercadoPagoProvider.handleWebhook({
+      query: { 'data.id': dataId, type: 'payment' },
+      headers: {
+        'x-signature': signMercadoPago({ dataId, requestId, secret: 'mp_secret', ts }),
+        'x-request-id': requestId
+      },
+      body: { id: 5, action: 'payment.created', type: 'payment', data: { id: dataId } }
+    });
+
+    assert.equal(result.received, true);
+    assert.equal(requests.length, 0, 'No debe consultar la API para pagos únicos');
+    assert.ok(!queries.some(({ sql }) => sql.startsWith('INSERT INTO subscriptions')));
+  } finally {
+    db.getConnection = originalGetConnection;
     restoreEnv();
   }
 });

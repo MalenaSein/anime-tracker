@@ -27,6 +27,9 @@ test('toInteger convierte solo números enteros', () => {
   assert.equal(toInteger(0), 0);
   assert.equal(toInteger('5.5'), null);
   assert.equal(toInteger('abc'), null);
+  assert.equal(toInteger(true), null);
+  assert.equal(toInteger(''), null);
+  assert.equal(toInteger('   '), null);
 });
 
 test('isValidEstado acepta los estados del backend', () => {

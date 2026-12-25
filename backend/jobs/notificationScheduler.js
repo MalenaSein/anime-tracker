@@ -6,90 +6,136 @@ const { buildNotificationLinks } = require('../utils/notificationLinks');
 const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const SCHEDULER_TIMEZONE = process.env.SCHEDULER_TIMEZONE || 'America/Argentina/Buenos_Aires';
 
-// Evita notificar dos veces si dos ejecuciones del cron se solapan
+// Caché en memoria solo como atajo; la fuente de verdad es la tabla
+// schedule_notifications (idempotencia entre instancias/reinicios).
 const notifiedKeys = new Set();
+
+// Evita que dos ejecuciones del cron se solapen si una corrida tarda >60 s.
+let isRunning = false;
+
+function formatScheduledFor(date) {
+  const pad = (value, size = 2) => String(value).padStart(size, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}:00`;
+}
+
+// Reclama la ocurrencia de forma atómica. Devuelve false si ya fue notificada
+// (por esta instancia, otra instancia o un reinicio previo).
+async function claimNotification(scheduleId, scheduledFor) {
+  try {
+    await db.query(
+      `INSERT INTO schedule_notifications (schedule_id, scheduled_for)
+       VALUES (?, ?)`,
+      [scheduleId, scheduledFor]
+    );
+    return true;
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') return false;
+    throw error;
+  }
+}
 
 // ============================================
 // SCHEDULER DE NOTIFICACIONES
 // ============================================
 // Se ejecuta CADA MINUTO para verificar si hay episodios en este momento
 
+const runScheduledNotifications = async () => {
+  // Obtener hora actual en la zona configurada
+  const now = new Date();
+  const localTime = new Date(now.toLocaleString('en-US', { timeZone: SCHEDULER_TIMEZONE }));
+
+  // Convertir día de la semana (Domingo=0 -> Domingo=6)
+  const currentDay = (localTime.getDay() + 6) % 7; // Lunes=0, Domingo=6
+  const currentHour = localTime.getHours();
+  const currentMinute = localTime.getMinutes();
+  const scheduledFor = formatScheduledFor(localTime);
+
+  console.log(`🕐 Son las ${currentHour}:${currentMinute.toString().padStart(2, '0')} (${SCHEDULER_TIMEZONE}) - Verificando horarios...`);
+
+  const [schedulesToNotify] = await db.query(
+    `SELECT s.*, a.nombre as anime_nombre, u.email as user_email,
+            ast.url as streaming_url, ss.nombre as streaming_service
+     FROM schedules s
+     JOIN animes a ON s.anime_id = a.id
+     JOIN usuarios u ON s.user_id = u.id
+     LEFT JOIN anime_streaming ast ON ast.anime_id = a.id
+     LEFT JOIN streaming_services ss ON ss.id = ast.service_id
+     LEFT JOIN notification_settings ns ON ns.user_id = s.user_id
+     WHERE s.day = ?
+     AND s.hour = ?
+     AND s.minute = ?
+     AND s.notification_enabled = true
+     AND (ns.calendar_enabled IS NULL OR ns.calendar_enabled = TRUE)
+     AND a.estado = 'viendo'`,
+    [currentDay, currentHour, currentMinute]
+  );
+
+  if (schedulesToNotify.length === 0) return;
+
+  console.log(`📧 ¡Encontrados ${schedulesToNotify.length} episodio(s) para notificar!`);
+
+  for (const schedule of schedulesToNotify) {
+    const dedupeKey = `${schedule.id}-${scheduledFor}`;
+    if (notifiedKeys.has(dedupeKey)) continue;
+
+    let claimed;
+    try {
+      claimed = await claimNotification(schedule.id, scheduledFor);
+    } catch (error) {
+      console.error(`❌ Error reservando notificación para ${schedule.anime_nombre}:`, error.message);
+      continue;
+    }
+    if (!claimed) continue;
+
+    const episodeTime = `${days[schedule.day]} ${schedule.hour.toString().padStart(2, '0')}:${schedule.minute.toString().padStart(2, '0')}`;
+
+    try {
+      const links = buildNotificationLinks(schedule.anime_id, schedule.streaming_url);
+      const sent = await sendEpisodeNotification(
+        schedule.user_email,
+        schedule.anime_nombre,
+        episodeTime,
+        {
+          animeId: schedule.anime_id,
+          service: schedule.streaming_service,
+          ...links
+        }
+      );
+      if (sent) {
+        notifiedKeys.add(dedupeKey);
+        console.log(`✅ Notificación enviada para: ${schedule.anime_nombre}`);
+      } else {
+        console.warn(`⚠️ No se pudo enviar la notificación para: ${schedule.anime_nombre}`);
+      }
+    } catch (error) {
+      console.error(`❌ Error enviando notificación para ${schedule.anime_nombre}:`, error.message);
+    }
+  }
+};
+
 const scheduleNotifications = () => {
   cron.schedule('* * * * *', async () => {
+    if (isRunning) {
+      console.warn('⚠️ El scheduler anterior aún no terminó; se omite esta ejecución.');
+      return;
+    }
+    isRunning = true;
     try {
-      // Obtener hora actual en Argentina (UTC-3)
-      const now = new Date();
-      const argentinaTime = new Date(now.toLocaleString('en-US', { timeZone: SCHEDULER_TIMEZONE }));
-
-      // Convertir día de la semana (Domingo=0 -> Domingo=6)
-      const currentDay = (argentinaTime.getDay() + 6) % 7; // Lunes=0, Domingo=6
-      const currentHour = argentinaTime.getHours();
-      const currentMinute = argentinaTime.getMinutes();
-
-      console.log(`🕐 Son las ${currentHour}:${currentMinute.toString().padStart(2, '0')} (Argentina) - Verificando horarios...`);
-
-      const [schedulesToNotify] = await db.query(
-        `SELECT s.*, a.nombre as anime_nombre, u.email as user_email,
-                ast.url as streaming_url, ss.nombre as streaming_service
-         FROM schedules s
-         JOIN animes a ON s.anime_id = a.id
-         JOIN usuarios u ON s.user_id = u.id
-         LEFT JOIN anime_streaming ast ON ast.anime_id = a.id
-         LEFT JOIN streaming_services ss ON ss.id = ast.service_id
-         LEFT JOIN notification_settings ns ON ns.user_id = s.user_id
-         WHERE s.day = ?
-         AND s.hour = ?
-         AND s.minute = ?
-         AND s.notification_enabled = true
-         AND (ns.calendar_enabled IS NULL OR ns.calendar_enabled = TRUE)
-         AND a.estado = 'viendo'`,
-        [currentDay, currentHour, currentMinute]
-      );
-
-      if (schedulesToNotify.length > 0) {
-        console.log(`📧 ¡Encontrados ${schedulesToNotify.length} episodio(s) para notificar!`);
-
-        for (const schedule of schedulesToNotify) {
-          const dedupeKey = `${schedule.id}-${currentDay}-${currentHour}-${currentMinute}`;
-          if (notifiedKeys.has(dedupeKey)) continue;
-
-          const episodeTime = `${days[schedule.day]} ${schedule.hour.toString().padStart(2, '0')}:${schedule.minute.toString().padStart(2, '0')}`;
-
-          try {
-            const links = buildNotificationLinks(schedule.anime_id, schedule.streaming_url);
-            const sent = await sendEpisodeNotification(
-              schedule.user_email,
-              schedule.anime_nombre,
-              episodeTime,
-              {
-                animeId: schedule.anime_id,
-                service: schedule.streaming_service,
-                ...links
-              }
-            );
-            if (sent) {
-              notifiedKeys.add(dedupeKey);
-              console.log(`✅ Notificación enviada para: ${schedule.anime_nombre}`);
-            } else {
-              console.warn(`⚠️ No se pudo enviar la notificación para: ${schedule.anime_nombre}`);
-            }
-          } catch (error) {
-            console.error(`❌ Error enviando notificación para ${schedule.anime_nombre}:`, error.message);
-          }
-        }
-      }
+      await runScheduledNotifications();
 
       // Limpiar claves viejas para no crecer indefinidamente
       if (notifiedKeys.size > 1000) {
         notifiedKeys.clear();
       }
-
     } catch (error) {
       console.error('❌ Error en el scheduler de notificaciones:', error);
+    } finally {
+      isRunning = false;
     }
   });
 
   console.log('📧 Scheduler de notificaciones iniciado (se ejecuta cada minuto)');
 };
 
-module.exports = { scheduleNotifications };
+module.exports = { scheduleNotifications, runScheduledNotifications, formatScheduledFor };

@@ -485,6 +485,10 @@ exports.getClub = async (req, res) => {
     if (!club) {
       return res.status(404).json({ error: 'Club no encontrado' });
     }
+    // La lista de miembros solo se expone a quienes pertenecen al club.
+    if (!club.joined) {
+      return res.json({ ...club, members: [], membersRestricted: true });
+    }
     res.json({ ...club, members: await fetchClubMembers(clubId) });
   } catch (error) {
     console.error('❌ Error obteniendo club:', error);

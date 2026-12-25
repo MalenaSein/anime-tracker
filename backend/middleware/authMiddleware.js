@@ -219,9 +219,18 @@ const authMiddleware = async (req, res, next) => {
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+      // Los tokens viejos no incluían email; se completa desde la DB para que
+      // los flujos que lo necesitan (p. ej. checkout Premium) funcionen.
+      let email = decoded.email || null;
+      if (!email && decoded.id) {
+        const [rows] = await db.query('SELECT email FROM usuarios WHERE id = ? LIMIT 1', [decoded.id]);
+        email = rows[0]?.email || null;
+      }
+
       req.user = {
         id: decoded.id,
         username: decoded.username,
+        email,
         authMethod: 'jwt_legacy'
       };
 

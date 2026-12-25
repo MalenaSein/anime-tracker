@@ -14,7 +14,8 @@ async function initDatabase() {
           'user_profiles', 'user_stats', 'xp_events', 'achievements', 'user_achievements',
           'plans', 'subscriptions', 'billing_events',
           'friendships', 'clubs', 'club_members', 'notifications',
-          'club_posts', 'club_messages', 'notification_settings'
+          'club_posts', 'club_messages', 'notification_settings',
+          'schedule_notifications'
         )
     `);
 
@@ -33,6 +34,7 @@ async function initDatabase() {
     const notificationSettingsExists = existingTables.includes('notification_settings');
     const clubPostsExists = existingTables.includes('club_posts');
     const clubMessagesExists = existingTables.includes('club_messages');
+    const scheduleNotificationsExists = existingTables.includes('schedule_notifications');
 
     const tableExists = (name) => existingTables.includes(name);
 
@@ -187,6 +189,26 @@ async function initDatabase() {
     }
 
     // ============================================
+    // TABLA SCHEDULE_NOTIFICATIONS (idempotencia del scheduler)
+    // ============================================
+    if (!scheduleNotificationsExists) {
+      await db.query(`
+        CREATE TABLE schedule_notifications (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          schedule_id INT NOT NULL,
+          scheduled_for DATETIME NOT NULL,
+          sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_schedule_notification (schedule_id, scheduled_for),
+          FOREIGN KEY (schedule_id) REFERENCES schedules(id) ON DELETE CASCADE,
+          INDEX idx_schedule_notifications_sent (sent_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "schedule_notifications" creada');
+    } else {
+      console.log('✅ Tabla "schedule_notifications" verificada');
+    }
+
+    // ============================================
     // TABLA PUSH_SUBSCRIPTIONS
     // ============================================
     if (!pushSubscriptionsExists) {
@@ -194,18 +216,51 @@ async function initDatabase() {
         CREATE TABLE push_subscriptions (
           id INT AUTO_INCREMENT PRIMARY KEY,
           user_id INT NOT NULL,
-          endpoint VARCHAR(500) NOT NULL UNIQUE,
+          endpoint VARCHAR(500) NOT NULL,
           p256dh VARCHAR(255) NOT NULL,
           auth VARCHAR(255) NOT NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          UNIQUE KEY uq_push_user_endpoint (user_id, endpoint(255)),
           INDEX idx_user_id (user_id),
           INDEX idx_endpoint (endpoint(255))
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
       console.log('✅ Tabla "push_subscriptions" creada');
     } else {
+      // Migración: el endpoint era UNIQUE global, lo que permitía que un usuario
+      // "reclamara" la suscripción de otro. La unicidad pasa a ser por usuario.
+      const [endpointIndexes] = await db.query(`
+        SELECT INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME
+        FROM INFORMATION_SCHEMA.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'push_subscriptions'
+          AND NON_UNIQUE = 0
+        ORDER BY INDEX_NAME, SEQ_IN_INDEX
+      `);
+      const uniqueIndexes = endpointIndexes.reduce((acc, row) => {
+        acc[row.INDEX_NAME] = acc[row.INDEX_NAME] || [];
+        acc[row.INDEX_NAME].push(row.COLUMN_NAME);
+        return acc;
+      }, {});
+      const hasScopedUnique = Object.values(uniqueIndexes)
+        .some((cols) => cols.length === 2 && cols.includes('user_id') && cols.includes('endpoint'));
+
+      if (!hasScopedUnique) {
+        const legacyEndpointIndex = Object.entries(uniqueIndexes)
+          .find(([, cols]) => cols.length === 1 && cols[0] === 'endpoint');
+        if (legacyEndpointIndex) {
+          await db.query(`ALTER TABLE push_subscriptions DROP INDEX \`${legacyEndpointIndex[0]}\``)
+            .catch((error) => console.warn('⚠️ No se pudo quitar el índice UNIQUE de endpoint:', error.message));
+        }
+        await db.query(
+          `ALTER TABLE push_subscriptions ADD UNIQUE KEY uq_push_user_endpoint (user_id, endpoint(255))`
+        )
+          .then(() => console.log('✅ Índice UNIQUE de push por usuario verificado'))
+          .catch((error) => {
+            console.warn('⚠️ No se pudo crear el índice UNIQUE de push por usuario:', error.message);
+          });
+      }
       console.log('✅ Tabla "push_subscriptions" verificada');
     }
 
@@ -466,6 +521,7 @@ async function initDatabase() {
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
           FOREIGN KEY (plan_id) REFERENCES plans(id) ON DELETE RESTRICT,
+          UNIQUE KEY uq_subscription_provider (provider, provider_subscription_id),
           INDEX idx_subscriptions_user_status (user_id, status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
@@ -479,6 +535,23 @@ async function initDatabase() {
       if (!subColumns.some(col => col.COLUMN_NAME === 'provider_customer_id')) {
         await db.query(`ALTER TABLE subscriptions ADD COLUMN provider_customer_id VARCHAR(255) NULL AFTER provider_subscription_id`);
         console.log('✅ Columna provider_customer_id agregada a subscriptions');
+      }
+
+      // UNIQUE (provider, provider_subscription_id): evita suscripciones duplicadas
+      // cuando dos webhooks concurrentes insertan el mismo recurso.
+      const [subIndexes] = await db.query(`
+        SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'subscriptions'
+          AND INDEX_NAME = 'uq_subscription_provider'
+      `);
+      if (subIndexes.length === 0) {
+        await db.query(
+          `ALTER TABLE subscriptions ADD UNIQUE KEY uq_subscription_provider (provider, provider_subscription_id)`
+        )
+          .then(() => console.log('✅ Índice UNIQUE de suscripciones verificado'))
+          .catch((error) => {
+            console.warn('⚠️ No se pudo crear el índice UNIQUE de suscripciones:', error.message);
+          });
       }
       console.log('✅ Tabla "subscriptions" verificada');
     }

@@ -33,25 +33,61 @@ if (!pushConfigured) {
 }
 
 // ============================================
+// VALIDACIÓN DE SUSCRIPCIÓN
+// ============================================
+function isValidPushEndpoint(endpoint) {
+  if (typeof endpoint !== 'string') return false;
+  const value = endpoint.trim();
+  if (!value || value.length > 500) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function normalizeSubscription(subscription) {
+  if (!subscription || typeof subscription !== 'object') return null;
+  const { endpoint, keys } = subscription;
+  if (!isValidPushEndpoint(endpoint)) return null;
+  if (!keys || typeof keys.p256dh !== 'string' || !keys.p256dh
+    || typeof keys.auth !== 'string' || !keys.auth) {
+    return null;
+  }
+  return {
+    endpoint: endpoint.trim(),
+    keys: { p256dh: keys.p256dh, auth: keys.auth }
+  };
+}
+
+// ============================================
 // GUARDAR SUSCRIPCIÓN DE USUARIO
 // ============================================
 const saveSubscription = async (userId, subscription) => {
+  const normalized = normalizeSubscription(subscription);
+  if (!normalized) {
+    const error = new Error('Suscripción push inválida');
+    error.statusCode = 400;
+    error.code = 'INVALID_SUBSCRIPTION';
+    throw error;
+  }
+
   try {
-    // Guardar en DB (necesitarás crear esta tabla)
+    // Unicidad por (user_id, endpoint): dos usuarios pueden coexistir con el
+    // mismo endpoint sin apropiarse de la suscripción del otro.
     await db.query(
       `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, created_at)
        VALUES (?, ?, ?, ?, NOW())
-       ON DUPLICATE KEY UPDATE 
-         user_id = VALUES(user_id),
-         endpoint = VALUES(endpoint),
+       ON DUPLICATE KEY UPDATE
          p256dh = VALUES(p256dh),
          auth = VALUES(auth),
          updated_at = NOW()`,
       [
         userId,
-        subscription.endpoint,
-        subscription.keys.p256dh,
-        subscription.keys.auth
+        normalized.endpoint,
+        normalized.keys.p256dh,
+        normalized.keys.auth
       ]
     );
     console.log('✅ Suscripción guardada para usuario:', userId);
@@ -181,5 +217,7 @@ const sendEpisodeNotification = async (userEmail, animeName, episodeTime, meta =
 module.exports = {
   sendEpisodeNotification,
   sendPushToUser,
-  saveSubscription
+  saveSubscription,
+  isValidPushEndpoint,
+  normalizeSubscription
 };

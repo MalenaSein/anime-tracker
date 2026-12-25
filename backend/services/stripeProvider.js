@@ -20,7 +20,7 @@ function getConfig({ requireWebhookSecret = true } = {}) {
     throw providerError('Los pagos todavía no están habilitados', 503, 'BILLING_DISABLED');
   }
 
-  const provider = (process.env.BILLING_PROVIDER || 'stripe').trim().toLowerCase();
+  const provider = (process.env.BILLING_PROVIDER || '').trim().toLowerCase();
   if (provider !== 'stripe') {
     throw providerError('El proveedor de pagos configurado no está soportado', 503, 'BILLING_PROVIDER_UNSUPPORTED');
   }
@@ -180,6 +180,13 @@ async function upsertSubscription(connection, subscription, fallbackUserId) {
     return;
   }
 
+  // Validar que el usuario exista antes de insertar (la FK fallaría si no).
+  const [userRows] = await connection.query('SELECT id FROM usuarios WHERE id = ? LIMIT 1', [userId]);
+  if (userRows.length === 0) {
+    console.warn(`⚠️ Webhook de Stripe con usuario inexistente ${userId} para suscripción ${subscription.id}`);
+    return;
+  }
+
   const planId = await getPremiumPlanId(connection);
   const status = mapStripeStatus(subscription.status);
   const periodEnd = subscription.current_period_end
@@ -189,23 +196,20 @@ async function upsertSubscription(connection, subscription, fallbackUserId) {
     ? subscription.customer
     : subscription.customer?.id || null;
 
-  if (existing.length > 0) {
-    await connection.query(
-      `UPDATE subscriptions
-       SET user_id = ?, plan_id = ?, status = ?, provider = 'stripe',
-           provider_subscription_id = ?, provider_customer_id = ?,
-           current_period_end = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ?`,
-      [userId, planId, status, subscription.id, customerId, periodEnd, existing[0].id]
-    );
-  } else {
-    await connection.query(
-      `INSERT INTO subscriptions
-         (user_id, plan_id, status, provider, provider_subscription_id, provider_customer_id, current_period_end)
-       VALUES (?, ?, ?, 'stripe', ?, ?, ?)`,
-      [userId, planId, status, subscription.id, customerId, periodEnd]
-    );
-  }
+  // Upsert atómico respaldado por UNIQUE (provider, provider_subscription_id).
+  // En el UPDATE no se reasigna user_id.
+  await connection.query(
+    `INSERT INTO subscriptions
+       (user_id, plan_id, status, provider, provider_subscription_id, provider_customer_id, current_period_end)
+     VALUES (?, ?, ?, 'stripe', ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       plan_id = VALUES(plan_id),
+       status = VALUES(status),
+       provider_customer_id = VALUES(provider_customer_id),
+       current_period_end = VALUES(current_period_end),
+       updated_at = CURRENT_TIMESTAMP`,
+    [userId, planId, status, subscription.id, customerId, periodEnd]
+  );
 }
 
 async function processWebhookEvent(connection, event, config) {

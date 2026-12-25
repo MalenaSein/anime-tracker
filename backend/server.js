@@ -91,8 +91,37 @@ const authLimiter = rateLimit({
   message: { error: 'Demasiados intentos. Intentá nuevamente en unos minutos.' }
 });
 
+// Endpoints que disparan llamadas a servicios externos (AniList/Jikan).
+const importLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Demasiadas importaciones. Esperá unos minutos.' }
+});
+
+const coversLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Demasiadas actualizaciones de portadas. Esperá unos minutos.' }
+});
+
+// Los webhooks también son llamados desde internet; un tope amplio evita abuso.
+const webhookLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Demasiadas peticiones al webhook.' }
+});
+
 app.use('/api', apiLimiter);
 app.use('/api/auth', authLimiter);
+app.use('/api/animes/import', importLimiter);
+app.use('/api/animes/refresh-covers', coversLimiter);
+app.use('/api/billing/webhook', webhookLimiter);
 
 app.use((req, res, next) => {
   console.log(`${req.method} ${req.path}`);
@@ -122,17 +151,15 @@ app.get('/ping', (req, res) => {
 
 app.get('/health', (req, res) => {
   const healthy = dbState.ready && missingEnv.length === 0;
+  // Endpoint público: no expone nombres de variables faltantes, errores de
+  // conexión (podrían incluir DB_HOST) ni detalles internos.
   res.status(healthy ? 200 : 503).json({
     status: healthy ? 'ok' : 'degraded',
     commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'unknown',
     uptime: Math.floor(process.uptime()) + 's',
-    missingEnv,
     db: {
       ready: dbState.ready,
-      initializing: dbState.initializing,
-      attempts: dbState.attempts,
-      lastAttemptAt: dbState.lastAttemptAt,
-      lastError: dbState.lastError
+      initializing: dbState.initializing
     }
   });
 });
