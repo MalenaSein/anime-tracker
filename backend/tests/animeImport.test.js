@@ -64,7 +64,7 @@ test('rechaza nombres vacíos y ratings inválidos', () => {
   assert.equal(normalizeAnimeImport({ nombre: 'X', capitulos_vistos: -1 }).ok, false);
 });
 
-test('acepta una portada http(s) y rechaza URLs inválidas', () => {
+test('exige una portada https y rechaza URLs inválidas', () => {
   const withImage = normalizeAnimeImport({
     nombre: 'Erased',
     imagen_url: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21234-XmqW39aQ9o7O.jpg'
@@ -72,6 +72,7 @@ test('acepta una portada http(s) y rechaza URLs inválidas', () => {
   assert.equal(withImage.ok, true);
   assert.match(withImage.value.imagen_url, /^https:\/\//);
 
+  assert.equal(normalizeAnimeImport({ nombre: 'X', imagen_url: 'http://example.com/a.jpg' }).ok, false);
   assert.equal(normalizeAnimeImport({ nombre: 'X', imagen_url: 'javascript:alert(1)' }).ok, false);
   assert.equal(normalizeAnimeImport({ nombre: 'X', imagen_url: 'no-es-url' }).ok, false);
 });

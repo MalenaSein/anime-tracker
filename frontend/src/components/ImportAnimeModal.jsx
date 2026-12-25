@@ -35,7 +35,7 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
       setFileName(file.name);
       setError('');
       setResult(null);
-    } catch (err) {
+    } catch {
       setError('No se pudo leer el archivo');
     }
   };

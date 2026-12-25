@@ -2,6 +2,9 @@ const db = require('../config/database');
 const { toInteger, isValidMinute } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 
+// Tope de horarios por usuario para evitar abuso/almacenamiento ilimitado.
+const MAX_SCHEDULES_PER_USER = 100;
+
 // ============================================
 // OBTENER TODOS LOS HORARIOS DE UN USUARIO
 // ============================================
@@ -69,6 +72,16 @@ exports.createSchedule = async (req, res) => {
       return res.status(404).json({ error: 'Anime no encontrado' });
     }
 
+    const [[{ total }]] = await db.query(
+      'SELECT COUNT(*) AS total FROM schedules WHERE user_id = ?',
+      [userId]
+    );
+    if (total >= MAX_SCHEDULES_PER_USER) {
+      return res.status(409).json({
+        error: `Alcanzaste el máximo de ${MAX_SCHEDULES_PER_USER} horarios`
+      });
+    }
+
     const [result] = await db.query(
       `INSERT INTO schedules (user_id, anime_id, day, hour, minute, notification_enabled)
        VALUES (?, ?, ?, ?, ?, ?)`,
@@ -96,7 +109,6 @@ exports.createSchedule = async (req, res) => {
     return sendDbErrorOr500(res, error);
   }
 };
-
 // ============================================
 // ACTUALIZAR UN HORARIO
 // ============================================

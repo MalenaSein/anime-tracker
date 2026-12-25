@@ -1,7 +1,8 @@
 const {
   isNonEmptyString,
   toInteger,
-  isValidEstado
+  isValidEstado,
+  isValidHttpsUrl
 } = require('./validation');
 
 const ESTADO_MAP = {
@@ -57,12 +58,8 @@ function normalizeAnimeImport(item) {
 
   let imagen = null;
   if (imagen_url !== undefined && imagen_url !== null && imagen_url !== '') {
-    if (
-      typeof imagen_url !== 'string' ||
-      !/^https?:\/\//i.test(imagen_url.trim()) ||
-      imagen_url.length > 500
-    ) {
-      return { ok: false, error: 'imagen_url debe ser una URL http(s) válida' };
+    if (typeof imagen_url !== 'string' || !isValidHttpsUrl(imagen_url)) {
+      return { ok: false, error: 'imagen_url debe ser una URL https válida (máx. 500 caracteres)' };
     }
     imagen = imagen_url.trim();
   }

@@ -87,6 +87,8 @@ const Filters = ({ filters, setFilters, animeTypes, isMobile = false }) => {
         <button
           onClick={() => setShowFilters(!showFilters)}
           style={styles.toggleButton}
+          aria-expanded={showFilters}
+          aria-controls="filters-panel"
           onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
           onMouseOut={(e) => e.target.style.background = 'var(--surface-2)'}
         >
@@ -95,10 +97,11 @@ const Filters = ({ filters, setFilters, animeTypes, isMobile = false }) => {
       </div>
 
       {showFilters && (
-        <div style={styles.filtersGrid}>
+        <div id="filters-panel" style={styles.filtersGrid}>
           <div style={styles.filterGroup}>
-            <label style={styles.label}>Tipo</label>
+            <label htmlFor="filter-tipo" style={styles.label}>Tipo</label>
             <select
+              id="filter-tipo"
               value={filters.tipo}
               onChange={(e) => setFilters({ ...filters, tipo: e.target.value })}
               style={styles.select}
@@ -111,8 +114,9 @@ const Filters = ({ filters, setFilters, animeTypes, isMobile = false }) => {
           </div>
 
           <div style={styles.filterGroup}>
-            <label style={styles.label}>Calificación</label>
+            <label htmlFor="filter-rating" style={styles.label}>Calificación</label>
             <select
+              id="filter-rating"
               value={filters.rating}
               onChange={(e) => setFilters({ ...filters, rating: e.target.value })}
               style={styles.select}
@@ -127,8 +131,9 @@ const Filters = ({ filters, setFilters, animeTypes, isMobile = false }) => {
           </div>
 
           <div style={styles.filterGroup}>
-            <label style={styles.label}>Ordenar</label>
+            <label htmlFor="filter-sort" style={styles.label}>Ordenar</label>
             <select
+              id="filter-sort"
               value={filters.sortBy}
               onChange={(e) => setFilters({ ...filters, sortBy: e.target.value })}
               style={styles.select}

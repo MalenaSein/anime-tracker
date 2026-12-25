@@ -18,6 +18,9 @@ const toInteger = (value) => {
 
 const isValidEstado = (value) => ESTADOS_ANIME.includes(value);
 
+// Calificación general del anime: 0 significa "sin calificar" (por eso el
+// rango es 0–5). Las calificaciones por episodio/temporada exigen 1–5
+// (ver parseCalificacion en ratingController).
 const isValidRating = (value) => {
   if (value === null || value === undefined) return true;
   if (typeof value === 'string' && value.trim() === '') return false;

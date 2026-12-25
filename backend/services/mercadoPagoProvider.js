@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const fetch = require('node-fetch');
 const db = require('../config/database');
+const { serializeBillingPayload } = require('../utils/billingPayload');
 
 const MP_API = 'https://api.mercadopago.com';
 
@@ -363,7 +364,7 @@ async function handleWebhook(req) {
     await connection.query(
       `INSERT INTO billing_events (provider, event_id, type, payload)
        VALUES ('mercadopago', ?, ?, ?)`,
-      [eventId, eventType || 'unknown', JSON.stringify(body)]
+      [eventId, eventType || 'unknown', serializeBillingPayload(body)]
     );
 
     await processWebhookEvent(connection, eventType, dataId, config);

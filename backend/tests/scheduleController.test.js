@@ -115,3 +115,59 @@ test('updateSchedule devuelve 404 si el horario no es del usuario', async () => 
     restoreDb();
   }
 });
+
+test('createSchedule rechaza cuando se alcanza el tope de horarios', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('SELECT id FROM animes WHERE id = ? AND user_id = ?')) {
+      return [[{ id: 9 }]];
+    }
+    if (sql.includes('COUNT(*) AS total FROM schedules')) {
+      return [[{ total: 100 }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await scheduleController.createSchedule(
+      { user: { id: 1 }, body: { anime_id: 9, day: 1, hour: 10, minute: 0 } },
+      res
+    );
+    assert.equal(res.statusCode, 409);
+    assert.match(res.body.error, /máximo de 100 horarios/);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('createSchedule inserta cuando está por debajo del tope', async () => {
+  let insertParams;
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('SELECT id FROM animes WHERE id = ? AND user_id = ?')) {
+      return [[{ id: 9 }]];
+    }
+    if (sql.includes('COUNT(*) AS total FROM schedules')) {
+      return [[{ total: 4 }]];
+    }
+    if (sql.startsWith('INSERT INTO schedules')) {
+      insertParams = params;
+      return [{ insertId: 12 }];
+    }
+    if (sql.includes('JOIN animes a ON s.anime_id = a.id')) {
+      return [[{ id: 12, anime_id: 9, day: 1, hour: 10, minute: 0, anime_nombre: 'Bleach' }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await scheduleController.createSchedule(
+      { user: { id: 1 }, body: { anime_id: 9, day: 1, hour: 10, minute: 0 } },
+      res
+    );
+    assert.equal(res.statusCode, 201);
+    assert.deepEqual(insertParams, [1, 9, 1, 10, 0, true]);
+  } finally {
+    restoreDb();
+  }
+});

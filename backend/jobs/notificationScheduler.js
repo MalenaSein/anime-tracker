@@ -6,6 +6,10 @@ const { buildNotificationLinks } = require('../utils/notificationLinks');
 const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const SCHEDULER_TIMEZONE = process.env.SCHEDULER_TIMEZONE || 'America/Argentina/Buenos_Aires';
 
+// Los webhooks de pago pueden contener datos personales (email, nombre,
+// dirección). Los purgamos pasado el período de retención configurable.
+const BILLING_EVENTS_RETENTION_DAYS = Number(process.env.BILLING_EVENTS_RETENTION_DAYS) || 90;
+
 // Caché en memoria solo como atajo; la fuente de verdad es la tabla
 // schedule_notifications (idempotencia entre instancias/reinicios).
 const notifiedKeys = new Set();
@@ -114,6 +118,27 @@ const runScheduledNotifications = async () => {
   }
 };
 
+// ============================================
+// RETENCIÓN DE EVENTOS DE FACTURACIÓN
+// ============================================
+// Se ejecuta una vez al día y elimina los webhooks antiguos para no
+// conservar datos personales indefinidamente.
+async function pruneBillingEvents() {
+  try {
+    const [result] = await db.query(
+      `DELETE FROM billing_events
+       WHERE processed_at < (NOW() - INTERVAL ? DAY)`,
+      [BILLING_EVENTS_RETENTION_DAYS]
+    );
+    const deleted = result?.affectedRows ?? 0;
+    if (deleted > 0) {
+      console.log(`🧹 Eliminados ${deleted} evento(s) de facturación antiguos (>${BILLING_EVENTS_RETENTION_DAYS} días)`);
+    }
+  } catch (error) {
+    console.error('❌ Error purgando eventos de facturación:', error.message);
+  }
+}
+
 const scheduleNotifications = () => {
   cron.schedule('* * * * *', async () => {
     if (isRunning) {
@@ -135,7 +160,10 @@ const scheduleNotifications = () => {
     }
   });
 
+  // Purga diaria a las 3:00 en la zona configurada.
+  cron.schedule('0 3 * * *', pruneBillingEvents, { timezone: SCHEDULER_TIMEZONE });
+
   console.log('📧 Scheduler de notificaciones iniciado (se ejecuta cada minuto)');
 };
 
-module.exports = { scheduleNotifications, runScheduledNotifications, formatScheduledFor };
+module.exports = { scheduleNotifications, runScheduledNotifications, pruneBillingEvents, formatScheduledFor };

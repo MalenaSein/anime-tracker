@@ -18,7 +18,6 @@ const MusicPlayer = () => {
   const [pos, setPos] = useState({ x: null, y: null });
   const [dragging, setDragging] = useState(false);
   const dragOffset = useRef({ x: 0, y: 0 });
-  const playerRef = useRef(null);
 
   // Set default position bottom-right on mount (clampeada a la pantalla)
   useEffect(() => {
@@ -135,7 +134,6 @@ const MusicPlayer = () => {
       {/* Player window */}
       {open && (
         <div
-          ref={playerRef}
           style={{
             position: 'fixed',
             left: pos.x,
@@ -189,7 +187,8 @@ const MusicPlayer = () => {
             </button>
           </div>
 
-          {/* YouTube iframe - siempre montado, solo se oculta visualmente */}
+          {/* El iframe sigue montado al minimizar (display:none) para no cortar
+              la reproducción; se desmonta solo al cerrar el reproductor. */}
           <div style={{
             position: 'relative', width: '100%', paddingBottom: '56.25%',
             display: minimized ? 'none' : 'block'

@@ -127,6 +127,14 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
     setShowPassword(false);
     setError('');
     setSuccess('');
+    setProfileData(null);
+    setProfileAnimes([]);
+    setBio('');
+    setAvatarUrl('');
+    setAccentColor('#8e3a4b');
+    setFavoriteAnimeId('');
+    setIsPublic(false);
+    setNotificationSettings(DEFAULT_NOTIFICATION_SETTINGS);
   };
 
   const handleClose = () => {
@@ -289,7 +297,9 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
       <div
         style={{
           ...modalStyle,
-          ...(view === 'profile' ? { maxWidth: '30rem', maxHeight: '88vh', overflowY: 'auto' } : {})
+          ...(view === 'profile' || view === 'premium'
+            ? { maxWidth: '30rem', maxHeight: '88vh', overflowY: 'auto' }
+            : {})
         }}
         onClick={(e) => e.stopPropagation()}
       >

@@ -1,8 +1,34 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 const SeasonModal = ({ show, onClose, animes, onSelect }) => {
+  const [error, setError] = useState('');
+  const [selecting, setSelecting] = useState(false);
+  const titleId = 'season-modal-title';
+
+  useEffect(() => {
+    if (!show) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [show, onClose]);
+
   if (!show) return null;
 
   const completedAnimes = animes.filter(a => a.estado === 'completado');
+
+  const handleSelect = async (id) => {
+    setError('');
+    setSelecting(true);
+    try {
+      const ok = await onSelect(id);
+      if (ok === false) setError('No se pudo seleccionar el anime');
+    } catch (err) {
+      setError(err.message || 'No se pudo seleccionar el anime');
+    } finally {
+      setSelecting(false);
+    }
+  };
 
   const styles = {
     overlay: {
@@ -75,9 +101,21 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
 
   return (
     <div style={styles.overlay} onClick={onClose}>
-      <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <h2 style={styles.title}>Seleccionar Anime Completado</h2>
-        
+      <div
+        style={styles.modal}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <h2 id={titleId} style={styles.title}>Seleccionar Anime Completado</h2>
+
+        {error && (
+          <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '0.75rem' }}>
+            {error}
+          </div>
+        )}
+
         {completedAnimes.length === 0 ? (
           <p style={styles.emptyMessage}>
             No tienes animes completados aún
@@ -87,8 +125,9 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
             {completedAnimes.map(anime => (
               <button
                 key={anime.id}
-                onClick={() => onSelect(anime.id)}
-                style={styles.animeButton}
+                onClick={() => handleSelect(anime.id)}
+                disabled={selecting}
+                style={{ ...styles.animeButton, opacity: selecting ? 0.6 : 1 }}
                 onMouseOver={(e) => {
                   e.currentTarget.style.background = 'var(--surface-2)';
                   e.currentTarget.style.borderColor = 'var(--primary)';
@@ -108,6 +147,7 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
         <button
           onClick={onClose}
           style={styles.closeButton}
+          aria-label="Cancelar"
           onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
           onMouseOut={(e) => e.target.style.background = 'var(--surface-2)'}
         >

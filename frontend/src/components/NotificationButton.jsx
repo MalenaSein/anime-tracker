@@ -32,9 +32,8 @@ const NotificationButton = () => {
   const checkExistingSubscription = async () => {
     try {
       const reg = await navigator.serviceWorker.getRegistration();
-      if (!reg) { console.log('[Notif] No hay SW registrado'); return; }
+      if (!reg) return;
       const sub = await reg.pushManager.getSubscription();
-      console.log('[Notif] Suscripcion existente:', sub ? 'SI' : 'NO');
 
       // Reasociar la suscripción del navegador al usuario actual.
       // Evita que un usuario reciba las notificaciones de otra cuenta
@@ -76,35 +75,27 @@ const NotificationButton = () => {
   };
 
   const doSubscribe = async () => {
-    console.log('[Notif] 1. Solicitando permiso...');
     const perm = await Notification.requestPermission();
     setPermission(perm);
     if (perm !== 'granted') throw new Error('Permiso denegado');
 
-    console.log('[Notif] 2. Buscando SW en:', SW_URL);
     let reg = await navigator.serviceWorker.getRegistration();
     if (!reg) {
       reg = await navigator.serviceWorker.register(SW_URL);
-      console.log('[Notif] SW registrado:', reg.scope);
     }
 
-    console.log('[Notif] 3. Esperando SW activo...');
     const readyReg = await navigator.serviceWorker.ready;
 
-    console.log('[Notif] 4. Obteniendo clave VAPID...');
     const resp = await apiFetch('/push/vapid-public-key');
     if (!resp.ok) throw new Error(`Error VAPID (${resp.status})`);
     const { publicKey } = await resp.json();
-    console.log('[Notif] Clave VAPID:', publicKey ? publicKey.substring(0,20)+'...' : 'NULL');
     if (!publicKey) throw new Error('VAPID_PUBLIC_KEY no configurada en el servidor');
 
-    console.log('[Notif] 5. Suscribiendo...');
     const sub = await readyReg.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(publicKey)
     });
 
-    console.log('[Notif] 6. Guardando en backend...');
     const token = localStorage.getItem('token');
     if (!token) throw new Error('No hay sesion');
 
@@ -121,7 +112,6 @@ const NotificationButton = () => {
     }
 
     setSubscribed(true);
-    console.log('[Notif] Suscripcion completada!');
   };
 
   const doUnsubscribe = async () => {

@@ -11,9 +11,9 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 | Ítem | Estado |
 | --- | --- |
-| Tests backend | **109/109 pasan** (`npm --prefix backend test`) |
+| Tests backend | **114/114 pasan** (`npm --prefix backend test`) |
 | Tests frontend | **24/24 pasan**, 9 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
-| Build local | OK — `main.122691c7.js` + `main.46c47b98.css` |
+| Build local | OK — `main.ba070fae.js` + `main.46c47b98.css` |
 | Build en CI | OK — `main.e6545d2e.js` + `main.46c47b98.css` |
 | GitHub Pages | Sirve `main.e6545d2e.js` del commit `bf49a1af` |
 | Render `/health` | **200**, `db.ready: true`, commit `5d8e0a19` |
@@ -84,6 +84,37 @@ Se incorporaron al repositorio junto con las Fases A y B. `imports/animes-import
 
 ---
 
+## 1.3 Estado de ejecución (deuda menor de §5 cerrada)
+
+Se cerraron los ítems abiertos ⏳ de §5 (bugs y deuda menor) **sin tocar las Fases E/F**.
+
+### Backend
+
+1. **Cota de horarios por usuario** — `createSchedule` rechaza con `409` al superar `MAX_SCHEDULES_PER_USER = 100` (`backend/controllers/scheduleController.js`).
+2. **`imagen_url` de importaciones exige `https`** — `normalizeAnimeImport` usa `isValidHttpsUrl` (coherente con streaming/perfil); se rechaza `http://` (`backend/utils/animeImport.js`).
+3. **Menos PII en `billing_events`** — nuevo `serializeBillingPayload` trunca el cuerpo (>20 KB) y se purgan a diario los eventos >`BILLING_EVENTS_RETENTION_DAYS` (90 por defecto) (`backend/utils/billingPayload.js`, `backend/jobs/notificationScheduler.js`, ambos proveedores).
+4. **Firebase con configuración parcial** — si faltan variables, se intenta `firebase-service-account.json` antes de deshabilitar la auth, con aviso explícito (`backend/config/firebase.js`).
+5. **Aviso de TLS de DB** — en producción, si `DB_SSL_STRICT !== 'true'` se emite una advertencia al arrancar (`backend/config/database.js`).
+6. **Semántica de `isValidRating`** — documentado: `0` = "sin calificar" para la nota general del anime; las calificaciones por episodio/temporada siguen exigiendo 1–5 (`backend/utils/validation.js`).
+
+### Frontend
+
+1. **`SeasonModal`** — cierra con Escape, `role="dialog"`/`aria-modal`/`aria-labelledby`, y `onSelect` ahora devuelve resultado con feedback de error (`SeasonModal.jsx`, `Dashboard.addNewSeason`).
+2. **`Filters`** — `htmlFor`/`id` en los selects y `aria-expanded`/`aria-controls` en el toggle.
+3. **Menú de `AnimeCard`** — mide la altura real del menú (`useLayoutEffect`) en vez de asumir 200 px.
+4. **`ProfileModal`** — el modal Premium ya hace scroll (misma rama que `profile`); `reset()` limpia `profileData`, animes, bio, avatar, color, favorito, privacidad y preferencias.
+5. **`PremiumModal`** — el portal exige `checkoutReady` (`billingEnabled && billingConfigured`) y `handleCheckout` recibe el plan explícito en vez de leer un `selectedPlan` obsoleto.
+6. **`Dashboard.updateAnime`** — mergea (`{ ...a, ...data }`) la respuesta del servidor en vez de reemplazar el anime.
+7. **`MusicPlayer`** — eliminado `playerRef` muerto y corregido el comentario del iframe.
+8. **`NotificationButton`** — eliminados los logs de depuración (incluido el troceo de VAPID).
+9. **`ImportAnimeModal`** — `catch` sin variable.
+
+**Tests añadidos:** casos de tope/under-tope en `scheduleController.test.js`, rechazo de `http://` en `animeImport.test.js` y `billingPayload.test.js`.
+
+**Verificación:** backend `114/114`, frontend `24/24`, build local OK (`main.ba070fae.js`).
+
+---
+
 ## 2. Resumen ejecutivo por prioridad
 
 | Prioridad | Área | Estado |
@@ -100,7 +131,7 @@ Se incorporaron al repositorio junto con las Fases A y B. `imports/animes-import
 | **Media** | `animes.generos` se muestra pero nunca se guarda | ✅ resuelto (Fase B) |
 | **Media** | Cobertura de tests insuficiente en piezas críticas | Mejorada; siguen faltando HTTP de integración y `animeController` |
 | **Media** | Pagos/aparte de flags apagados, sin sandbox E2E | Pendiente operativo (Fase E) |
-| **Baja** | Timers sin cleanup, labels sin `htmlFor`, logs de depuración, código muerto | Deuda menor (parcial) |
+| **Baja** | Timers sin cleanup, labels sin `htmlFor`, logs de depuración, código muerto | ✅ resuelto (§1.3), salvo logs de backend (refactor a logger, §8.3) |
 | **Baja** | Endurecer `/health` y rate limits específicos | ✅ resuelto (Fase D); TLS de DB documentado |
 
 No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los hallazgos restantes son operativos (deploy, sandbox de pagos) o deuda menor.
@@ -129,7 +160,7 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 
 ## 4. Funcionalidades a medio terminar / incompletas
 
-> **Nota:** varios de estos ítems ya se resolvieron: Fase B → edición de horarios (3), géneros (1), perfil público (4), búsqueda de clubes (5), stats/logros (6, 7), paginación (13), columnas legacy (2) y validación de `markRead` (15); Fase C/D → suscripciones push reasignables (14).
+> **Nota:** varios de estos ítems ya se resolvieron: Fase A → editar `por_ver` (11) y finalizar sin calificar (12); Fase B → edición de horarios (3), géneros (1), perfil público (4), búsqueda de clubes (5), stats/logros (6, 7), paginación (13), columnas legacy (2) y validación de `markRead` (15); Fase C/D → suscripciones push reasignables (14).
 
 1. **Géneros de anime sin persistir** — La columna `animes.generos` se crea/migra (`backend/initDatabase.js:118,144-150`) y se muestra en la ficha (`frontend/src/components/AnimeDetailsModal.jsx:274-275`), pero **ningún** controlador la escribe (`createAnime`/`updateAnime`/import no la incluyen) ni se captura desde AniList. Siempre queda vacía.
 2. **Recuperación de contraseña legacy sin implementar** — Se crean/migran `recovery_pin`, `reset_token`, `reset_token_expiry` (`backend/initDatabase.js:50-52,69-79`), pero no existe ningún endpoint ni controlador que las use. El reset real va por Firebase.
@@ -155,7 +186,7 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 
 ### 5.1 Backend
 
-> ✅ = resuelto en Fases A–D. ⏳ = sigue abierto.
+> ✅ = resuelto (Fases A–D o §1.3). ⏳ = sigue abierto.
 
 | Sev | Hallazgo | Evidencia |
 | --- | --- | --- |
@@ -167,46 +198,46 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 | Media | ✅ Mercado Pago firma sobre `data.id` (ya no cae en `query.id`) | `backend/services/mercadoPagoProvider.js` |
 | Media | ✅ `upsertSubscription` valida que `external_reference` apunte a un usuario existente antes de insertar | `backend/services/mercadoPagoProvider.js` |
 | Media | ✅ `/health` ya no expone `missingEnv`, `attempts`, `lastAttemptAt` ni `lastError` (`DB_HOST`) | `backend/server.js` |
-| Media | ⏳ TLS de DB con `rejectUnauthorized: false` por defecto; se documenta `DB_SSL_STRICT=true` para producción | `backend/config/database.js`, `backend/.env.example` |
+| Media | ✅ TLS de DB: se mantiene `rejectUnauthorized: false` por defecto, pero en producción se emite aviso si `DB_SSL_STRICT!=='true'` | `backend/config/database.js`, `backend/.env.example` |
 | Media | ✅ Rate limits específicos para `/animes/import`, `/animes/refresh-covers` y `/billing/webhook` | `backend/server.js` |
-| Media | ⏳ `scheduleController` sin paginación/tope: horarios ilimitados por usuario | `backend/controllers/scheduleController.js` |
-| Baja | ⏳ `isValidRating` acepta 0 pero `ratingController` exige 1–5 (semántica inconsistente) | `backend/utils/validation.js`, `backend/controllers/ratingController.js` |
+| Media | ✅ `scheduleController` limita a 100 horarios por usuario (`409` al superar) | `backend/controllers/scheduleController.js` |
+| Baja | ✅ `isValidRating` documentado: `0` = sin calificar (general); episodios/temporada exigen 1–5 | `backend/utils/validation.js`, `backend/controllers/ratingController.js` |
 | Baja | ✅ `toInteger` rechaza booleanos y cadenas vacías (evita `day: ''` → lunes) | `backend/utils/validation.js` |
-| Baja | ⏳ Import permite `imagen_url` `http://` pero streaming/perfil exigen `https` | `backend/utils/animeImport.js` |
-| Baja | ⏳ `billing_events.payload` guarda el body completo del webhook (posible PII) sin política de retención | `backend/initDatabase.js` |
-| Baja | ⏳ Config parcial de Firebase deshabilita toda la auth Firebase (queda solo JWT legacy) | `backend/config/firebase.js` |
+| Baja | ✅ Import exige `imagen_url` `https` (coherente con streaming/perfil) | `backend/utils/animeImport.js` |
+| Baja | ✅ `billing_events.payload` truncado (>20 KB) y purgado a diario (`BILLING_EVENTS_RETENTION_DAYS`) | `backend/utils/billingPayload.js`, `backend/jobs/notificationScheduler.js` |
+| Baja | ✅ Config parcial de Firebase intenta el JSON de servicio antes de caer a JWT legacy (con aviso) | `backend/config/firebase.js` |
 | Baja | ✅ `DB_RETRY_MS` ahora está en `.env.example` | `backend/.env.example` |
 | Baja | ✅ `stripeProvider.getConfig` ya no asume `stripe` por defecto (consistente con `billingProvider`) | `backend/services/stripeProvider.js` |
 
 ### 5.2 Frontend
 
-| Sev | Hallazgo | Evidencia |
+> ✅ = resuelto (Fase A o sección §1.3).
+
+| Sev | Hallazgo | Estado / Evidencia |
 | --- | --- | --- |
-| Media | `ScheduleCalendar` define componentes anidados (`ScheduleItemComponent`, `MobileCalendar`, `DesktopCalendar`, `CellContent`, `Modal`): nueva identidad por render → remounts, se pierde `isHovered`/`isFocus` y el `autoFocus` | `frontend/src/components/ScheduleCalendar.jsx:495-698` |
-| Media | `ClubsPage`: `handleViewClub` dispara `get` + `loadClubFeed` sin cancelación; clicks rápidos pueden mezclar club seleccionado y feed | `frontend/src/pages/ClubsPage.jsx:177-198` |
-| Media | Polling del chat (5 s) reemplaza mensajes mientras el envío es optimista → duplicados o mensajes perdidos | `frontend/src/pages/ClubsPage.jsx:124-140,341` |
-| Media | `NotificationBell`: el polling de 30 s puede pisar el estado optimista de "leída" | `frontend/src/components/NotificationBell.jsx:45,80-87` |
-| Media | `SeasonModal` no maneja Escape ni `role="dialog"` y `onSelect` no devuelve resultado → sin feedback si falla el update | `frontend/src/components/SeasonModal.jsx:31-33`, `frontend/src/pages/Dashboard.jsx:186-198` |
-| Media | Labels de filtros sin `htmlFor`/`id` (accesibilidad) | `frontend/src/components/Filters.jsx:100,114,130` |
-| Baja | Menú de `AnimeCard` asume altura fija 200 px y puede desbordar | `frontend/src/components/AnimeCard.jsx:153` |
-| Baja | Varios `setTimeout` sin cleanup (ProfileModal 1500 ms, AnimeDetailsModal 2500 ms, SocialModal, AnimeCard 50 ms) | `ProfileModal.jsx:144`, `AnimeDetailsModal.jsx:89-92`, `SocialModal.jsx:35`, `AnimeCard.jsx:146` |
-| Baja | `ProfileModal`: modal Premium sin scroll (solo `view === 'profile'` tiene `overflowY`) | `frontend/src/components/ProfileModal.jsx:288,615` |
-| Baja | Estado obsoleto al reabrir perfil: `reset()` no limpia `profileData`/`notificationSettings` | `frontend/src/components/ProfileModal.jsx:120-127` |
-| Baja | `PremiumModal`: botón de portal se habilita solo con `billingEnabled`, no con `billingConfigured`; `selectedPlan` leído antes de actualizarse | `frontend/src/components/PremiumModal.jsx:76-84,214` |
-| Baja | `Dashboard.updateAnime` reemplaza el anime por la respuesta del servidor (si faltara un campo, se pierde en local) | `frontend/src/pages/Dashboard.jsx:200-216` |
-| Baja | `MusicPlayer`: `playerRef` muerto; comentario dice "siempre montado" pero el iframe se desmonta al cerrar | `frontend/src/components/MusicPlayer.jsx:21,138,192` |
-| Baja | `NotificationButton`: 11 `console.log` de depuración (incluye troceo de VAPID) | `frontend/src/components/NotificationButton.jsx:35-124` |
-| Baja | Hover restore con color incorrecto (`var(--text)` en vez de `--surface-2`) | `frontend/src/components/AddAnimeModal.jsx:186`, `frontend/src/components/SeasonModal.jsx:112` |
+| Media | `ScheduleCalendar` define componentes anidados → remounts | ✅ Fase A |
+| Media | `ClubsPage`: `handleViewClub` sin cancelación | ✅ Fase A |
+| Media | Polling del chat (5 s) pisaba el envío optimista | ✅ Fase A |
+| Media | `NotificationBell`: el polling de 30 s pisaba el estado optimista de "leída" | ✅ Fase A |
+| Media | `SeasonModal` sin Escape/`role="dialog"` ni feedback de `onSelect` | ✅ cierra con Escape, `role="dialog"`/`aria-modal`, error visible (`SeasonModal.jsx`, `Dashboard`) |
+| Media | Labels de filtros sin `htmlFor`/`id` | ✅ `Filters.jsx` |
+| Baja | Menú de `AnimeCard` asumía 200 px | ✅ mide la altura real (`AnimeCard.jsx`) |
+| Baja | Varios `setTimeout` sin cleanup | ✅ Fase A |
+| Baja | `ProfileModal`: modal Premium sin scroll | ✅ misma rama de scroll que `profile` (`ProfileModal.jsx`) |
+| Baja | `reset()` no limpiaba estado del perfil | ✅ limpia perfil, preferencias y campos (`ProfileModal.jsx`) |
+| Baja | `PremiumModal`: portal habilitado sin `billingConfigured`; `selectedPlan` obsoleto | ✅ exige `checkoutReady` y pasa el plan explícito (`PremiumModal.jsx`) |
+| Baja | `Dashboard.updateAnime` reemplazaba el anime por la respuesta del servidor | ✅ merge `{ ...a, ...data }` (`Dashboard.jsx`) |
+| Baja | `MusicPlayer`: `playerRef` muerto y comentario incorrecto | ✅ eliminados (`MusicPlayer.jsx`) |
+| Baja | `NotificationButton`: logs de depuración | ✅ eliminados (`NotificationButton.jsx`) |
+| Baja | Hover restore con color incorrecto | ✅ Fase A (`AddAnimeModal`, `SeasonModal`) |
 
 ### 5.3 Código muerto / no usado
 
-- `animes.generos` (no se escribe nunca).
-- `recovery_pin` / `reset_token` / `reset_token_expiry`.
-- `playerRef` (`MusicPlayer.jsx:21,138`).
-- `onUpdateSchedule` prop (`ScheduleCalendar.jsx:5`).
-- `catch (err)` sin uso (`ImportAnimeModal.jsx:38`).
-- `profileAPI.getPublic` (`api.js:206`) y parámetro `q` de `clubAPI.getAll` (`api.js:279`) sin consumidores.
-- ~20 `console.log` en backend (`controllers/services/middleware/jobs`) y 11 en `NotificationButton`.
+- ✅ `animes.generos` se escribe (Fase B).
+- ✅ Columnas legacy de recuperación eliminadas (Fase B).
+- ✅ `playerRef` eliminado; `catch (err)` sin uso eliminado (`ImportAnimeModal.jsx`).
+- ✅ `onUpdateSchedule` prop eliminado (Fase A); `profileAPI.getPublic` y `clubAPI.getAll(q)` ya tienen consumidores (Fase B).
+- ⏳ ~20 `console.log` en backend (`controllers/services/middleware/jobs`) — parte del refactor a logger (§8.3).
 
 ---
 
@@ -217,13 +248,13 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 - **Webhooks:** firma HMAC con `timingSafeEqual` y ventana de timestamp en ambos proveedores, dedupe por `billing_events (provider, event_id)` y `UNIQUE (provider, provider_subscription_id)` con upsert atómico.
 - **XP:** idempotente con `xp_events UNIQUE (user_id, type, ref_id)` y captura de `ER_DUP_ENTRY`.
 - **Push:** idempotencia del scheduler en DB y suscripciones únicas por `(user_id, endpoint)`.
-- **Pendiente:** TLS de DB estricto en producción (`DB_SSL_STRICT=true`), retención de `billing_events.payload` (posible PII), Términos/Privacidad/consentimiento antes de habilitar anuncios o cobros.
+- **Pendiente:** activar TLS de DB estricto en producción (`DB_SSL_STRICT=true`; ya hay aviso al arrancar), Términos/Privacidad/consentimiento antes de habilitar anuncios o cobros.
 
 ---
 
 ## 7. Cobertura de tests
 
-**Backend (17 archivos):** `animeCovers`, `animeImport`, `auth`, `billingProvider`, `billing`, `clubCommunity`, `dbErrors`, `mercadoPagoProvider`, `mercadoPagoWebhook`, `notifications`, `profileXp`, `pushSubscription`, `ratingStreaming`, `scheduleController`, `scheduler`, `social`, `validation`.
+**Backend (18 archivos):** `animeCovers`, `animeImport`, `auth`, `billingPayload`, `billingProvider`, `billing`, `clubCommunity`, `dbErrors`, `mercadoPagoProvider`, `mercadoPagoWebhook`, `notifications`, `profileXp`, `pushSubscription`, `ratingStreaming`, `scheduleController`, `scheduler`, `social`, `validation`.
 
 **Frontend (9 suites):** `DetailsAndProfile`, `MobileNav`, `NotificationBell`, `SocialModal`, `ClubsPage`, `importParser`, entre otras.
 

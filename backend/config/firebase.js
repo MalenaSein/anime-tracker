@@ -24,32 +24,33 @@ function loadServiceAccount() {
 
 if (!admin.apps.length) {
   try {
-    if (process.env.FIREBASE_PROJECT_ID) {
-      const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-      const privateKey = process.env.FIREBASE_PRIVATE_KEY;
+    const { FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY } = process.env;
+    const hasEnvCreds = Boolean(FIREBASE_PROJECT_ID && FIREBASE_CLIENT_EMAIL && FIREBASE_PRIVATE_KEY);
+    const hasPartialEnvCreds = Boolean(FIREBASE_PROJECT_ID || FIREBASE_CLIENT_EMAIL || FIREBASE_PRIVATE_KEY);
 
-      if (!clientEmail || !privateKey) {
-        throw new Error('Faltan FIREBASE_CLIENT_EMAIL o FIREBASE_PRIVATE_KEY');
-      }
-
+    if (hasEnvCreds) {
       admin.initializeApp({
         credential: admin.credential.cert({
-          projectId: process.env.FIREBASE_PROJECT_ID,
-          clientEmail,
-          privateKey: privateKey.replace(/\\n/g, '\n')
+          projectId: FIREBASE_PROJECT_ID,
+          clientEmail: FIREBASE_CLIENT_EMAIL,
+          privateKey: FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n')
         })
       });
       console.log('✅ Firebase Admin inicializado con variables de entorno');
     } else {
+      // Config por variables incompleta (o ausente): intentamos el archivo JSON
+      // antes de deshabilitar la autenticación Firebase.
       const serviceAccount = loadServiceAccount();
 
-      if (!serviceAccount) {
-        console.warn('⚠️ Firebase Admin no configurado. Se usará solo autenticación JWT legacy.');
-      } else {
+      if (serviceAccount) {
         admin.initializeApp({
           credential: admin.credential.cert(serviceAccount)
         });
         console.log('✅ Firebase Admin inicializado con archivo JSON');
+      } else if (hasPartialEnvCreds) {
+        console.warn('⚠️ Configuración de Firebase parcial: definí FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL y FIREBASE_PRIVATE_KEY, o colocá firebase-service-account.json. Por ahora se usa solo autenticación JWT legacy.');
+      } else {
+        console.warn('⚠️ Firebase Admin no configurado. Se usará solo autenticación JWT legacy.');
       }
     }
   } catch (error) {

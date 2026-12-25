@@ -51,7 +51,7 @@ const PremiumModal = ({ onClose }) => {
       ? `La configuración de ${providerName} está incompleta en el servidor (faltan variables ${providerEnv}).`
       : '';
 
-  const handleCheckout = async () => {
+  const handleCheckout = async (planCode = selectedPlan) => {
     setError('');
     setNotice('');
     if (!checkoutReady) {
@@ -60,7 +60,7 @@ const PremiumModal = ({ onClose }) => {
     }
     setProcessing('checkout');
     try {
-      const session = await billingAPI.checkout(selectedPlan);
+      const session = await billingAPI.checkout(planCode);
       if (session?.url) {
         window.location.href = session.url;
       } else {
@@ -80,7 +80,7 @@ const PremiumModal = ({ onClose }) => {
       setError(disabledReason);
       return;
     }
-    handleCheckout();
+    handleCheckout(plan.code);
   };
 
   const handlePortal = async () => {
@@ -211,12 +211,12 @@ const PremiumModal = ({ onClose }) => {
           <button
             type="button"
             onClick={handlePortal}
-            disabled={!billingEnabled || processing === 'portal'}
+            disabled={!checkoutReady || processing === 'portal'}
             style={{
               width: '100%', padding: '0.75rem', borderRadius: '0.5rem',
-              border: 'none', background: !billingEnabled ? 'var(--border-strong)' : 'var(--primary)',
-              color: !billingEnabled ? 'var(--text-subtle)' : 'var(--on-primary)',
-              cursor: !billingEnabled ? 'not-allowed' : 'pointer', fontWeight: 600,
+              border: 'none', background: !checkoutReady ? 'var(--border-strong)' : 'var(--primary)',
+              color: !checkoutReady ? 'var(--text-subtle)' : 'var(--on-primary)',
+              cursor: !checkoutReady ? 'not-allowed' : 'pointer', fontWeight: 600,
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem'
             }}
           >
@@ -239,13 +239,13 @@ const PremiumModal = ({ onClose }) => {
       ) : (
         <button
           type="button"
-          onClick={handleCheckout}
-          disabled={!billingEnabled || processing === 'checkout'}
+          onClick={() => handleCheckout()}
+          disabled={!checkoutReady || processing === 'checkout'}
           style={{
             width: '100%', padding: '0.75rem', borderRadius: '0.5rem',
-            border: 'none', background: billingEnabled ? 'var(--primary)' : 'var(--border-strong)',
-            color: billingEnabled ? 'var(--on-primary)' : 'var(--text-subtle)',
-            cursor: billingEnabled ? 'pointer' : 'not-allowed', fontWeight: 600,
+            border: 'none', background: checkoutReady ? 'var(--primary)' : 'var(--border-strong)',
+            color: checkoutReady ? 'var(--on-primary)' : 'var(--text-subtle)',
+            cursor: checkoutReady ? 'pointer' : 'not-allowed', fontWeight: 600,
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem'
           }}
         >

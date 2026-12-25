@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { ChevronUp, ChevronDown, MoreVertical, Star, Trash2, Check, PlayCircle, Edit2, X, Save, Tv, Clock } from 'lucide-react';
 import { ANIME_TYPES } from '../constants/animeTypes';
 import AnimeDetailsModal from './AnimeDetailsModal';
@@ -10,8 +10,19 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
   const [rating, setRating] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
   const [updatingCaps, setUpdatingCaps] = useState(false);
+  const [menuHeight, setMenuHeight] = useState(200);
   const menuButtonRef = useRef(null);
   const menuRef = useRef(null);
+
+  // Mide la altura real del menú una vez montado para decidir si abre hacia
+  // arriba o hacia abajo sin asumir un alto fijo.
+  useLayoutEffect(() => {
+    if (!showMenu || !menuRef.current) return;
+    const measured = menuRef.current.offsetHeight;
+    if (measured && Math.abs(measured - menuHeight) > 1) {
+      setMenuHeight(measured);
+    }
+  }, [showMenu, menuHeight]);
 
   // FIX CRÍTICO: editedData siempre se inicializa con el tipo actual del anime
   const [editedData, setEditedData] = useState({
@@ -154,7 +165,6 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
   const getMenuPosition = () => {
     if (!menuButtonRef.current) return { top: 0, left: 0 };
     const rect = menuButtonRef.current.getBoundingClientRect();
-    const menuHeight = 200;
     const spaceBelow = window.innerHeight - rect.bottom;
     const shouldOpenUpward = spaceBelow < menuHeight;
     return {

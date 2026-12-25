@@ -22,6 +22,15 @@ const pool = mysql.createPool({
 
 const promisePool = pool.promise();
 
+// Aviso: en producción conviene validar el certificado del servidor.
+if (
+  process.env.NODE_ENV === 'production' &&
+  process.env.DB_HOST &&
+  process.env.DB_SSL_STRICT !== 'true'
+) {
+  console.warn('⚠️ DB_SSL_STRICT no está activado: la conexión a la base de datos no valida el certificado TLS. Definí DB_SSL_STRICT=true en producción.');
+}
+
 // Probamos la conexión
 if (process.env.DB_HOST) {
   promisePool.query('SELECT 1')

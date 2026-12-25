@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const fetch = require('node-fetch');
 const db = require('../config/database');
+const { serializeBillingPayload } = require('../utils/billingPayload');
 
 const STRIPE_API = 'https://api.stripe.com/v1';
 
@@ -285,7 +286,7 @@ async function handleWebhook(req) {
     await connection.query(
       `INSERT INTO billing_events (provider, event_id, type, payload)
        VALUES ('stripe', ?, ?, ?)`,
-      [event.id, event.type, JSON.stringify(event)]
+      [event.id, event.type, serializeBillingPayload(event)]
     );
 
     await processWebhookEvent(connection, event, config);

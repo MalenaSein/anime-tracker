@@ -185,16 +185,16 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
 
   const addNewSeason = async (id) => {
     const anime = animes.find(a => a.id === id);
-    if (anime) {
-      const success = await updateAnime(id, {
-        capitulos_vistos: anime.capitulos_vistos,
-        estado: 'viendo',
-        calificacion: 0,
-        nombre: anime.nombre,
-        tipo: anime.tipo
-      });
-      if (success) setShowSeasonModal(false);
-    }
+    if (!anime) return false;
+    const success = await updateAnime(id, {
+      capitulos_vistos: anime.capitulos_vistos,
+      estado: 'viendo',
+      calificacion: 0,
+      nombre: anime.nombre,
+      tipo: anime.tipo
+    });
+    if (success) setShowSeasonModal(false);
+    return success;
   };
 
   const updateAnime = async (id, updatedData) => {
@@ -203,7 +203,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     setAnimes((previous) => previous.map(a => a.id === id ? { ...a, ...updatedData } : a));
     try {
       const data = await animeAPI.update(id, updatedData);
-      setAnimes((previous) => previous.map(a => a.id === id ? data : a));
+      setAnimes((previous) => previous.map(a => a.id === id ? { ...a, ...data } : a));
       return true;
     } catch (err) {
       if (previousAnime) {
