@@ -389,25 +389,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
           </button>
         </div>
         <div className="wa-head-right">
-          <div className="wa-search">
-            <Search size={16} />
-            <input
-              type="text"
-              value={activeTab === 'amigos' ? userQuery : clubQuery}
-              onChange={(event) => {
-                if (activeTab === 'amigos') setUserQuery(event.target.value);
-                else setClubQuery(event.target.value);
-              }}
-              placeholder={activeTab === 'amigos' ? 'Buscar usuarios' : 'Buscar clubes'}
-              className="wa-search-input"
-            />
-            <button type="button" className="wa-search-clear" onClick={() => {
-              if (activeTab === 'amigos') setUserQuery('');
-              else setClubQuery('');
-            }}>
-              <X size={16} />
-            </button>
-          </div>
           {activeTab === 'clubes' && (
             <button type="button" className="wa-new-club" onClick={() => setCreatingClub(true)}>
               <Plus size={18} /> Nuevo club
@@ -455,180 +436,227 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
           <div className="anime-details-loading">
             <Loader2 size={20} className="spin" /> Cargando...
           </div>
-        ) : activeTab === 'amigos' ? (
-          <>
-            {friendsData.incoming.length > 0 && (
-              <section className="wa-section">
-                <h4><UserPlus size={16} /> Solicitudes recibidas</h4>
-                <ul className="social-list wa-requests-list">
-                  {friendsData.incoming.map((request) => (
-                    <li key={request.request_id} className="social-item wa-request-item">
-                      <div className="social-user">
-                        <Avatar url={request.avatar_url} alt={request.username} />
-                        <span>{request.username}</span>
-                      </div>
-                      <div className="social-actions">
-                        <button
-                          type="button"
-                          className="btn-details-primary"
-                          onClick={() => handleRespond(request, true)}
-                          disabled={busyKey === `req-${request.request_id}`}
-                        >
-                          <Check size={14} /> Aceptar
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-details-danger"
-                          onClick={() => handleRespond(request, false)}
-                          disabled={busyKey === `req-${request.request_id}`}
-                        >
-                          <X size={14} /> Rechazar
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            <section className="wa-section">
-              <h4><Users size={16} /> Tus amigos ({friendsData.friendsCount})</h4>
-              {friendsWithUnread.length === 0 ? (
-                <p className="anime-details-empty">Todavía no tenés amigos. Buscá a alguien por su nombre de usuario.</p>
-              ) : (
-                <ul className="social-list wa-friends-list">
-                  {friendsWithUnread.map((friend) => {
-                    const unread = friend.unread || 0;
-                    const lastMsg = friend.lastMsg;
-                    return (
-                      <li
-                        key={friend.friendship_id}
-                        className={`social-item wa-friend-item ${unread > 0 ? 'wa-friend-unread' : ''}`}
-                        onClick={() => setChatFriend(friend)}
-                      >
-                        <div className="wa-friend-left">
-                          <Avatar url={friend.avatar_url} alt={friend.username} size={44} />
-                          <div className="wa-friend-info">
-                            <div className="wa-friend-name">{friend.username}</div>
-                            {unread > 0 && <span className="wa-unread-badge">{unread}</span>}
-                          </div>
-                        </div>
-                        <div className="wa-friend-actions">
-                          <button type="button" className="wa-action-btn" title="Menú" onClick={(e) => {
-                            e.stopPropagation();
-                            const action = window.prompt(
-                              `Opciones con ${friend.username}:\n1. Ver perfil\n2. Ver anime juntos\n3. Eliminar amigo\n\nEscribí el número de la opción:`
-                            );
-                            if (action === '1') {
-                              setProfileUsername(friend.username);
-                            } else if (action === '2') {
-                              setInviteFriend(friend);
-                            } else if (action === '3') {
-                              handleRemoveFriend(friend);
-                            }
-                          }}>
-                            <MoreVertical size={18} />
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-
-            {parties.length > 0 && (
-              <section className="wa-section">
-                <h4><Clapperboard size={16} /> Sesiones activas</h4>
-                <ul className="social-list">
-                  {parties.map((party) => (
-                    <li key={party.id} className="social-item">
-                      <div className="social-user">
-                        <span className="social-avatar"><Clapperboard size={16} /></span>
-                        <span>{party.anime?.nombre} · Ep. {party.episode}</span>
-                      </div>
-                      <div className="social-actions">
-                        <button type="button" className="btn-details-primary" onClick={() => setOpenPartyId(party.id)}>
-                          Entrar
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </>
         ) : (
           <>
             <section className="wa-section">
-              <h4><Users size={16} /> Clubes ({clubs.length})</h4>
-              {clubs.length === 0 ? (
-                <p className="anime-details-empty">No hay clubes. Creá uno o buscá uno por su nombre.</p>
-              ) : (
-                <ul className="social-list wa-clubs-list">
-                  {clubs.map((club) => (
-                    <li
-                      key={club.id}
-                      className={`social-item wa-club-item ${club.joined ? 'wa-club-joined' : ''}`}
-                      onClick={() => openClubPosts(club)}
-                    >
-                      <div className="wa-club-left">
-                        <ClubAvatar name={club.name} url={club.avatar_url} size={44} />
-                        <div className="wa-club-info">
-                          <div className="wa-club-name">{club.name}</div>
-                          <div className="wa-club-preview">
-                            {club.description ? club.description : `${club.member_count || 0} miembros`}
-                          </div>
-                        </div>
+              <h4><Search size={16} /> Buscar</h4>
+              <form className="social-inline-form" onSubmit={activeTab === 'amigos' ? handleSearchUsers : handleSearchClubs}>
+                <input
+                  type="text"
+                  value={activeTab === 'amigos' ? userQuery : clubQuery}
+                  onChange={(event) => {
+                    if (activeTab === 'amigos') setUserQuery(event.target.value);
+                    else setClubQuery(event.target.value);
+                  }}
+                  placeholder={activeTab === 'amigos' ? 'Buscar usuarios' : 'Buscar clubes'}
+                  className="anime-details-input"
+                  aria-label="Buscar"
+                />
+                <button type="submit" className="btn-details-primary" disabled={activeTab === 'amigos' ? searchingUsers : searchingClubs}>
+                  <Search size={14} /> {activeTab === 'amigos' ? (searchingUsers ? 'Buscando...' : 'Buscar') : (searchingClubs ? 'Buscando...' : 'Buscar')}
+                </button>
+              </form>
+              {activeTab === 'amigos' && userResults.length > 0 && (
+                <ul className="social-list wa-search-results">
+                  {userResults.map((result) => (
+                    <li key={result.id} className="social-item wa-user-item">
+                      <div className="social-user">
+                        <Avatar url={result.avatar_url} alt={result.username} />
+                        <span>{result.username}</span>
                       </div>
-                      <div className="wa-club-actions">
-                        {club.joined ? (
-                          <>
-                            <button
-                              type="button"
-                              className="wa-action-btn wa-club-chat-btn"
-                              title="Chat grupal"
-                              onClick={(e) => { e.stopPropagation(); openClubChat(club); }}
-                            >
-                              <MessageCircle size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-details-secondary wa-club-leave-btn"
-                              onClick={(e) => { e.stopPropagation(); handleLeaveClub(club); }}
-                              disabled={busyKey === `club-${club.id}`}
-                            >
-                              Salir
-                            </button>
-                          </>
-                        ) : (
+                      <div className="social-actions">
+                        {result.friendship === 'none' && (
                           <button
                             type="button"
-                            className="btn-details-primary wa-club-join-btn"
-                            onClick={(e) => { e.stopPropagation(); handleJoinClub(club); }}
-                            disabled={busyKey === `club-${club.id}`}
+                            className="btn-details-primary"
+                            onClick={() => handleAddFriend(result)}
+                            disabled={busyKey === `user-${result.id}`}
                           >
-                            Unirme
+                            <UserPlus size={14} /> Agregar
                           </button>
                         )}
+                        {result.friendship === 'outgoing' && <span className="social-note">Enviada</span>}
+                        {result.friendship === 'incoming' && <span className="social-note">Solicitud</span>}
+                        {result.friendship === 'friends' && <span className="social-note">Amigos</span>}
                       </div>
                     </li>
                   ))}
                 </ul>
               )}
-              {clubsHasMore && !clubsLoadingMore && (
-                <button
-                  type="button"
-                  className="btn-details-primary"
-                  onClick={() => {
-                    setClubsLoadingMore(true);
-                    loadClubs(true).finally(() => setClubsLoadingMore(false));
-                  }}
-                >
-                  Cargar más clubes
-                </button>
-              )}
             </section>
+            {activeTab === 'amigos' ? (
+              <>
+                {friendsData.incoming.length > 0 && (
+                  <section className="wa-section">
+                    <h4><UserPlus size={16} /> Solicitudes recibidas</h4>
+                    <ul className="social-list wa-requests-list">
+                      {friendsData.incoming.map((request) => (
+                        <li key={request.request_id} className="social-item wa-request-item">
+                          <div className="social-user">
+                            <Avatar url={request.avatar_url} alt={request.username} />
+                            <span>{request.username}</span>
+                          </div>
+                          <div className="social-actions">
+                            <button
+                              type="button"
+                              className="btn-details-primary"
+                              onClick={() => handleRespond(request, true)}
+                              disabled={busyKey === `req-${request.request_id}`}
+                            >
+                              <Check size={14} /> Aceptar
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-details-danger"
+                              onClick={() => handleRespond(request, false)}
+                              disabled={busyKey === `req-${request.request_id}`}
+                            >
+                              <X size={14} /> Rechazar
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+
+                <section className="wa-section">
+                  <h4><Users size={16} /> Tus amigos ({friendsData.friendsCount})</h4>
+                  {friendsWithUnread.length === 0 ? (
+                    <p className="anime-details-empty">Todavía no tenés amigos. Buscá a alguien por su nombre de usuario.</p>
+                  ) : (
+                    <ul className="social-list wa-friends-list">
+                      {friendsWithUnread.map((friend) => {
+                        const unread = friend.unread || 0;
+                        return (
+                          <li
+                            key={friend.friendship_id}
+                            className={`social-item wa-friend-item ${unread > 0 ? 'wa-friend-unread' : ''}`}
+                            onClick={() => setChatFriend(friend)}
+                          >
+                            <div className="wa-friend-left">
+                              <Avatar url={friend.avatar_url} alt={friend.username} size={44} />
+                              <div className="wa-friend-info" style={{ marginLeft: '0.5rem' }}>
+                                <div className="wa-friend-name">{friend.username}</div>
+                                {unread > 0 && <span className="wa-unread-badge">{unread}</span>}
+                              </div>
+                            </div>
+                            <div className="wa-friend-actions">
+                              <button type="button" className="wa-action-btn" title="Menú" onClick={(e) => {
+                                e.stopPropagation();
+                                const action = window.prompt(
+                                  `Opciones con ${friend.username}:\n1. Ver perfil\n2. Ver anime juntos\n3. Eliminar amigo\n\nEscribí el número de la opción:`
+                                );
+                                if (action === '1') {
+                                  setProfileUsername(friend.username);
+                                } else if (action === '2') {
+                                  setInviteFriend(friend);
+                                } else if (action === '3') {
+                                  handleRemoveFriend(friend);
+                                }
+                              }}>
+                                <MoreVertical size={18} />
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+
+                {parties.length > 0 && (
+                  <section className="wa-section">
+                    <h4><Clapperboard size={16} /> Sesiones activas</h4>
+                    <ul className="social-list">
+                      {parties.map((party) => (
+                        <li key={party.id} className="social-item">
+                          <div className="social-user">
+                            <span className="social-avatar"><Clapperboard size={16} /></span>
+                            <span>{party.anime?.nombre} · Ep. {party.episode}</span>
+                          </div>
+                          <div className="social-actions">
+                            <button type="button" className="btn-details-primary" onClick={() => setOpenPartyId(party.id)}>
+                              Entrar
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </>
+            ) : (
+              <section className="wa-section">
+                <h4><Users size={16} /> Clubes ({clubs.length})</h4>
+                {clubs.length === 0 ? (
+                  <p className="anime-details-empty">No hay clubes. Creá uno o buscá uno por su nombre.</p>
+                ) : (
+                  <ul className="social-list wa-clubs-list">
+                    {clubs.map((club) => (
+                      <li
+                        key={club.id}
+                        className={`social-item wa-club-item ${club.joined ? 'wa-club-joined' : ''}`}
+                        onClick={() => openClubPosts(club)}
+                      >
+                        <div className="wa-club-left">
+                          <ClubAvatar name={club.name} url={club.avatar_url} size={44} />
+                          <div className="wa-club-info" style={{ marginLeft: '0.5rem' }}>
+                            <div className="wa-club-name">{club.name}</div>
+                            <div className="wa-club-preview">
+                              {club.description ? club.description : `${club.member_count || 0} miembros`}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="wa-club-actions">
+                          {club.joined ? (
+                            <>
+                              <button
+                                type="button"
+                                className="wa-action-btn wa-club-chat-btn"
+                                title="Chat grupal"
+                                onClick={(e) => { e.stopPropagation(); openClubChat(club); }}
+                              >
+                                <MessageCircle size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-details-secondary wa-club-leave-btn"
+                                onClick={(e) => { e.stopPropagation(); handleLeaveClub(club); }}
+                                disabled={busyKey === `club-${club.id}`}
+                              >
+                                Salir
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-details-primary wa-club-join-btn"
+                              onClick={(e) => { e.stopPropagation(); handleJoinClub(club); }}
+                              disabled={busyKey === `club-${club.id}`}
+                            >
+                              Unirme
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {clubsHasMore && !clubsLoadingMore && (
+                  <button
+                    type="button"
+                    className="btn-details-primary"
+                    onClick={() => {
+                      setClubsLoadingMore(true);
+                      loadClubs(true).finally(() => setClubsLoadingMore(false));
+                    }}
+                  >
+                    Cargar más clubes
+                  </button>
+                )}
+              </section>
+            )}
           </>
         )}
       </div>
