@@ -200,3 +200,62 @@ test('handleWebhook de Stripe ignora un usuario inexistente sin insertar', async
     restoreEnv();
   }
 });
+
+const BOTH_ENV = {
+  BILLING_ENABLED: 'true',
+  BILLING_PROVIDER: 'mercadopago',
+  MERCADOPAGO_ACCESS_TOKEN: 'APP_USR-token',
+  MERCADOPAGO_WEBHOOK_SECRET: 'mp_secret',
+  STRIPE_SECRET_KEY: 'sk_live_123',
+  STRIPE_PRICE_PREMIUM: 'price_premium',
+  STRIPE_WEBHOOK_SECRET: 'whsec_test'
+};
+
+test('getAvailableProviders lista todos los proveedores configurados', () => {
+  const restoreEnv = withEnv(BOTH_ENV);
+  try {
+    const names = billingProvider.getAvailableProviders().map((p) => p.name).sort();
+    assert.deepEqual(names, ['mercadopago', 'stripe']);
+
+    const defaultProvider = billingProvider.getAvailableProviders().find((p) => p.default);
+    assert.equal(defaultProvider.name, 'mercadopago');
+  } finally {
+    restoreEnv();
+  }
+});
+
+test('getAvailableProviders incluye solo los que tienen credenciales', () => {
+  const restoreEnv = withEnv({
+    ...BOTH_ENV,
+    STRIPE_SECRET_KEY: undefined,
+    STRIPE_PRICE_PREMIUM: undefined,
+    STRIPE_WEBHOOK_SECRET: undefined
+  });
+  try {
+    assert.deepEqual(billingProvider.getAvailableProviders().map((p) => p.name), ['mercadopago']);
+  } finally {
+    restoreEnv();
+  }
+});
+
+test('resolveProvider rechaza un proveedor no configurado o desconocido', () => {
+  const restoreEnv = withEnv({
+    ...BOTH_ENV,
+    STRIPE_SECRET_KEY: undefined,
+    STRIPE_PRICE_PREMIUM: undefined,
+    STRIPE_WEBHOOK_SECRET: undefined
+  });
+  try {
+    assert.throws(
+      () => billingProvider.resolveProvider('stripe'),
+      (error) => error.code === 'BILLING_PROVIDER_UNAVAILABLE'
+    );
+    assert.throws(
+      () => billingProvider.resolveProvider('paypal'),
+      (error) => error.code === 'BILLING_PROVIDER_UNSUPPORTED'
+    );
+    assert.equal(billingProvider.resolveProvider('mercadopago').provider, 'mercadopago');
+  } finally {
+    restoreEnv();
+  }
+});

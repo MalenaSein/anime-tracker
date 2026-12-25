@@ -21,11 +21,6 @@ function getConfig({ requireWebhookSecret = true } = {}) {
     throw providerError('Los pagos todavía no están habilitados', 503, 'BILLING_DISABLED');
   }
 
-  const provider = (process.env.BILLING_PROVIDER || '').trim().toLowerCase();
-  if (provider !== 'stripe') {
-    throw providerError('El proveedor de pagos configurado no está soportado', 503, 'BILLING_PROVIDER_UNSUPPORTED');
-  }
-
   const secretKey = (process.env.STRIPE_SECRET_KEY || '').trim();
   const pricePremium = (process.env.STRIPE_PRICE_PREMIUM || '').trim();
   const webhookSecret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
@@ -35,7 +30,6 @@ function getConfig({ requireWebhookSecret = true } = {}) {
   }
 
   return {
-    provider,
     secretKey,
     webhookSecret,
     pricePremium,

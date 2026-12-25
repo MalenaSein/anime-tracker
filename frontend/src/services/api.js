@@ -235,14 +235,16 @@ export const billingAPI = {
 
   plans: () => jsonRequest('/billing/plans'),
 
-  checkout: (plan) => jsonRequest('/billing/checkout', {
+  checkout: (plan, provider) => jsonRequest('/billing/checkout', {
     method: 'POST',
     headers: JSON_HEADERS,
-    body: JSON.stringify({ plan })
+    body: JSON.stringify({ plan, provider })
   }),
 
-  portal: () => jsonRequest('/billing/portal', {
-    method: 'POST'
+  portal: (provider) => jsonRequest('/billing/portal', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ provider })
   })
 };
 

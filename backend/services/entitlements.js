@@ -14,10 +14,11 @@ async function getEntitlements(userId) {
   let planName = 'Gratis';
   let premium = false;
   let expiresAt = null;
+  let provider = null;
 
   if (billingEnabled) {
     const [rows] = await db.query(
-      `SELECT p.code, p.nombre, s.current_period_end
+      `SELECT p.code, p.nombre, s.current_period_end, s.provider
        FROM subscriptions s
        JOIN plans p ON p.id = s.plan_id
        WHERE s.user_id = ?
@@ -32,6 +33,7 @@ async function getEntitlements(userId) {
       planName = rows[0].nombre;
       premium = planCode === 'premium';
       expiresAt = rows[0].current_period_end || null;
+      provider = rows[0].provider || null;
     }
   }
 
@@ -44,6 +46,7 @@ async function getEntitlements(userId) {
     adsEnabled,
     ads: { enabled: adsEnabled },
     billingEnabled,
+    provider,
     expiresAt,
     features: {
       export: true,

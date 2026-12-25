@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Política de Privacidad — Anime Tracker</title>
+  <meta name="robots" content="index,follow" />
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 2rem 1rem 4rem;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.65; color: #1f2430; background: #f6f7fb;
+    }
+    main { max-width: 760px; margin: 0 auto; background: #fff; padding: 2rem; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    h1 { margin-top: 0; font-size: 1.7rem; }
+    h2 { margin-top: 1.8rem; font-size: 1.15rem; }
+    a { color: #7a5cff; }
+    .muted { color: #6b7280; font-size: .9rem; }
+    .back { display: inline-block; margin-bottom: 1rem; text-decoration: none; }
+    @media (prefers-color-scheme: dark) {
+      body { color: #e5e7eb; background: #0f1115; }
+      main { background: #171a21; box-shadow: none; }
+      .muted { color: #9ca3af; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="./">&larr; Volver a Anime Tracker</a>
+    <h1>Política de Privacidad</h1>
+    <p class="muted">Última actualización: <span data-updated>2026</span></p>
+
+    <p>Esta Política describe qué datos recopila <strong>Anime Tracker</strong> (la "App"), con qué fines y qué derechos tenés sobre ellos.</p>
+
+    <h2>1. Datos que recopilamos</h2>
+    <ul>
+      <li><strong>Cuenta:</strong> nombre de usuario, email e identificador de autenticación (Firebase Auth; la contraseña no se almacena en nuestros servidores).</li>
+      <li><strong>Contenido que creás:</strong> lista de animes, estados, calificaciones, horarios, perfil (bio, avatar, color, favorito), amigos, clubes y mensajes.</li>
+      <li><strong>Suscripción:</strong> estado del plan Premium e identificadores del cliente/suscripción del proveedor de pagos. <em>No</em> almacenamos datos completos de tarjetas.</li>
+      <li><strong>Técnicos:</strong> datos mínimos para notificaciones push (suscripción del navegador) y registros de eventos de pago para auditoría.</li>
+    </ul>
+
+    <h2>2. Para qué usamos los datos</h2>
+    <ul>
+      <li>Prestar el servicio: mostrar tu lista, recordatorios y funciones sociales.</li>
+      <li>Gestionar la suscripción Premium y validar pagos con el proveedor correspondiente.</li>
+      <li>Enviar notificaciones que activaste (calendario, amigos, clubes, chat).</li>
+      <li>Seguridad, prevención de abuso y cumplimiento legal.</li>
+    </ul>
+
+    <h2>3. Publicidad</h2>
+    <p>Si la publicidad está habilitada y <em>otorgás tu consentimiento</em>, mostramos anuncios a usuarios del plan gratuito. Podés rechazarla o revocar el consentimiento en cualquier momento. Los usuarios Premium no ven publicidad.</p>
+
+    <h2>4. Terceros</h2>
+    <ul>
+      <li><strong>Firebase (Google):</strong> autenticación.</li>
+      <li><strong>Proveedores de pago</strong> (p. ej. Mercado Pago, Stripe): procesan los cobros según sus propias políticas.</li>
+      <li><strong>AniList/Jikan:</strong> metadatos y portadas de animes (consultas de solo lectura).</li>
+      <li><strong>Servicio de push</strong> del navegador: entrega de notificaciones.</li>
+    </ul>
+
+    <h2>5. Conservación</h2>
+    <p>Conservamos tus datos mientras tu cuenta esté activa. Los registros de webhooks de pago se purgan automáticamente tras un período de retención. Podés eliminar tu cuenta desde la App, lo que borra tus datos asociados.</p>
+
+    <h2>6. Tus derechos</h2>
+    <p>Podés acceder, corregir o eliminar tu información: la mayoría de los datos se editan desde tu perfil, y la eliminación de cuenta borra el resto. También podés solicitarlo por email.</p>
+
+    <h2>7. Seguridad</h2>
+    <p>Aplicamos medidas razonables (HTTPS, autenticación por token, control de acceso). Ninguna transmisión por internet es 100 % segura, por lo que no podemos garantizar seguridad absoluta.</p>
+
+    <h2>8. Menores</h2>
+    <p>El servicio no está dirigido a menores por debajo de la edad mínima legal aplicable sin consentimiento de un tutor.</p>
+
+    <h2>9. Cambios</h2>
+    <p>Podemos actualizar esta Política; los cambios relevantes se comunicarán en la App.</p>
+
+    <h2>10. Contacto</h2>
+    <p>Para ejercer tus derechos o hacer consultas de privacidad, escribí a <a href="mailto:contacto@example.com">contacto@example.com</a>.</p>
+
+    <p class="muted">Ver también los <a href="./terms.html">Términos y Condiciones</a>.</p>
+  </main>
+  <script>
+    document.querySelector('[data-updated]').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

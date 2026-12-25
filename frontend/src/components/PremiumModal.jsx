@@ -15,7 +15,8 @@ const PremiumModal = ({ onClose }) => {
   const [plans, setPlans] = useState([]);
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [billingConfigured, setBillingConfigured] = useState(false);
-  const [billingProvider, setBillingProvider] = useState('stripe');
+  const [providers, setProviders] = useState([]);
+  const [selectedProvider, setSelectedProvider] = useState('');
   const [selectedPlan, setSelectedPlan] = useState('premium');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -30,7 +31,11 @@ const PremiumModal = ({ onClose }) => {
         setPlans(data.plans || []);
         setBillingEnabled(data.billingEnabled === true);
         setBillingConfigured(data.billingConfigured === true);
-        setBillingProvider(data.billingProvider === 'mercadopago' ? 'mercadopago' : 'stripe');
+        const list = Array.isArray(data.billingProviders) && data.billingProviders.length > 0
+          ? data.billingProviders
+          : (data.billingProvider ? [{ name: data.billingProvider, default: true }] : []);
+        setProviders(list);
+        setSelectedProvider((list.find((p) => p.default) || list[0] || {}).name || '');
       })
       .catch((err) => {
         if (!cancelled) setError(err.message || 'No se pudieron cargar los planes');
@@ -41,14 +46,16 @@ const PremiumModal = ({ onClose }) => {
     return () => { cancelled = true; };
   }, []);
 
-  const checkoutReady = billingEnabled && billingConfigured;
-  const isMercadoPago = billingProvider === 'mercadopago';
-  const providerName = isMercadoPago ? 'Mercado Pago' : 'Stripe';
+  const providerLabel = (name) => (name === 'mercadopago' ? 'Mercado Pago' : 'Stripe');
+  const activeProvider = selectedProvider || (providers.find((p) => p.default) || providers[0] || {}).name || '';
+  const checkoutReady = billingEnabled && billingConfigured && Boolean(activeProvider);
+  const isMercadoPago = activeProvider === 'mercadopago';
+  const providerName = providerLabel(activeProvider);
   const providerEnv = isMercadoPago ? 'MERCADOPAGO_*' : 'STRIPE_*';
   const disabledReason = !billingEnabled
-    ? `Los pagos todavía no están habilitados en el servidor. Activá BILLING_ENABLED=true y configurá ${providerName} en Render.`
+    ? `Los pagos todavía no están habilitados en el servidor. Activá BILLING_ENABLED=true y configurá el proveedor en Render.`
     : !billingConfigured
-      ? `La configuración de ${providerName} está incompleta en el servidor (faltan variables ${providerEnv}).`
+      ? `Ningún proveedor de pago está configurado en el servidor (faltan variables ${providerEnv}).`
       : '';
 
   const handleCheckout = async (planCode = selectedPlan) => {
@@ -60,7 +67,7 @@ const PremiumModal = ({ onClose }) => {
     }
     setProcessing('checkout');
     try {
-      const session = await billingAPI.checkout(planCode);
+      const session = await billingAPI.checkout(planCode, activeProvider);
       if (session?.url) {
         window.location.href = session.url;
       } else {
@@ -91,7 +98,7 @@ const PremiumModal = ({ onClose }) => {
     }
     setProcessing('portal');
     try {
-      const session = await billingAPI.portal();
+      const session = await billingAPI.portal(activeProvider);
       if (session?.url) {
         window.location.href = session.url;
       } else if (session?.cancelled) {
@@ -153,6 +160,31 @@ const PremiumModal = ({ onClose }) => {
       {notice && (
         <div role="status" style={{ color: 'var(--success)', fontSize: '0.85rem', marginBottom: '0.75rem' }}>{notice}</div>
       )}
+
+      {providers.length > 1 && !entitlements.premium && (
+        <div style={{ marginBottom: '1rem' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-subtle)', marginBottom: '0.35rem' }}>Método de pago</div>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            {providers.map((p) => (
+              <button
+                key={p.name}
+                type="button"
+                onClick={() => setSelectedProvider(p.name)}
+                aria-pressed={activeProvider === p.name}
+                style={{
+                  flex: 1, padding: '0.5rem', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: 600,
+                  border: `1px solid ${activeProvider === p.name ? 'var(--primary)' : 'var(--border)'}`,
+                  background: activeProvider === p.name ? 'var(--primary-soft)' : 'var(--surface)',
+                  color: 'inherit'
+                }}
+              >
+                {providerLabel(p.name)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div style={{ color: 'var(--text-subtle)', fontSize: '0.85rem' }}>Cargando planes...</div>
       ) : (
@@ -263,6 +295,12 @@ const PremiumModal = ({ onClose }) => {
             ? 'El pago se procesa de forma segura con Mercado Pago. Podés cancelar tu suscripción desde acá.'
             : 'El pago se procesa de forma segura con Stripe. Podés cancelar desde el portal de suscripción.'
           : disabledReason || 'Los pagos están deshabilitados por ahora. Las funciones básicas siguen siendo gratis.'}
+      </p>
+      <p style={{ fontSize: '0.72rem', color: 'var(--text-subtle)', margin: '0.5rem 0 0', textAlign: 'center' }}>
+        Al suscribirte aceptás los{' '}
+        <a href={`${process.env.PUBLIC_URL || ''}/terms.html`} target="_blank" rel="noopener noreferrer">Términos y Condiciones</a>
+        {' '}y la{' '}
+        <a href={`${process.env.PUBLIC_URL || ''}/privacy.html`} target="_blank" rel="noopener noreferrer">Política de Privacidad</a>.
       </p>
     </>
   );

@@ -16,17 +16,17 @@ function getAppBaseUrl() {
   return (process.env.PUBLIC_APP_URL || 'https://malenasein.github.io/anime-tracker').replace(/\/+$/, '');
 }
 
-function isMercadoPagoProvider() {
-  const provider = (process.env.BILLING_PROVIDER || 'mercadopago').trim().toLowerCase();
-  return provider === 'mercadopago' || provider === 'mercado_pago';
+// URL pública del backend para autoregistrar el webhook de la suscripción.
+// Si no está configurada, Mercado Pago igual puede avisar mediante el webhook
+// configurado en el panel de la aplicación.
+function getWebhookUrl() {
+  const base = (process.env.PUBLIC_API_URL || '').trim().replace(/\/+$/, '');
+  return base ? `${base}/api/billing/webhook/mercadopago` : null;
 }
 
 function getConfig({ requireWebhookSecret = true } = {}) {
   if (process.env.BILLING_ENABLED !== 'true') {
     throw providerError('Los pagos todavía no están habilitados', 503, 'BILLING_DISABLED');
-  }
-  if (!isMercadoPagoProvider()) {
-    throw providerError('El proveedor de pagos configurado no está soportado', 503, 'BILLING_PROVIDER_UNSUPPORTED');
   }
 
   const accessToken = (process.env.MERCADOPAGO_ACCESS_TOKEN || '').trim();
@@ -158,21 +158,26 @@ async function createCheckoutSession(userId, options = {}) {
   const dbPrice = Number(plans[0]?.precio_centavos || 0);
   const amount = dbPrice > 0 ? dbPrice / 100 : getPremiumAmount();
   const currency = (plans[0]?.moneda || process.env.PREMIUM_CURRENCY || 'ARS').trim().toUpperCase();
+  const preapprovalBody = {
+    reason: 'Anime Tracker Premium',
+    external_reference: String(userId),
+    payer_email: options.email,
+    back_url: `${config.appBaseUrl}/?billing=success`,
+    auto_recurring: {
+      frequency: 1,
+      frequency_type: 'months',
+      transaction_amount: amount,
+      currency_id: currency
+    },
+    status: 'pending'
+  };
+
+  const webhookUrl = getWebhookUrl();
+  if (webhookUrl) preapprovalBody.notification_url = webhookUrl;
+
   const preapproval = await mpRequest(config, '/preapproval', {
     method: 'POST',
-    body: {
-      reason: 'Anime Tracker Premium',
-      external_reference: String(userId),
-      payer_email: options.email,
-      back_url: `${config.appBaseUrl}/?billing=success`,
-      auto_recurring: {
-        frequency: 1,
-        frequency_type: 'months',
-        transaction_amount: amount,
-        currency_id: currency
-      },
-      status: 'pending'
-    }
+    body: preapprovalBody
   });
 
   const rawCheckoutUrl = isSandbox(config)

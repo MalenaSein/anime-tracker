@@ -146,6 +146,12 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
             Registrate aquí
           </button>
         </div>
+
+        <div className="auth-legal" style={{ marginTop: '1rem', textAlign: 'center', fontSize: '0.75rem' }}>
+          <a href={`${process.env.PUBLIC_URL || ''}/terms.html`}>Términos</a>
+          {' · '}
+          <a href={`${process.env.PUBLIC_URL || ''}/privacy.html`}>Privacidad</a>
+        </div>
       </div>
     </div>
   );

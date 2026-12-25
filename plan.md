@@ -11,7 +11,7 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 | Ítem | Estado |
 | --- | --- |
-| Tests backend | **134/134 pasan** (`npm --prefix backend test`) |
+| Tests backend | **137/137 pasan** (`npm --prefix backend test`) |
 | Tests frontend | **24/24 pasan**, 9 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
 | Build local | OK — `main.ba070fae.js` + `main.46c47b98.css` |
 | Build en CI | OK — `main.e6545d2e.js` + `main.46c47b98.css` |
@@ -145,6 +145,23 @@ Levantan el `app` en un puerto efímero (`tests/httpTestClient.js`) y cubren: fo
 
 ---
 
+## 1.5 Pagos multi-proveedor (Mercado Pago + Stripe) y páginas legales
+
+Pensado para una app **mundial**: antes el backend elegía un único proveedor global; ahora se pueden habilitar **ambos a la vez** y el usuario elige.
+
+- **`billingProvider`** pasa a resolver por proveedor: `getAvailableProviders()` (los que tienen credenciales + `BILLING_ENABLED=true`) y `resolveProvider(name)` (el pedido explícito o el default `BILLING_PROVIDER`). `mercadopago` y `stripe` quitaron su gate de proveedor y ahora dependen solo de sus credenciales.
+- **Checkout/portal** aceptan `provider`; `getPlans` devuelve `billingProviders`; `entitlements.provider` expone el proveedor de la suscripción activa.
+- **Webhooks** explícitos: `POST /api/billing/webhook/mercadopago` y `/stripe` (se mantiene `/webhook` para el proveedor por defecto).
+- **Mercado Pago** ahora autoregistra `notification_url` en el `preapproval` si `PUBLIC_API_URL` está seteada.
+- **Frontend**: `PremiumModal` muestra un selector de método de pago cuando hay más de uno disponible.
+- **Legal**: `frontend/public/terms.html` y `privacy.html` (estáticas, públicas) + enlaces desde `PremiumModal` y el login.
+
+**Tests:** `getAvailableProviders`, `resolveProvider` (no configurado/desconocido) en `billingProvider.test.js`.
+
+**Verificación:** backend `137/137`, frontend `24/24`, build local OK (`main.a4fa3648.js`).
+
+---
+
 ## 2. Resumen ejecutivo por prioridad
 
 | Prioridad | Área | Estado |
@@ -201,7 +218,7 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 7. **Logros escasos** — Solo 5 logros seed (`backend/initDatabase.js:365-372`) y el evaluador solo cubre esos (`backend/services/xpService.js:84-113`). Faltan: 100 episodios vistos, 10 completados, 25 calificaciones, perfil completo, racha de 30 días.
 8. **Avatares sin subida de archivos** — ✅ (parcial, §1.4) hay subida a disco con borrado; falta apuntar `UPLOAD_DIR` a storage persistente en producción (Render disco).
 9. **Anuncios sin implementar** — ✅ (parcial, §1.4) hay campañas, consentimiento y límite de frecuencia; falta red publicitaria real y revisión legal.
-10. **Pagos sin validar en sandbox** — MP y Stripe implementados, pero `BILLING_ENABLED=false`, `PREMIUM_PRICE_CENTAVOS=0` por defecto (`backend/.env.example:47`), sin prueba E2E, sin precios/trial/reembolsos definidos ni términos legales.
+10. **Pagos sin validar en sandbox** — MP y Stripe implementados y ahora **multi-proveedor simultáneo** (§1.5); hay Términos/Privacidad (§1.5). Falta: prueba E2E en sandbox, precios/trial/reembolsos definidos y credenciales de producción.
 11. **Editar animes en `por_ver` bloqueado (bug de UX)** — `canEdit` excluye `'por_ver'` (`frontend/src/components/AnimeCard.jsx:168`), así que no se puede cambiar nombre ni tipo de un anime por ver.
 12. **No se puede finalizar sin calificar** — El botón "Finalizar" queda deshabilitado con `rating === 0` en móvil y desktop (`frontend/src/components/AnimeCard.jsx:440,640`). Decidir si es intencional o permitir completar sin estrellas.
 13. **Notificaciones sin paginación** — `LIMIT 30` fijo en la lista y `LIMIT 100` en clubes; no hay scroll infinito ni paginación.

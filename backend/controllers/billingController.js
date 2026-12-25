@@ -24,6 +24,7 @@ exports.getPlans = async (req, res) => {
       billingEnabled: isBillingEnabled(),
       billingConfigured: billingProvider.isBillingConfigured(),
       billingProvider: billingProvider.getProviderName(),
+      billingProviders: billingProvider.getAvailableProviders(),
       plans
     });
   } catch (error) {
@@ -35,6 +36,7 @@ exports.getPlans = async (req, res) => {
 exports.createCheckout = async (req, res) => {
   try {
     const plan = req.body?.plan || 'premium';
+    const provider = req.body?.provider;
     if (plan !== 'premium') {
       return res.status(400).json({ error: 'Plan inválido', code: 'INVALID_PLAN' });
     }
@@ -44,6 +46,7 @@ exports.createCheckout = async (req, res) => {
     }
     const session = await billingProvider.createCheckoutSession(req.user.id, {
       plan,
+      provider,
       email: req.user.email
     });
     res.json(session);
@@ -55,7 +58,9 @@ exports.createCheckout = async (req, res) => {
 
 exports.createPortal = async (req, res) => {
   try {
-    const session = await billingProvider.createPortalSession(req.user.id);
+    const entitlements = await getEntitlements(req.user.id);
+    const provider = req.body?.provider || entitlements.provider || undefined;
+    const session = await billingProvider.createPortalSession(req.user.id, { provider });
     res.json(session);
   } catch (error) {
     const status = error.statusCode || 503;
@@ -65,7 +70,7 @@ exports.createPortal = async (req, res) => {
 
 exports.webhook = async (req, res) => {
   try {
-    await billingProvider.handleWebhook(req);
+    await billingProvider.handleWebhook(req, req.params.provider);
     res.json({ received: true });
   } catch (error) {
     const status = error.statusCode || 503;
