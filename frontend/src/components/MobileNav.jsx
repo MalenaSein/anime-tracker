@@ -1,22 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import {
-  BookOpen, BarChart3, CalendarDays, Menu, X, Check,
-  User, Settings, LogOut, Sun, Moon, Users, MessageSquare
+  BookOpen, CalendarDays, Menu, X,
+  User, Settings, LogOut, Sun, Moon, Users, MessageSquare, ChevronRight
 } from 'lucide-react';
 import NotificationButton from './NotificationButton';
 import { useTheme } from '../hooks/useTheme';
 
 const MobileNav = ({
   user,
-  tabs,
-  animes,
-  activeTab,
   isListTab,
   showStatistics,
   showSchedule,
   showClubs,
   onSelectTab,
-  onShowStatistics,
   onShowSchedule,
   onOpenProfile,
   onOpenSocial,
@@ -44,9 +40,12 @@ const MobileNav = ({
       <nav className="mobile-bottom-nav" aria-label="Navegación principal">
         <button
           type="button"
-          className={`mobile-nav-btn ${isListTab ? 'is-active' : ''}`}
-          onClick={() => setSheet((current) => current === 'animes' ? null : 'animes')}
-          aria-expanded={sheet === 'animes'}
+          className={`mobile-nav-btn ${isListTab || showStatistics ? 'is-active' : ''}`}
+          onClick={() => {
+            closeSheet();
+            onSelectTab('viendo');
+          }}
+          aria-current={isListTab || showStatistics ? 'page' : undefined}
         >
           <BookOpen size={19} />
           <span>Animes</span>
@@ -54,15 +53,14 @@ const MobileNav = ({
 
         <button
           type="button"
-          className={`mobile-nav-btn ${showStatistics ? 'is-active' : ''}`}
-          onClick={() => {
-            closeSheet();
-            onShowStatistics();
-          }}
-          aria-current={showStatistics ? 'page' : undefined}
+          className={`mobile-nav-btn ${sheet === 'social' || showClubs ? 'is-active' : ''}`}
+          onClick={() => setSheet((current) => current === 'social' ? null : 'social')}
+          aria-label="Social: amigos y clubes"
+          aria-expanded={sheet === 'social'}
+          aria-current={showClubs ? 'page' : undefined}
         >
-          <BarChart3 size={19} />
-          <span>Estadísticas</span>
+          <Users size={19} />
+          <span>Social</span>
         </button>
 
         <button
@@ -96,43 +94,56 @@ const MobileNav = ({
             className="mobile-sheet"
             role="dialog"
             aria-modal="true"
-            aria-label={sheet === 'animes' ? 'Categorías de animes' : 'Menú'}
+            aria-label={sheet === 'social' ? 'Amigos y clubes' : 'Menú'}
           >
-            {sheet === 'animes' ? (
+            {sheet === 'social' ? (
               <>
                 <div className="mobile-sheet-head">
                   <div>
-                    <div className="mobile-sheet-title">Animes</div>
-                    <div className="mobile-sheet-subtitle">Elegí una categoría</div>
+                    <div className="mobile-sheet-title">Amigos y clubes</div>
+                    <div className="mobile-sheet-subtitle">Elegí qué querés abrir</div>
                   </div>
-                  <button type="button" onClick={closeSheet} className="icon-btn" aria-label="Cerrar categorías">
+                  <button type="button" onClick={closeSheet} className="icon-btn" aria-label="Cerrar redes sociales">
                     <X size={20} />
                   </button>
                 </div>
 
-                <div className="mobile-category-list">
-                  {tabs.map((tab) => {
-                    const isActive = isListTab && activeTab === tab.id;
-                    const count = animes.filter((anime) => anime.estado === tab.id).length;
+                <div className="mobile-social-options">
+                  {onOpenSocial && (
+                    <button
+                      type="button"
+                      className="mobile-social-option"
+                      onClick={() => {
+                        closeSheet();
+                        onOpenSocial();
+                      }}
+                    >
+                      <span className="mobile-social-option-icon"><Users size={20} /></span>
+                      <span className="mobile-social-option-text">
+                        <strong>Amigos</strong>
+                        <small>Buscar personas, solicitudes y amistades</small>
+                      </span>
+                      <ChevronRight size={18} />
+                    </button>
+                  )}
 
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        className={`mobile-category-btn ${isActive ? 'is-active' : ''}`}
-                        onClick={() => {
-                          onSelectTab(tab.id);
-                          closeSheet();
-                        }}
-                      >
-                        <span>{tab.label}</span>
-                        <span className="mobile-category-meta">
-                          <span className="mobile-category-count">{count}</span>
-                          {isActive && <Check size={15} />}
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {onOpenClubs && (
+                    <button
+                      type="button"
+                      className="mobile-social-option"
+                      onClick={() => {
+                        closeSheet();
+                        onOpenClubs();
+                      }}
+                    >
+                      <span className="mobile-social-option-icon"><MessageSquare size={20} /></span>
+                      <span className="mobile-social-option-text">
+                        <strong>Clubes</strong>
+                        <small>Crear, unirse, publicaciones y chat grupal</small>
+                      </span>
+                      <ChevronRight size={18} />
+                    </button>
+                  )}
                 </div>
               </>
             ) : (

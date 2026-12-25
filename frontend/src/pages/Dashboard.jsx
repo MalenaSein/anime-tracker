@@ -477,9 +477,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
 
       <MobileNav
         user={currentUser}
-        tabs={tabs}
-        animes={animes}
-        activeTab={activeTab}
         isListTab={isListTab}
         showStatistics={showStatistics}
         showSchedule={showSchedule}
@@ -487,12 +484,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         onSelectTab={(tabId) => {
           setActiveTab(tabId);
           setShowStatistics(false);
-          setShowSchedule(false);
-          setShowClubs(false);
-          closeClubsQuery();
-        }}
-        onShowStatistics={() => {
-          setShowStatistics(true);
           setShowSchedule(false);
           setShowClubs(false);
           closeClubsQuery();

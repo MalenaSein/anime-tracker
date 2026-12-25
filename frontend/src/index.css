@@ -1009,6 +1009,69 @@ button, a {
   color: var(--primary);
 }
 
+.mobile-social-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.mobile-social-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.mobile-social-option:hover,
+.mobile-social-option:active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.mobile-social-option-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--primary);
+}
+
+.mobile-social-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.mobile-social-option-text strong {
+  font-size: 0.9rem;
+  color: var(--text-strong);
+}
+
+.mobile-social-option-text small {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--text-subtle);
+}
+
+.mobile-social-option > svg {
+  flex-shrink: 0;
+  color: var(--text-subtle);
+}
+
 .mobile-profile-card {
   display: flex;
   align-items: center;
@@ -1294,7 +1357,24 @@ button, a {
   }
 
   .tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.15rem;
+    margin-bottom: 0.85rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
     display: none;
+  }
+
+  .nav-tab {
+    padding: 0.55rem 0.65rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.03em;
   }
 
   .mobile-list-heading {

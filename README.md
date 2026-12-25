@@ -200,6 +200,8 @@ Endpoints: `/api/social/users`, `/api/social/friends` (y `/request`, `/respond`,
 `/api/notifications` (`GET/PUT /settings`, `/:id/read`, `/read-all`).
 Las tablas `friendships`, `clubs`, `club_members`, `club_posts`, `club_messages`, `notifications` y `notification_settings` se crean automáticamente al iniciar el backend.
 
+En **móvil**, la barra inferior tiene **Animes**, **Social**, **Calendario** y **Menú**: **Animes** abre directamente la lista por defecto en **Viendo** y las categorías (**Viendo**, **Por Ver**, **Completados**, **Abandonados**), **Estadísticas** y **Calendario** están en la barra superior desplazable; **Social** abre una hoja con accesos a **Amigos** y **Clubes**.
+
 ## Cuentas legacy
 
 La UI actual inicia sesión con Firebase (email/contraseña o Google). Al registrarse
