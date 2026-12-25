@@ -160,6 +160,10 @@ Pensado para una app **mundial**: antes el backend elegía un único proveedor g
 
 **Verificación:** backend `137/137`, frontend `24/24`, build local OK (`main.a4fa3648.js`).
 
+**Decisión actual (2026-12):** por ahora se deja **solo Mercado Pago**. El módulo de Stripe queda implementado pero **inactivo** para una cuenta argentina (Stripe no acepta empresas/personas de Argentina). Estado verificado: MP redirige al checkout; probar con cuenta vendedora/compradora de prueba (MP bloquea pagarse a uno mismo y no permite cobros menores a `$15.00 ARS`).
+
+> ⏳ **Falta: método de pago internacional.** Para cobrar fuera de LatAm hay que integrar un **Merchant of Record** (recomendado: **Paddle** o **Lemon Squeezy**) que si acepta fundadores argentinos, cobra en USD a cualquier país y maneja los impuestos/VAT globales. Se implementaría como un proveedor nuevo siguiendo el patrón de `mercadoPagoProvider.js` / `stripeProvider.js` y se engancha solo en el selector de `PremiumModal`. PayPal/Stripe Atlas son alternativas con más fricción.
+
 ---
 
 ## 2. Resumen ejecutivo por prioridad
@@ -218,7 +222,7 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 7. **Logros escasos** — Solo 5 logros seed (`backend/initDatabase.js:365-372`) y el evaluador solo cubre esos (`backend/services/xpService.js:84-113`). Faltan: 100 episodios vistos, 10 completados, 25 calificaciones, perfil completo, racha de 30 días.
 8. **Avatares sin subida de archivos** — ✅ (parcial, §1.4) hay subida a disco con borrado; falta apuntar `UPLOAD_DIR` a storage persistente en producción (Render disco).
 9. **Anuncios sin implementar** — ✅ (parcial, §1.4) hay campañas, consentimiento y límite de frecuencia; falta red publicitaria real y revisión legal.
-10. **Pagos sin validar en sandbox** — MP y Stripe implementados y ahora **multi-proveedor simultáneo** (§1.5); hay Términos/Privacidad (§1.5). Falta: prueba E2E en sandbox, precios/trial/reembolsos definidos y credenciales de producción.
+10. **Pagos sin validar en sandbox** — MP implementado y en uso; Stripe queda implementado pero **inactivo** (no acepta cuentas argentinas). Falta: prueba E2E en sandbox de MP, precios/trial/reembolsos definidos y **un método de pago internacional (MoR: Paddle/Lemon Squeezy)** para cobrar fuera de LatAm (§1.5).
 11. **Editar animes en `por_ver` bloqueado (bug de UX)** — `canEdit` excluye `'por_ver'` (`frontend/src/components/AnimeCard.jsx:168`), así que no se puede cambiar nombre ni tipo de un anime por ver.
 12. **No se puede finalizar sin calificar** — El botón "Finalizar" queda deshabilitado con `rating === 0` en móvil y desktop (`frontend/src/components/AnimeCard.jsx:440,640`). Decidir si es intencional o permitir completar sin estrellas.
 13. **Notificaciones sin paginación** — `LIMIT 30` fijo en la lista y `LIMIT 100` en clubes; no hay scroll infinito ni paginación.
@@ -365,6 +369,7 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 ### Fase F — Backlog de producto (larga)
 - ✅ Subida de avatares con borrado de archivos (§1.4); falta storage **persistente** en producción (`UPLOAD_DIR` en disco de Render).
 - ✅ (parcial) Publicidad con consentimiento y límites (§1.4); falta red publicitaria real y revisión legal.
+- ⏳ **Método de pago internacional** para cobrar fuera de LatAm (MoR: Paddle/Lemon Squeezy) — Stripe no sirve para cuentas argentinas (§1.5).
 - Offline real de datos (no solo shell).
 - Deep links nativos (app links), reseñas/notas, listas personalizadas, recomendaciones.
 
