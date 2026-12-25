@@ -32,7 +32,7 @@ function renderNav(overrides = {}) {
     onSelectTab: jest.fn(),
     onShowSchedule: jest.fn(),
     onOpenProfile: jest.fn(),
-    onOpenSocial: jest.fn(),
+    onOpenFriends: jest.fn(),
     onOpenClubs: jest.fn(),
     onLogout: jest.fn(),
     ...overrides
@@ -77,8 +77,8 @@ test('MobileNav: al tocar Social abre directamente amigos, sin hoja de elección
   // No se muestra la hoja de elección Amigos/Clubes
   expect(container.textContent).not.toContain('Amigos y clubes');
   expect(container.textContent).not.toContain('Clubes');
-  // Llama directamente a onOpenSocial
-  expect(props.onOpenSocial).toHaveBeenCalledTimes(1);
+  // Llama directamente a onOpenFriends
+  expect(props.onOpenFriends).toHaveBeenCalledTimes(1);
   expect(props.onOpenClubs).not.toHaveBeenCalled();
 });
 

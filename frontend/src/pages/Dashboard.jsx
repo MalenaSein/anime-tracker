@@ -13,6 +13,7 @@ import MusicPlayer from '../components/MusicPlayer';
 import MobileNav from '../components/MobileNav';
 import ProfileModal from '../components/ProfileModal';
 import SocialModal from '../components/SocialModal';
+import FriendsPage from './FriendsPage';
 import SearchAnime from '../components/SearchAnime';
 import AnimeListsModal from '../components/AnimeListsModal';
 import ClubsPage from './ClubsPage';
@@ -33,6 +34,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [showSeasonModal, setShowSeasonModal] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showSocial, setShowSocial] = useState(false);
+  const [showFriends, setShowFriends] = useState(false);
   const [showClubs, setShowClubs] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [showLists, setShowLists] = useState(false);
@@ -96,6 +98,19 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     setShowSchedule(false);
     setShowSearch(false);
     setShowSocial(true);
+  };
+
+  const openFriends = () => {
+    setShowClubs(false);
+    setShowStatistics(false);
+    setShowSchedule(false);
+    setShowSearch(false);
+    setShowSocial(false);
+    setShowFriends(true);
+  };
+
+  const closeFriends = () => {
+    setShowFriends(false);
   };
 
   const openClubs = (clubId = null) => {
@@ -294,7 +309,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     );
   }
 
-  const isListTab = !showStatistics && !showSchedule && !showClubs && !showSearch;
+  const isListTab = !showStatistics && !showSchedule && !showClubs && !showSearch && !showFriends;
 
   return (
     <div className="page-root">
@@ -367,7 +382,13 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         )}
 
         {/* Contenido */}
-        {showClubs ? (
+        {showFriends ? (
+          <FriendsPage
+            user={currentUser}
+            onBack={closeFriends}
+            onOpenClubs={openClubs}
+          />
+        ) : showClubs ? (
           <ClubsPage
             key={clubsInitialId || 'all-clubs'}
             user={currentUser}
@@ -543,7 +564,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           closeClubsQuery();
         }}
         onOpenProfile={() => setShowProfile(true)}
-        onOpenSocial={openSocial}
+        onOpenFriends={openFriends}
         onOpenClubs={() => openClubs()}
         onLogout={onLogout}
       />

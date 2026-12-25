@@ -13,7 +13,7 @@ const MobileNav = ({
   onSelectTab,
   onShowSchedule,
   onOpenProfile,
-  onOpenSocial,
+  onOpenFriends,
   onOpenClubs,
   onLogout
 }) => {
@@ -53,7 +53,7 @@ const MobileNav = ({
           className={`mobile-nav-btn ${showClubs ? 'is-active' : ''}`}
           onClick={() => {
             closeSheet();
-            onOpenSocial();
+            onOpenFriends();
           }}
           aria-label="Social: amigos"
           aria-current={showClubs ? 'page' : undefined}
