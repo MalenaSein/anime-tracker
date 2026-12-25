@@ -182,7 +182,9 @@ En **Amigos** (ícono de comunidad en la barra superior, desde el menú o el mod
 buscar usuarios por nombre, enviar solicitudes de amistad, aceptar/rechazar solicitudes y eliminar amigos.
 
 Los **Clubes** se abren en una **página separada** (ícono de clubes en la barra superior, menú de usuario,
-menú móvil o botón **Ir a Clubes** del modal de amigos). Allí se puede:
+menú móvil o botón **Ir a Clubes** del modal de amigos). La página usa un diseño tipo Twitter/X de tres
+columnas en escritorio (lista y búsqueda de clubes a la izquierda, feed del club al centro y comunidad/reglas
+a la derecha); en móvil alterna entre la lista y el detalle del club. Allí se puede:
 
 - Crear clubes con nombre y descripción, buscar clubes, unirse, salir y ver sus miembros; el dueño puede eliminar el club.
 - Dentro de cada club unido hay pestañas de **Publicaciones** (texto de hasta 1000 caracteres), **Chat grupal** (mensajes de hasta 500 caracteres, con actualización automática cada 5 s) y **Miembros**. Solo los miembros pueden leer y publicar; el autor de cada publicación/mensaje o el dueño del club pueden eliminarla.
@@ -200,7 +202,7 @@ Endpoints: `/api/social/users`, `/api/social/friends` (y `/request`, `/respond`,
 `/api/notifications` (`GET/PUT /settings`, `/:id/read`, `/read-all`).
 Las tablas `friendships`, `clubs`, `club_members`, `club_posts`, `club_messages`, `notifications` y `notification_settings` se crean automáticamente al iniciar el backend.
 
-En **móvil**, la barra inferior tiene **Animes**, **Social**, **Calendario** y **Menú**: **Animes** abre directamente la lista por defecto en **Viendo** y las categorías (**Viendo**, **Por Ver**, **Completados**, **Abandonados**), **Estadísticas** y **Calendario** están en la barra superior desplazable; **Social** abre una hoja con accesos a **Amigos** y **Clubes**.
+En **móvil**, la barra inferior tiene **Animes**, **Social**, **Calendario** y **Menú**: **Animes** abre directamente la lista por defecto en **Viendo**; **Social** abre una hoja con accesos a **Amigos** y **Clubes**; **Calendario** queda solo en la barra inferior. La barra superior desplazable muestra las categorías (**Viendo**, **Por Ver**, **Completados**, **Abandonados**) y **Estadísticas** (sin duplicar **Calendario**).
 
 ## Cuentas legacy
 
