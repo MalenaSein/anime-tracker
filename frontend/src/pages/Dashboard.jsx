@@ -118,6 +118,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     const normalizedId = Number.isInteger(id) && id > 0 ? id : null;
     setClubsInitialId(normalizedId);
     setShowClubs(true);
+    setShowFriends(false);
     setShowSocial(false);
     setShowStatistics(false);
     setShowSchedule(false);
@@ -553,6 +554,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           setShowSchedule(false);
           setShowClubs(false);
           setShowSearch(false);
+          setShowFriends(false);
           closeClubsQuery();
         }}
         onShowSchedule={() => {
@@ -560,6 +562,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           setShowStatistics(false);
           setShowClubs(false);
           setShowSearch(false);
+          setShowFriends(false);
           setActiveTab('');
           closeClubsQuery();
         }}

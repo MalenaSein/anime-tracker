@@ -161,7 +161,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   return (
     <div className="friends-page">
       <div className="friends-head">
-        <span className="friends-head-title"><Users size={18} /> Amigos</span>
         <div className="tabs">
           <button
             type="button"
