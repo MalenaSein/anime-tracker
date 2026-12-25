@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, X, Users, UserPlus, Check, Search, Trash2, Loader2, User, MessageCircle, Clapperboard
+  X, Users, UserPlus, Check, Search, Trash2, Loader2, User, MessageCircle, Clapperboard
 } from 'lucide-react';
 import { socialAPI } from '../services/api';
 import PublicProfileModal from '../components/PublicProfileModal';
@@ -161,15 +161,12 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   return (
     <div className="friends-page">
       <div className="friends-head">
-        <button type="button" className="friends-back" onClick={onBack} aria-label="Volver">
-          <ArrowLeft size={18} />
-        </button>
         <div className="friends-head-left">
           <span className="friends-head-title"><Users size={18} /> Amigos</span>
           <div className="social-tabs">
             <button
               type="button"
-              className={`social-tab ${activeTab === 'amigos' ? 'is-active' : ''}`}
+              className={`nav-tab ${activeTab === 'amigos' ? 'nav-tab-active' : ''}`}
               aria-pressed={activeTab === 'amigos'}
               onClick={() => setActiveTab('amigos')}
             >
@@ -177,7 +174,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
             </button>
             <button
               type="button"
-              className={`social-tab ${activeTab === 'clubes' ? 'is-active' : ''}`}
+              className={`nav-tab ${activeTab === 'clubes' ? 'nav-tab-active' : ''}`}
               aria-pressed={activeTab === 'clubes'}
               onClick={() => {
                 setActiveTab('clubes');
@@ -188,9 +185,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
             </button>
           </div>
         </div>
-        <button type="button" className="friends-close" onClick={onBack} aria-label="Cerrar">
-          <X size={18} />
-        </button>
       </div>
 
       <div className="friends-body">

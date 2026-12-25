@@ -343,7 +343,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         <AdSlot slot="dashboard-top" entitlements={entitlements} />
 
         {/* Tabs */}
-        {!showClubs && (
+        {isListTab && (
           <div className="tabs">
             {tabs.map(tab => {
               const isActive = activeTab === tab.id && isListTab;

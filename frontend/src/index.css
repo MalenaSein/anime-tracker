@@ -2106,8 +2106,7 @@ button, a {
 .friends-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
+  gap: 0.6rem;
   padding: 0.75rem 0.85rem;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
@@ -2129,26 +2128,6 @@ button, a {
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-strong);
-}
-
-.friends-back,
-.friends-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  padding: 0.45rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.friends-back {
-  margin-right: auto;
 }
 
 .friends-body {
