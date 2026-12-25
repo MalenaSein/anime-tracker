@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronUp, ChevronDown, MoreVertical, Star, Trash2, Check, PlayCircle, Edit2, X, Save, PauseCircle, Tv, Clock } from 'lucide-react';
+import { ChevronUp, ChevronDown, MoreVertical, Star, Trash2, Check, PlayCircle, Edit2, X, Save, Tv, Clock } from 'lucide-react';
 import { ANIME_TYPES } from '../constants/animeTypes';
 import AnimeDetailsModal from './AnimeDetailsModal';
 
@@ -164,8 +164,8 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     };
   };
 
-  // ✨ NUEVO: puede editar si está viendo, pausado, completado O abandonado
-  const canEdit = ['viendo', 'pausado', 'completado', 'abandonado'].includes(anime.estado);
+  // ✨ NUEVO: puede editar si está viendo, completado O abandonado
+  const canEdit = ['viendo', 'completado', 'abandonado'].includes(anime.estado);
 
   // ========================================
   // VERSIÓN MÓVIL — fila compacta estilo desktop
@@ -387,21 +387,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                   onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                   <Trash2 size={16} /> Abandonar
                 </button>
-                <button onClick={() => handleMenuAction(() => handleChangeEstado('pausado'))}
-                  style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--warning)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-                  onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
-                  onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
-                  <PauseCircle size={16} /> Pausar
-                </button>
               </>
-            )}
-            {anime.estado === 'pausado' && (
-              <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo'))}
-                style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--success)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
-                onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
-                <PlayCircle size={16} /> Reanudar
-              </button>
             )}
             {anime.estado === 'completado' && (
               <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo', 0))}
@@ -560,7 +546,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
               ))
             ) : (
               <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
-                {anime.estado === 'abandonado' ? 'Abandonado' : anime.estado === 'por_ver' ? 'Por ver' : anime.estado === 'pausado' ? 'Pausado' : 'Sin calificar'}
+                {anime.estado === 'abandonado' ? 'Abandonado' : anime.estado === 'por_ver' ? 'Por ver' : 'Sin calificar'}
               </span>
             )}
           </div>
@@ -610,17 +596,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                 onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
                 <Trash2 size={16} /> Abandonar
               </button>
-              <button onClick={() => handleMenuAction(() => handleChangeEstado('pausado'))} style={menuItemStyle('var(--warning)')}
-                onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
-                <PauseCircle size={16} /> Pausar
-              </button>
             </>
-          )}
-          {anime.estado === 'pausado' && (
-            <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo'))} style={menuItemStyle('var(--success)')}
-              onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
-              <PlayCircle size={16} /> Reanudar
-            </button>
           )}
           {anime.estado === 'completado' && (
             <button onClick={() => handleMenuAction(() => handleChangeEstado('viendo', 0))} style={menuItemStyle()}

@@ -11,7 +11,7 @@ const ESTADO_MAP = {
   abandonado: 'abandonado',
   'por ver': 'por_ver',
   por_ver: 'por_ver',
-  pausado: 'pausado'
+  pausado: 'abandonado'
 };
 
 function normalizeAnimeImport(item) {

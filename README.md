@@ -85,7 +85,7 @@ Los errores de importación se muestran en el modal.
 ## Acciones sobre cada anime
 
 Además de editar, eliminar y avanzar capítulos, el menú de cada anime permite **Mover a Por Ver**
-(desde cualquier otro estado), **Empezar a ver**, **Pausar/Reanudar**, **Abandonar**, **Retomar**,
+(desde cualquier otro estado), **Empezar a ver**, **Abandonar**, **Retomar**,
 **Finalizar** con calificación, **Nueva Temporada** y abrir **Ver detalle del anime**. La búsqueda
 externa en Google fue retirada del menú y de la lista. El contador de capítulos se actualiza de
 forma optimista al instante y el backend ya no consulta portadas externas al actualizar capítulos.

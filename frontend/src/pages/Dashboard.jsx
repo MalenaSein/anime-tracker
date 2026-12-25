@@ -216,7 +216,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const tabs = [
     { id: 'viendo', label: 'Viendo' },
     { id: 'por_ver', label: 'Por Ver' },
-    { id: 'pausado', label: 'Pausados' },
     { id: 'completado', label: 'Completados' },
     { id: 'abandonado', label: 'Abandonados' },
   ];
@@ -358,7 +357,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
                 <div className="list-empty">
                   {activeTab === 'viendo' && 'No hay animes en esta categoría'}
                   {activeTab === 'por_ver' && 'No hay animes en "Por Ver". Agregá algunos para empezar.'}
-                  {activeTab === 'pausado' && 'No hay animes pausados'}
                   {activeTab === 'completado' && 'No hay animes completados con estos filtros'}
                   {activeTab === 'abandonado' && 'No hay animes abandonados con estos filtros'}
                 </div>

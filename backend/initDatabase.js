@@ -112,7 +112,7 @@ async function initDatabase() {
           imagen_url VARCHAR(500),
           tipo VARCHAR(50) DEFAULT 'Desconocido',
           capitulos_vistos INT DEFAULT 0,
-          estado ENUM('viendo', 'completado', 'pausado', 'abandonado', 'por_ver') DEFAULT 'viendo',
+          estado ENUM('viendo', 'completado', 'abandonado', 'por_ver') DEFAULT 'viendo',
           calificacion INT,
           generos VARCHAR(255),
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -128,12 +128,16 @@ async function initDatabase() {
         SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'animes' AND COLUMN_NAME = 'estado'
       `);
-      if (enumInfo.length > 0 && !enumInfo[0].COLUMN_TYPE.includes('por_ver')) {
+      if (enumInfo.length > 0 && (enumInfo[0].COLUMN_TYPE.includes('pausado') || !enumInfo[0].COLUMN_TYPE.includes('por_ver'))) {
+        if (enumInfo[0].COLUMN_TYPE.includes('pausado')) {
+          await db.query(`UPDATE animes SET estado = 'abandonado' WHERE estado = 'pausado'`);
+          console.log('✅ Animes "pausado" migrados a "abandonado"');
+        }
         await db.query(`
           ALTER TABLE animes MODIFY COLUMN estado 
-          ENUM('viendo', 'completado', 'pausado', 'abandonado', 'por_ver') DEFAULT 'viendo'
+          ENUM('viendo', 'completado', 'abandonado', 'por_ver') DEFAULT 'viendo'
         `);
-        console.log('✅ Estado "por_ver" agregado al ENUM de animes');
+        console.log('✅ ENUM de estados de animes actualizado');
       }
 
       const [columns] = await db.query(`

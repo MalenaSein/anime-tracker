@@ -22,7 +22,6 @@ const StarsInput = ({ value, onChange, disabled = false, label }) => (
 const STATUS_LABELS = {
   viendo: 'Viendo',
   por_ver: 'Por ver',
-  pausado: 'Pausado',
   completado: 'Completado',
   abandonado: 'Abandonado'
 };

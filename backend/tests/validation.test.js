@@ -30,9 +30,10 @@ test('toInteger convierte solo números enteros', () => {
 });
 
 test('isValidEstado acepta los estados del backend', () => {
-  ['viendo', 'completado', 'pausado', 'abandonado', 'por_ver'].forEach((estado) => {
+  ['viendo', 'completado', 'abandonado', 'por_ver'].forEach((estado) => {
     assert.equal(isValidEstado(estado), true);
   });
+  assert.equal(isValidEstado('pausado'), false);
   assert.equal(isValidEstado('otro'), false);
 });
 

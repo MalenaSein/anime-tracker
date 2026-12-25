@@ -35,6 +35,16 @@ test('mapea estados en español y usa valores por defecto', () => {
   assert.equal(result.value.capitulos_vistos, 0);
 });
 
+test('mapea el estado legado pausado a abandonado', () => {
+  const result = normalizeAnimeImport({
+    nombre: 'Anime pausado',
+    estado: 'Pausado'
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.value.estado, 'abandonado');
+});
+
 test('rechaza nombres vacíos y ratings inválidos', () => {
   assert.equal(normalizeAnimeImport({ nombre: '   ' }).ok, false);
   assert.equal(normalizeAnimeImport({ nombre: 'X', calificacion: 9 }).ok, false);

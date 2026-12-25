@@ -1,6 +1,6 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const ESTADOS_ANIME = ['viendo', 'completado', 'pausado', 'abandonado', 'por_ver'];
+const ESTADOS_ANIME = ['viendo', 'completado', 'abandonado', 'por_ver'];
 const MINUTOS_VALIDOS = [0, 15, 30, 45];
 
 const isNonEmptyString = (value) =>
