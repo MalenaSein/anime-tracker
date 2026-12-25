@@ -15,9 +15,11 @@ const PremiumModal = ({ onClose }) => {
   const [plans, setPlans] = useState([]);
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [billingConfigured, setBillingConfigured] = useState(false);
+  const [billingProvider, setBillingProvider] = useState('stripe');
   const [selectedPlan, setSelectedPlan] = useState('premium');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [processing, setProcessing] = useState('');
 
   useEffect(() => {
@@ -28,6 +30,7 @@ const PremiumModal = ({ onClose }) => {
         setPlans(data.plans || []);
         setBillingEnabled(data.billingEnabled === true);
         setBillingConfigured(data.billingConfigured === true);
+        setBillingProvider(data.billingProvider === 'mercadopago' ? 'mercadopago' : 'stripe');
       })
       .catch((err) => {
         if (!cancelled) setError(err.message || 'No se pudieron cargar los planes');
@@ -39,14 +42,18 @@ const PremiumModal = ({ onClose }) => {
   }, []);
 
   const checkoutReady = billingEnabled && billingConfigured;
+  const isMercadoPago = billingProvider === 'mercadopago';
+  const providerName = isMercadoPago ? 'Mercado Pago' : 'Stripe';
+  const providerEnv = isMercadoPago ? 'MERCADOPAGO_*' : 'STRIPE_*';
   const disabledReason = !billingEnabled
-    ? 'Los pagos todavía no están habilitados en el servidor. Activá BILLING_ENABLED=true y configurá Stripe en Render.'
+    ? `Los pagos todavía no están habilitados en el servidor. Activá BILLING_ENABLED=true y configurá ${providerName} en Render.`
     : !billingConfigured
-      ? 'La configuración de Stripe está incompleta en el servidor (faltan variables STRIPE_*).'
+      ? `La configuración de ${providerName} está incompleta en el servidor (faltan variables ${providerEnv}).`
       : '';
 
   const handleCheckout = async () => {
     setError('');
+    setNotice('');
     if (!checkoutReady) {
       setError(disabledReason);
       return;
@@ -78,16 +85,23 @@ const PremiumModal = ({ onClose }) => {
 
   const handlePortal = async () => {
     setError('');
+    setNotice('');
+    if (isMercadoPago && !window.confirm('¿Cancelar tu suscripción Premium de Mercado Pago?')) {
+      return;
+    }
     setProcessing('portal');
     try {
       const session = await billingAPI.portal();
       if (session?.url) {
         window.location.href = session.url;
+      } else if (session?.cancelled) {
+        setNotice(session.message || 'Suscripción cancelada.');
+        await refresh();
       } else {
-        setError('El servidor no devolvió una URL del portal');
+        setError('El servidor no devolvió una URL de gestión');
       }
     } catch (err) {
-      setError(err.message || 'No se pudo abrir la gestión de la suscripción');
+      setError(err.message || 'No se pudo gestionar la suscripción');
     } finally {
       setProcessing('');
     }
@@ -95,6 +109,7 @@ const PremiumModal = ({ onClose }) => {
 
   const handleRefresh = async () => {
     setError('');
+    setNotice('');
     setProcessing('refresh');
     await refresh();
     setProcessing('');
@@ -134,6 +149,9 @@ const PremiumModal = ({ onClose }) => {
 
       {error && (
         <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '0.75rem' }}>{error}</div>
+      )}
+      {notice && (
+        <div role="status" style={{ color: 'var(--success)', fontSize: '0.85rem', marginBottom: '0.75rem' }}>{notice}</div>
       )}
       {loading ? (
         <div style={{ color: 'var(--text-subtle)', fontSize: '0.85rem' }}>Cargando planes...</div>
@@ -203,7 +221,7 @@ const PremiumModal = ({ onClose }) => {
             }}
           >
             {processing === 'portal' ? <Loader2 size={16} /> : <ExternalLink size={16} />}
-            Gestionar suscripción
+            {isMercadoPago ? 'Cancelar suscripción' : 'Gestionar suscripción'}
           </button>
           <button
             type="button"
@@ -241,7 +259,9 @@ const PremiumModal = ({ onClose }) => {
       )}
       <p style={{ fontSize: '0.75rem', color: checkoutReady ? 'var(--text-subtle)' : 'var(--danger-text)', margin: '0.5rem 0 0', textAlign: 'center' }}>
         {checkoutReady
-          ? 'El pago se procesa de forma segura con Stripe. Podés cancelar desde el portal de suscripción.'
+          ? isMercadoPago
+            ? 'El pago se procesa de forma segura con Mercado Pago. Podés cancelar tu suscripción desde acá.'
+            : 'El pago se procesa de forma segura con Stripe. Podés cancelar desde el portal de suscripción.'
           : disabledReason || 'Los pagos están deshabilitados por ahora. Las funciones básicas siguen siendo gratis.'}
       </p>
     </>

@@ -54,7 +54,7 @@ npm start
 ## Deploy
 
 - **Backend (Render):** definir las variables de `backend/.env.example` (incluidas las
-  `STRIPE_*` si se habilitan pagos) y registrar el webhook de Stripe apuntando a
+  de pagos si se habilitan) y registrar el webhook del proveedor apuntando a
   `https://<backend>/api/billing/webhook`. El endpoint `GET /ping` sirve para mantenerlo
   despierto con UptimeRobot.
   - Si el servicio usa la raíz del repo: build `npm install`, start `npm start`.
@@ -126,25 +126,53 @@ responde `503 BILLING_DISABLED`. El backend expone `GET /api/billing/me` (entitl
 también en `/auth/me`), `GET /api/billing/plans`, `POST /api/billing/checkout`,
 `POST /api/billing/portal` y `POST /api/billing/webhook`.
 
-La integración de pagos usa **Stripe Billing** (Checkout + Customer Portal + webhooks):
+### Mercado Pago (proveedor por defecto, recomendado para Argentina)
 
-1. Crear un precio recurrente en Stripe y copiar su ID a `STRIPE_PRICE_PREMIUM`.
-2. Definir `BILLING_ENABLED=true`, `BILLING_PROVIDER=stripe`, `STRIPE_SECRET_KEY`,
-   `STRIPE_WEBHOOK_SECRET` y `PUBLIC_APP_URL` (la URL pública del **frontend**, por ejemplo
-   `https://malenasein.github.io/anime-tracker/`, usada para volver tras Checkout/Portal).
-   Opcionalmente `PREMIUM_PRICE_CENTAVOS` y `PREMIUM_CURRENCY` para el precio visible.
-   `GET /api/billing/plans` informa `billingEnabled` y `billingConfigured` para que la UI
-   muestre si faltan variables o si los pagos están apagados.
-3. En Stripe Dashboard, registrar el webhook `https://TU-BACKEND/api/billing/webhook`
-   con los eventos `checkout.session.completed`, `customer.subscription.created`,
-   `customer.subscription.updated`, `customer.subscription.deleted` e
-   `invoice.payment_failed`, y habilitar el Customer Portal de facturación.
-4. Verificar en sandbox upgrade, renovación, cancelación al fin del período, pago fallido
-   y reintento de un webhook duplicado (se deduplica en `billing_events`).
+Stripe no permite abrir cuentas locales a empresas argentinas; por eso el proveedor por
+defecto es **Mercado Pago Suscripciones** (`preapproval` sin plan asociado):
 
-El frontend usa `useEntitlements`, abre Stripe Checkout desde el panel **Premium** del perfil
-y permite gestionar/cancelar la suscripción desde el portal. `AdSlot` no renderiza nada
-mientras `adsEnabled` sea falso.
+1. En Mercado Pago Developers crear una aplicación, obtener el `Access Token` y la
+   `Webhook secret` (clave secreta). En producción usar credenciales de producción.
+2. Definir en Render:
+   - `BILLING_ENABLED=true`
+   - `BILLING_PROVIDER=mercadopago`
+   - `MERCADOPAGO_ACCESS_TOKEN=APP_USR-...` (o `TEST-...` para sandbox)
+   - `MERCADOPAGO_WEBHOOK_SECRET=...`
+   - `PUBLIC_APP_URL=https://<tu-frontend>/` (por ejemplo `https://malenasein.github.io/anime-tracker/`)
+   - `PREMIUM_PRICE_CENTAVOS` y `PREMIUM_CURRENCY=ARS` (por ejemplo `499900` = ARS 4.999)
+   - Opcional: `MERCADOPAGO_SANDBOX=true` para forzar `sandbox_init_point`; también se
+     detecta automáticamente si el token empieza con `TEST-`.
+3. Registrar el webhook `https://TU-BACKEND/api/billing/webhook` con los eventos
+   `subscription_preapproval` y `subscription_authorized_payment`. El backend valida
+   `x-signature` / `x-request-id` contra `data.id` y deduplica eventos en `billing_events`.
+4. Reiniciar el backend para que `initDatabase.js` actualice el precio/moneda del plan
+   Premium en la tabla `plans`; el checkout crea una suscripción `pending` y redirige al
+   `init_point` de Mercado Pago. Al autorizar el pago, el webhook actualiza `subscriptions`
+   a `active`. Pausa/cancelación o pago rechazado revocan Premium (no se otorga período
+   de gracia).
+5. `POST /api/billing/checkout` devuelve `{ url, id }`; `POST /api/billing/portal` para
+   Mercado Pago cancela la suscripción activa (`PUT /preapproval/{id}` con `status: cancelled`)
+   y actualiza la base local. El frontend pide confirmación antes de cancelar.
+6. Probar en sandbox con usuario de prueba: alta, autorización, renovación, pago rechazado,
+   cancelación desde la app y cancelación desde Mercado Pago (webhook). En Argentina se
+   elimina el query param `activation` del `init_point` por una incidencia conocida de MLA.
+
+`GET /api/billing/plans` informa `billingEnabled`, `billingConfigured`, `billingProvider`
+y `plans` para que la UI muestre si faltan variables o si los pagos están apagados.
+
+### Stripe (opcional, solo cuentas/empresas en países soportados)
+
+La integración Stripe (Checkout + Customer Portal + webhooks) sigue disponible si se opera
+con una entidad de EE. UU. u otro país soportado por Stripe; no sirve para una empresa
+argentina local. Para usarla: `BILLING_ENABLED=true`, `BILLING_PROVIDER=stripe`,
+`STRIPE_SECRET_KEY`, `STRIPE_PRICE_PREMIUM`, `STRIPE_WEBHOOK_SECRET`, `PUBLIC_APP_URL`, y
+registrar el webhook con `checkout.session.completed`, `customer.subscription.created`,
+`customer.subscription.updated`, `customer.subscription.deleted` e
+`invoice.payment_failed`.
+
+El frontend usa `useEntitlements`, abre el checkout desde el panel **Premium** del perfil,
+permite cancelar/gestionar la suscripción y muestra el estado de configuración. `AdSlot`
+no renderiza nada mientras `adsEnabled` sea falso.
 
 ## Amigos y clubes
 

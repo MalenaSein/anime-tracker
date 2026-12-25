@@ -1,0 +1,366 @@
+const crypto = require('crypto');
+const fetch = require('node-fetch');
+const db = require('../config/database');
+
+const MP_API = 'https://api.mercadopago.com';
+
+function providerError(message, statusCode, code) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  error.code = code;
+  return error;
+}
+
+function getAppBaseUrl() {
+  return (process.env.PUBLIC_APP_URL || 'https://malenasein.github.io/anime-tracker').replace(/\/+$/, '');
+}
+
+function isMercadoPagoProvider() {
+  const provider = (process.env.BILLING_PROVIDER || 'mercadopago').trim().toLowerCase();
+  return provider === 'mercadopago' || provider === 'mercado_pago';
+}
+
+function getConfig({ requireWebhookSecret = true } = {}) {
+  if (process.env.BILLING_ENABLED !== 'true') {
+    throw providerError('Los pagos todavía no están habilitados', 503, 'BILLING_DISABLED');
+  }
+  if (!isMercadoPagoProvider()) {
+    throw providerError('El proveedor de pagos configurado no está soportado', 503, 'BILLING_PROVIDER_UNSUPPORTED');
+  }
+
+  const accessToken = (process.env.MERCADOPAGO_ACCESS_TOKEN || '').trim();
+  const webhookSecret = (process.env.MERCADOPAGO_WEBHOOK_SECRET || '').trim();
+  if (!accessToken || (requireWebhookSecret && !webhookSecret)) {
+    throw providerError('Faltan variables de configuración de Mercado Pago', 503, 'BILLING_NOT_CONFIGURED');
+  }
+
+  return {
+    accessToken,
+    webhookSecret,
+    appBaseUrl: getAppBaseUrl()
+  };
+}
+
+function isSandbox(config) {
+  return process.env.MERCADOPAGO_SANDBOX === 'true' || config.accessToken.startsWith('TEST-');
+}
+
+function normalizeMercadoPagoCheckoutUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    url.searchParams.delete('activation');
+    return url.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+async function mpRequest(config, path, { method = 'GET', body } = {}) {
+  const options = {
+    method,
+    headers: {
+      Authorization: `Bearer ${config.accessToken}`
+    }
+  };
+
+  if (body !== undefined) {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+
+  let response;
+  try {
+    response = await fetch(`${MP_API}${path}`, options);
+  } catch (error) {
+    throw providerError('No se pudo conectar con Mercado Pago', 502, 'BILLING_PROVIDER_UNAVAILABLE');
+  }
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = data?.message || data?.error || 'Mercado Pago rechazó la operación';
+    throw providerError(message, 502, 'BILLING_PROVIDER_ERROR');
+  }
+  return data;
+}
+
+function mapMercadoPagoStatus(status) {
+  const normalized = String(status || '').toLowerCase();
+  if (normalized === 'authorized' || normalized === 'active') return 'active';
+  if (normalized === 'cancelled' || normalized === 'canceled') return 'canceled';
+  if (normalized === 'paused' || normalized === 'pending' || normalized === 'past_due') return 'past_due';
+  return 'past_due';
+}
+
+function parseSignatureHeader(header) {
+  let ts = null;
+  const signatures = [];
+  for (const part of String(header || '').split(',')) {
+    const [key, value] = part.split('=');
+    if (key === 'ts') ts = value;
+    if (key === 'v1' && value) signatures.push(value);
+  }
+  return { ts, signatures };
+}
+
+function verifyMercadoPagoSignature({ xSignature, xRequestId, dataId, secret, toleranceSeconds = 300 } = {}) {
+  if (!xSignature || !dataId || !secret) return false;
+  const { ts, signatures } = parseSignatureHeader(xSignature);
+  if (!ts || !Number.isFinite(Number(ts)) || signatures.length === 0) return false;
+  if (toleranceSeconds > 0 && Math.abs(Math.floor(Date.now() / 1000) - Number(ts)) > toleranceSeconds) {
+    return false;
+  }
+
+  const parts = [];
+  if (dataId) parts.push(`id:${dataId}`);
+  if (xRequestId) parts.push(`request-id:${xRequestId}`);
+  parts.push(`ts:${ts}`);
+  const manifest = `${parts.join(';')};`;
+  const expected = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
+
+  return signatures.some((signature) => {
+    const a = Buffer.from(signature, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  });
+}
+
+async function getPremiumPlan(connection) {
+  const [plans] = await connection.query(
+    `SELECT id, precio_centavos, moneda
+     FROM plans
+     WHERE code = 'premium'
+     LIMIT 1`
+  );
+  if (plans.length === 0) {
+    throw providerError('El plan Premium no está configurado', 500, 'PLAN_MISSING');
+  }
+  return plans[0];
+}
+
+function getPremiumAmount() {
+  const cents = Number.parseInt(process.env.PREMIUM_PRICE_CENTAVOS || '0', 10);
+  if (!Number.isFinite(cents) || cents <= 0) {
+    throw providerError('El precio Premium no está configurado', 503, 'PLAN_PRICE_NOT_CONFIGURED');
+  }
+  return cents / 100;
+}
+
+async function createCheckoutSession(userId, options = {}) {
+  const config = getConfig({ requireWebhookSecret: false });
+  if (!options.email) {
+    throw providerError('El usuario no tiene un email para iniciar el pago', 400, 'EMAIL_REQUIRED');
+  }
+
+  const [plans] = await db.query(
+    `SELECT precio_centavos, moneda FROM plans WHERE code = 'premium' LIMIT 1`
+  );
+  const dbPrice = Number(plans[0]?.precio_centavos || 0);
+  const amount = dbPrice > 0 ? dbPrice / 100 : getPremiumAmount();
+  const currency = (plans[0]?.moneda || process.env.PREMIUM_CURRENCY || 'ARS').trim().toUpperCase();
+  const preapproval = await mpRequest(config, '/preapproval', {
+    method: 'POST',
+    body: {
+      reason: 'Anime Tracker Premium',
+      external_reference: String(userId),
+      payer_email: options.email,
+      back_url: `${config.appBaseUrl}/?billing=success`,
+      auto_recurring: {
+        frequency: 1,
+        frequency_type: 'months',
+        transaction_amount: amount,
+        currency_id: currency
+      },
+      status: 'pending'
+    }
+  });
+
+  const rawCheckoutUrl = isSandbox(config)
+    ? (preapproval.sandbox_init_point || preapproval.init_point)
+    : (preapproval.init_point || preapproval.sandbox_init_point);
+
+  if (!rawCheckoutUrl) {
+    throw providerError('Mercado Pago no devolvió una URL de pago', 502, 'BILLING_PROVIDER_ERROR');
+  }
+
+  return { url: normalizeMercadoPagoCheckoutUrl(rawCheckoutUrl), id: preapproval.id };
+}
+
+async function createPortalSession(userId) {
+  const config = getConfig({ requireWebhookSecret: false });
+  const [rows] = await db.query(
+    `SELECT id, provider_subscription_id
+     FROM subscriptions
+     WHERE user_id = ? AND provider = 'mercadopago' AND status IN ('active', 'trialing')
+     ORDER BY id DESC
+     LIMIT 1`,
+    [userId]
+  );
+
+  if (rows.length === 0 || !rows[0].provider_subscription_id) {
+    throw providerError('No hay una suscripción de Mercado Pago activa para cancelar', 400, 'NO_BILLING_CUSTOMER');
+  }
+
+  await mpRequest(config, `/preapproval/${encodeURIComponent(rows[0].provider_subscription_id)}`, {
+    method: 'PUT',
+    body: { status: 'cancelled' }
+  });
+
+  await db.query(
+    `UPDATE subscriptions
+     SET status = 'canceled', updated_at = CURRENT_TIMESTAMP
+     WHERE id = ? AND user_id = ?`,
+    [rows[0].id, userId]
+  );
+
+  return {
+    cancelled: true,
+    message: 'Suscripción cancelada. Premium quedó desactivado.'
+  };
+}
+
+function getPeriodEnd(preapproval) {
+  const rawEnd = preapproval?.auto_recurring?.end_date || preapproval?.end_date;
+  if (!rawEnd) return null;
+  const parsed = new Date(rawEnd);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+async function upsertSubscription(connection, preapproval) {
+  if (!preapproval?.id) return;
+
+  const [existing] = await connection.query(
+    `SELECT id, user_id
+     FROM subscriptions
+     WHERE provider = 'mercadopago' AND provider_subscription_id = ?
+     LIMIT 1`,
+    [String(preapproval.id)]
+  );
+
+  const referenceUser = Number(preapproval.external_reference);
+  const userId = existing[0]?.user_id
+    || (Number.isInteger(referenceUser) && referenceUser > 0 ? referenceUser : null);
+
+  if (!userId) {
+    console.warn(`⚠️ Webhook de Mercado Pago sin usuario asociado para suscripción ${preapproval.id}`);
+    return;
+  }
+
+  const plan = await getPremiumPlan(connection);
+  const status = mapMercadoPagoStatus(preapproval.status);
+  const customerId = preapproval.payer_id ? String(preapproval.payer_id) : null;
+  const periodEnd = getPeriodEnd(preapproval);
+
+  if (existing.length > 0) {
+    await connection.query(
+      `UPDATE subscriptions
+       SET user_id = ?, plan_id = ?, status = ?, provider = 'mercadopago',
+           provider_subscription_id = ?, provider_customer_id = ?,
+           current_period_end = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [userId, plan.id, status, String(preapproval.id), customerId, periodEnd, existing[0].id]
+    );
+  } else {
+    await connection.query(
+      `INSERT INTO subscriptions
+         (user_id, plan_id, status, provider, provider_subscription_id, provider_customer_id, current_period_end)
+       VALUES (?, ?, ?, 'mercadopago', ?, ?, ?)`,
+      [userId, plan.id, status, String(preapproval.id), customerId, periodEnd]
+    );
+  }
+}
+
+async function processWebhookEvent(connection, eventType, dataId, config) {
+  if (eventType === 'subscription_preapproval' || eventType === 'preapproval') {
+    const preapproval = await mpRequest(config, `/preapproval/${encodeURIComponent(dataId)}`);
+    await upsertSubscription(connection, preapproval);
+    return;
+  }
+
+  if (eventType === 'subscription_authorized_payment' || eventType === 'authorized_payment') {
+    const payment = await mpRequest(config, `/authorized_payments/${encodeURIComponent(dataId)}`);
+    const preapprovalId = payment.preapproval_id
+      || payment.preapproval?.id
+      || payment.auto_recurring?.preapproval_id;
+    if (preapprovalId) {
+      const preapproval = await mpRequest(config, `/preapproval/${encodeURIComponent(preapprovalId)}`);
+      await upsertSubscription(connection, preapproval);
+    }
+  }
+}
+
+async function handleWebhook(req) {
+  const config = getConfig({ requireWebhookSecret: true });
+  const query = req.query || {};
+  const body = req.body || {};
+  const dataId = query['data.id'] || body.data?.id || query.id;
+  const xSignature = req.headers?.['x-signature'];
+  const xRequestId = req.headers?.['x-request-id'];
+
+  if (!verifyMercadoPagoSignature({
+    xSignature,
+    xRequestId,
+    dataId,
+    secret: config.webhookSecret
+  })) {
+    throw providerError('Firma de webhook inválida', 400, 'INVALID_SIGNATURE');
+  }
+
+  if (!dataId) {
+    throw providerError('Webhook sin recurso asociado', 400, 'INVALID_WEBHOOK_BODY');
+  }
+
+  const eventType = query.type || query.topic || body.type || body.topic || '';
+  const action = body.action || query.action || '';
+  const rawEventId = body.id || query.id || body.date_created || '';
+  const eventId = `${eventType}:${dataId}:${action}:${rawEventId}`;
+
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [existingEvents] = await connection.query(
+      `SELECT id FROM billing_events WHERE provider = 'mercadopago' AND event_id = ? LIMIT 1`,
+      [eventId]
+    );
+    if (existingEvents.length > 0) {
+      await connection.rollback();
+      return { received: true, duplicate: true };
+    }
+
+    await connection.query(
+      `INSERT INTO billing_events (provider, event_id, type, payload)
+       VALUES ('mercadopago', ?, ?, ?)`,
+      [eventId, eventType || 'unknown', JSON.stringify(body)]
+    );
+
+    await processWebhookEvent(connection, eventType, dataId, config);
+    await connection.commit();
+    return { received: true, duplicate: false };
+  } catch (error) {
+    await connection.rollback().catch(() => {});
+    if (error.code === 'ER_DUP_ENTRY') {
+      return { received: true, duplicate: true };
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+function isBillingConfigured() {
+  try {
+    getConfig({ requireWebhookSecret: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+module.exports = {
+  createCheckoutSession,
+  createPortalSession,
+  handleWebhook,
+  verifyMercadoPagoSignature,
+  mapMercadoPagoStatus,
+  normalizeMercadoPagoCheckoutUrl,
+  isBillingConfigured
+};

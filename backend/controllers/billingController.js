@@ -23,6 +23,7 @@ exports.getPlans = async (req, res) => {
     res.json({
       billingEnabled: isBillingEnabled(),
       billingConfigured: billingProvider.isBillingConfigured(),
+      billingProvider: billingProvider.getProviderName(),
       plans
     });
   } catch (error) {

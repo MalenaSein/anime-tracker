@@ -1,15 +1,15 @@
 # Plan de auditoría y corrección - Anime Tracker
 
-Fecha: 2026-12-24 (actualizado con integración Stripe, funciones sociales y mejoras de UX)
+Fecha: 2026-12-25 (actualizado con Mercado Pago, Stripe opcional, funciones sociales y notificaciones)
 Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests unitarios backend y tests de componentes frontend. No se realizaron pruebas contra la base de datos de producción, Firebase ni Web Push reales.
 
 ## Estado actual
 
 - Build frontend: compila correctamente con `CI=false node node_modules/react-scripts/bin/react-scripts.js build`.
-- Tests backend: 62/62 pasan (`npm --prefix backend test`).
+- Tests backend: 72/72 pasan (`npm --prefix backend test`).
 - Tests frontend: 9/9 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
-- Frontend desplegado en GitHub Pages con el último commit (workflow `Deploy Frontend to Pages` exitoso; bundle verificado con secciones nuevas).
-- Backend en Render: `/ping` y `/health` responden 200 con `db.ready: true`; el auto-deploy tomó `e57030fc` y el frontend de Pages también se actualizó. Verificar el deploy del commit de notificaciones y configurar las variables de Stripe en Render para habilitar cobros (hoy `BILLING_ENABLED=false` por defecto).
+- Frontend en GitHub Pages: al último chequeo servía `main.f2e77d0b.js`; verificar que el workflow publique el build de `cbada9ee` y el de Mercado Pago.
+- Backend en Render: `/ping` y `/health` respondieron 200 con `db.ready: true`; el auto-deploy había tomado `e57030fc`. Verificar el deploy de `cbada9ee` y del commit de Mercado Pago. Los cobros siguen apagados hasta configurar `BILLING_ENABLED=true` y credenciales de Mercado Pago (o Stripe con entidad no argentina).
 - P0-4 (cuentas legacy): implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
 - Servidor backend: arranca aunque la DB falle, con reintentos cada 15 s (`DB_RETRY_MS`), `/ping` y `/health`.
 
@@ -30,17 +30,18 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 - **Funciones sociales y mejoras de UX**: tablas `friendships`, `clubs` y `club_members`; endpoints `/api/social/*` y `/api/clubs/*` para buscar usuarios, solicitudes/amistades, crear/unirse/salir/eliminar clubes y ver miembros; `SocialModal` accesible desde Navbar y MobileNav; ficha completa en **Ver detalle del anime**; retirada la búsqueda en Google; menú móvil de 3 puntos al costado del contador de capítulos; actualización optimista de capítulos y backend sin búsqueda externa de portada al actualizar capítulos/estado; tests backend sociales (52/52) y componentes (8/8).
 - **Integración real de pagos con Stripe (2026-12-24)**: `billingProvider.js` crea Checkout Sessions y sesiones del Customer Portal, valida la firma `stripe-signature` del webhook con raw body y procesa eventos de forma idempotente (`billing_events`), actualizando `subscriptions` con `provider_customer_id` y `current_period_end`; `billingController.js` expone checkout con validación de plan/Premium previo, `POST /api/billing/portal` e informa `billingConfigured`; `initDatabase.js` agrega `provider_customer_id` y precio/moneda Premium configurables; `PremiumModal.jsx` permite seleccionar Premium, iniciar checkout/portal y muestra si falta configuración del servidor, y `useEntitlements` tiene refresh; Dashboard procesa el retorno `?billing=success|cancel|portal`. Flags siguen apagados por defecto (`BILLING_ENABLED=false`, `ADS_ENABLED=false`). Tests backend 58/58 en ese commit (luego 62/62 con notificaciones); frontend 8/8 en ese commit (luego 9/9) y build OK.
 - **Notificaciones sociales (2026-12-24)**: tabla `notifications`; servicio `notificationService.js` persiste notificaciones y dispara Web Push genérico (`sendPushToUser`, con fallback sin VAPID); al enviar solicitud se notifica al destinatario (`friend_request`) y al aceptarla se notifica al solicitante (`friend_accepted`, incluso en aceptación automática de solicitud inversa); endpoints `GET /api/notifications`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`; `NotificationBell` en Navbar con contador, polling, marcar todas y click que abre Amigos; `?social=friends` abre la sección social. Tests backend 62/62 y frontend 9/9; build OK.
+- **Mercado Pago para Argentina (2026-12-25)**: `billingProvider.js` ahora es un facade que elige proveedor (`BILLING_PROVIDER`, por defecto `mercadopago`) y conserva Stripe en `stripeProvider.js`; `mercadoPagoProvider.js` crea suscripciones `preapproval` pendientes (`POST /preapproval`), devuelve `init_point` (quitando `activation` por incidencia MLA), valida webhooks con `x-signature`/`x-request-id`/`data.id`, deduplica en `billing_events`, consulta el preapproval y actualiza `subscriptions` (`pending/paused` → `past_due`, `authorized` → `active`, `cancelled` → `canceled`); `POST /api/billing/portal` cancela la suscripción MP activa; `/api/billing/plans` expone `billingProvider`; `PremiumModal.jsx` muestra textos de Mercado Pago, pide confirmación para cancelar y muestra aviso de cancelación. Tests backend 72/72 y frontend 9/9; build y docs actualizados.
 
 ### Pendiente
 
 - **Fase 6 (deploy y prueba E2E en producción)**:
   - ~~Hacer redeploy manual en Render~~ (hecho: el backend pasó a `1263804a`; verificar el próximo deploy con funciones sociales).
   - Verificar en `/health` el commit nuevo y que la DB creó las tablas nuevas (`anime_ratings`, `streaming_services`, `anime_streaming`, `user_profiles`, `user_stats`, `xp_events`, `achievements`, `user_achievements`, `plans`, `subscriptions`, `billing_events`, `friendships`, `clubs`, `club_members`, `notifications`).
-  - Probar en producción: registro/login/logout/Google/reset/verificación de email; CRUD de animes, **Mover a Por Ver**, **Ver detalle del anime**; importar JSON/TSV; calendario y push real; ratings de temporada/episodio y streaming con deep links; perfil/XP/logros/privacidad; amigos y clubes con notificaciones de solicitud/aceptación; Premium deshabilitado/checkout 503 o checkout Stripe real si se configura sandbox; PWA/offline shell/aviso de actualización; música; contador de capítulos en móvil.
+  - Probar en producción: registro/login/logout/Google/reset/verificación de email; CRUD de animes, **Mover a Por Ver**, **Ver detalle del anime**; importar JSON/TSV; calendario y push real; ratings de temporada/episodio y streaming con deep links; perfil/XP/logros/privacidad; amigos y clubes con notificaciones de solicitud/aceptación; Premium deshabilitado/checkout 503 o checkout real de Mercado Pago si se configura sandbox; PWA/offline shell/aviso de actualización; música; contador de capítulos en móvil.
   - Revisar logs de Render durante las pruebas.
 - **Pendientes opcionales / fuera de alcance actual**:
   - Tests de integración con MySQL/TiDB de prueba (no hay DB local en el entorno).
-  - Probar Stripe en sandbox con credenciales reales: configurar price ID, secreto de webhook, Customer Portal y validar upgrade/renovación/cancelación/pago fallido/webhook duplicado. Mientras no se configuren esas variables, los cobros siguen apagados por defecto. Definir precios, moneda, prueba gratuita y política de reembolsos.
+  - Probar Mercado Pago en sandbox con credenciales reales: configurar access token, webhook secret y precio; validar alta, autorización, renovación, pago rechazado, cancelación desde la app y desde Mercado Pago, y webhook duplicado. Definir precio, moneda, prueba gratuita y política de reembolsos. Stripe queda como opción solo para entidades en países soportados (no empresas argentinas locales).
   - Anuncios reales con consentimiento, límites y revisión legal (hoy `AdSlot` no renderiza nada con `ads.enabled=false`).
   - Subida de avatares con Firebase Storage u otro storage persistente (hoy se usa URL https validada).
 
@@ -63,10 +64,11 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 | Nueva | Ratings por temporada/episodio y streaming con deep links | Hecho (`faa978c9`) |
 | Nueva | Perfiles, XP, niveles, logros y privacidad | Hecho (`86fea93a`) |
 | Nueva | Entitlements Premium/ads con flags apagados | Hecho (`86fea93a`) |
-| Nueva | Integración Stripe (checkout, portal, webhook firmado, UI Premium) | Hecho (2026-12-24; flags apagados por defecto; falta commit/deploy y prueba sandbox) |
-| Deploy | Backend Render actualizado y E2E de producción | Render en `e57030fc`; falta redeploy con notificaciones, configurar Stripe y E2E |
+| Nueva | Integración Stripe (checkout, portal, webhook firmado, UI Premium) | Hecho (2026-12-24; Stripe opcional, no usable por empresas argentinas locales) |
+| Nueva | Integración Mercado Pago para Argentina (preapproval, webhook firmado, cancelación, UI) | Hecho (2026-12-25; flags apagados; falta configurar credenciales y prueba sandbox) |
+| Deploy | Backend Render actualizado y E2E de producción | Render en `e57030fc` al último chequeo; falta deploy de `cbada9ee` y Mercado Pago, configurar credenciales y E2E |
 | Nueva | Amigos, solicitudes y clubes (crear/unirse/miembros) | Hecho (funciones sociales) |
-| Nueva | Notificaciones de solicitud/aceptación (campanita + push) | Hecho (2026-12-24; falta commit/deploy) |
+| Nueva | Notificaciones de solicitud/aceptación (campanita + push) | Hecho (`cbada9ee`; verificar deploy) |
 
 ## Inventario de funcionalidades
 
@@ -81,7 +83,7 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 - Calendario: CRUD de horarios en desktop y móvil, toggle de notificación, suscripción push, scheduler cada minuto en zona configurable, service worker con push/click y notificaciones in-app.
 - Ratings y streaming: calificación 1-5 por temporada y episodio, fuentes de streaming con URL https y servicio preferido, deep links en push/SW.
 - Perfil y gamificación: avatar por URL, bio, color de acento, favorito, perfil público/privado, XP con topes diarios, niveles y logros.
-- Monetización apagada por defecto: planes free/premium, entitlements, Stripe Checkout/portal/webhook implementado, `AdSlot` y panel Premium; sin cobros ni anuncios reales hasta configurar credenciales.
+- Monetización apagada por defecto: planes free/premium, entitlements, Mercado Pago (preapproval/webhook/cancelación) y Stripe opcional, `AdSlot` y panel Premium; sin cobros ni anuncios reales hasta configurar credenciales.
 - PWA/música: service worker con cache del shell, aviso de actualización, instalación, reproductor de YouTube con playlist fija.
 - Infra: `/ping` y `/health`, arranque degradado con reintentos, CORS, Helmet, rate limit, `PUBLIC_APP_URL`.
 
@@ -745,9 +747,9 @@ Verificación manual mínima:
 
 - No probar cambios de auth/borrado de cuenta directamente contra datos de producción; usar una cuenta de prueba.
 - Antes de cambiar la DB o migrar esquema, hacer backup.
-- El backend de Render ya tomó `e57030fc`; verificar el deploy del commit con notificaciones y configurar Stripe en Render para habilitar cobros.
+- El backend de Render había tomado `e57030fc`; verificar el deploy de `cbada9ee` y del commit de Mercado Pago. Configurar las variables `MERCADOPAGO_*` o `STRIPE_*` en Render para habilitar cobros (hoy apagados).
 - El build local falló con el script `npm run build` por permisos de `node_modules/.bin/react-scripts`; usar el comando con `node` directo o reinstalar dependencias. En CI el workflow hace `rm -rf node_modules && npm install`, por lo que no debería repetirse.
 - Se eligió la **Opción A** para legacy (verificación de email en Firebase); no se requieren custom tokens de Firebase Admin para ese flujo.
-- Las nuevas funciones ya crean/verifican tablas al iniciar; antes de desplegar en producción hacer backup de DB y confirmar que se aplicaron las migraciones aditivas. Para monetización futura se requiere sandbox del proveedor de pagos; para avatares con archivos, configurar Storage.
+- Las nuevas funciones ya crean/verifican tablas al iniciar; antes de desplegar en producción hacer backup de DB y confirmar que se aplicaron las migraciones aditivas. Para monetización se requiere sandbox de Mercado Pago (o Stripe solo con entidad no argentina); para avatares con archivos, configurar Storage.
 - No habilitar anuncios ni cobros reales sin términos, política de privacidad/cookies, consentimiento y revisión de impuestos/reembolsos; mantener feature flags apagados por defecto.
 - Los scripts de terceros (red publicitaria o checkout) pueden afectar rendimiento/seguridad de la PWA: cargarlos con consentimiento, iframe sandbox/CSP cuando aplique y medir impacto antes de escala.
