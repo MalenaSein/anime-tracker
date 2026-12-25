@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Plus, PlayCircle, Upload } from 'lucide-react';
+import { Plus, PlayCircle, Upload, ListChecks } from 'lucide-react';
 import { animeAPI } from '../services/api';
 import AnimeCard from '../components/AnimeCard';
 import AddAnimeModal from '../components/AddAnimeModal';
@@ -14,6 +14,7 @@ import MobileNav from '../components/MobileNav';
 import ProfileModal from '../components/ProfileModal';
 import SocialModal from '../components/SocialModal';
 import SearchAnime from '../components/SearchAnime';
+import AnimeListsModal from '../components/AnimeListsModal';
 import ClubsPage from './ClubsPage';
 import AdSlot from '../components/AdSlot';
 import useEntitlements from '../hooks/useEntitlements';
@@ -34,6 +35,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [showSocial, setShowSocial] = useState(false);
   const [showClubs, setShowClubs] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [showLists, setShowLists] = useState(false);
   const [clubsInitialId, setClubsInitialId] = useState(null);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentUser, setCurrentUser] = useState(user);
@@ -408,6 +410,13 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
                 <Upload size={17} /> Importar lista
               </button>
 
+              <button
+                onClick={() => setShowLists(true)}
+                className="btn btn-ghost"
+              >
+                <ListChecks size={17} /> Listas
+              </button>
+
               {activeTab === 'viendo' && (
                 <button
                   onClick={() => setShowSeasonModal(true)}
@@ -490,6 +499,12 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           show={showSocial}
           onClose={() => setShowSocial(false)}
           onOpenClubs={() => { setShowSocial(false); openClubs(); }}
+        />
+
+        <AnimeListsModal
+          show={showLists}
+          animes={animes}
+          onClose={() => setShowLists(false)}
         />
 
         <ProfileModal

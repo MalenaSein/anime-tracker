@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const fetch = require('node-fetch');
 const db = require('../config/database');
 const { serializeBillingPayload } = require('../utils/billingPayload');
+const logger = require('../utils/logger');
 
 const MP_API = 'https://api.mercadopago.com';
 
@@ -273,7 +274,7 @@ async function upsertSubscription(connection, preapproval) {
   );
 
   if (!userId) {
-    console.warn(`⚠️ Webhook de Mercado Pago sin usuario asociado para suscripción ${preapproval.id}`);
+    logger.warn(`⚠️ Webhook de Mercado Pago sin usuario asociado para suscripción ${preapproval.id}`);
     return;
   }
 
@@ -373,7 +374,7 @@ async function processWebhookEvent(connection, eventType, dataId, config) {
     }
     // Pago sin suscripción asociada (pago único): queda registrado en
     // billing_events para auditoría pero no cambia entitlements.
-    console.log(`ℹ️ Webhook de Mercado Pago "${eventType}" registrado (pago único sin suscripción)`);
+    logger.info(`ℹ️ Webhook de Mercado Pago "${eventType}" registrado (pago único sin suscripción)`);
     return;
   }
 }

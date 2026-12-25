@@ -5,6 +5,7 @@ const { obtenerDatosAnime, obtenerImagenPorDefecto, buscarAnimes } = require('..
 const { normalizeAnimeImport } = require('../utils/animeImport');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { awardXp, refreshDerivedStats, evaluateStatAchievements } = require('../services/xpService');
+const logger = require('../utils/logger');
 const {
   ESTADOS_ANIME,
   isNonEmptyString,
@@ -38,7 +39,7 @@ function loadBundledCovers() {
 
     return map;
   } catch (error) {
-    console.warn('⚠️ No se pudo leer imports/animes.json:', error.message);
+    logger.warn('⚠️ No se pudo leer imports/animes.json:', error.message);
     return new Map();
   }
 }
@@ -70,7 +71,7 @@ async function fetchExternalMeta(nombre) {
       return data;
     }
   } catch (error) {
-    console.warn(`⚠️ No se pudieron buscar datos para "${nombre}":`, error.message);
+    logger.warn(`⚠️ No se pudieron buscar datos para "${nombre}":`, error.message);
   }
 
   failedCoverNames.set(key, Date.now());
@@ -123,7 +124,7 @@ async function syncUserStats(userId) {
     await refreshDerivedStats(userId);
     await evaluateStatAchievements(userId);
   } catch (error) {
-    console.warn('⚠️ No se pudieron actualizar las estadísticas del usuario:', error.message);
+    logger.warn('⚠️ No se pudieron actualizar las estadísticas del usuario:', error.message);
   }
 }
 
@@ -139,7 +140,7 @@ exports.getAnimes = async (req, res) => {
     );
     res.json(animes);
   } catch (error) {
-    console.error('❌ Error obteniendo animes:', error);
+    logger.error('❌ Error obteniendo animes:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -175,7 +176,7 @@ exports.searchAnimes = async (req, res) => {
 
     res.json({ query: q, results: enriched });
   } catch (error) {
-    console.error('❌ Error buscando animes:', error);
+    logger.error('❌ Error buscando animes:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -186,7 +187,7 @@ exports.searchAnimes = async (req, res) => {
 exports.createAnime = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { nombre, tipo, capitulos_vistos, estado, generos } = req.body;
+    const { nombre, tipo, capitulos_vistos, estado, generos, nota: notaRaw } = req.body;
 
     if (!isNonEmptyString(nombre)) {
       return res.status(400).json({ error: 'El nombre del anime es obligatorio' });
@@ -228,6 +229,7 @@ exports.createAnime = async (req, res) => {
     }
 
     const providedGeneros = isNonEmptyString(generos) ? generos.trim().slice(0, 255) : null;
+    const nota = isNonEmptyString(notaRaw) ? notaRaw.trim().slice(0, 2000) : null;
 
     const meta = providedGeneros
       ? { imagen_url: await resolveCover(nombreAnime), generos: providedGeneros }
@@ -237,8 +239,8 @@ exports.createAnime = async (req, res) => {
     const generosValue = meta.generos || null;
 
     const [result] = await db.query(
-      'INSERT INTO animes (user_id, nombre, imagen_url, tipo, capitulos_vistos, estado, generos) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [userId, nombreAnime, imagen_url, tipoValido, caps, estadoValido, generosValue]
+      'INSERT INTO animes (user_id, nombre, imagen_url, tipo, capitulos_vistos, estado, generos, nota) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [userId, nombreAnime, imagen_url, tipoValido, caps, estadoValido, generosValue, nota]
     );
 
     const [newAnime] = await db.query(
@@ -247,10 +249,10 @@ exports.createAnime = async (req, res) => {
     );
 
     await syncUserStats(userId);
-    console.log('✅ Anime creado con ID:', result.insertId);
+    logger.info('✅ Anime creado con ID:', result.insertId);
     res.status(201).json(newAnime[0]);
   } catch (error) {
-    console.error('❌ Error creando anime:', error);
+    logger.error('❌ Error creando anime:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -262,7 +264,7 @@ exports.updateAnime = async (req, res) => {
   try {
     const { id } = req.params;
     const userId = req.user.id;
-    const { nombre, capitulos_vistos, estado, calificacion, tipo, generos } = req.body;
+    const { nombre, capitulos_vistos, estado, calificacion, tipo, generos, nota } = req.body;
 
     const animeId = toInteger(id);
     if (animeId === null) {
@@ -283,6 +285,12 @@ exports.updateAnime = async (req, res) => {
     }
     if (typeof generos === 'string' && generos.trim().length > 255) {
       return res.status(400).json({ error: 'Los géneros no pueden superar los 255 caracteres' });
+    }
+    if (nota !== undefined && nota !== null && typeof nota !== 'string') {
+      return res.status(400).json({ error: 'La nota/reseña debe ser texto' });
+    }
+    if (typeof nota === 'string' && nota.trim().length > 2000) {
+      return res.status(400).json({ error: 'La nota/reseña no puede superar los 2000 caracteres' });
     }
     const normalizedCalificacion = calificacion === '' ? null : calificacion;
     if (estado !== undefined && !isValidEstado(estado)) {
@@ -317,8 +325,12 @@ exports.updateAnime = async (req, res) => {
 
     let updatedImagen = current.imagen_url;
     let updatedGeneros = current.generos;
+    let updatedNota = current.nota;
     if (generos !== undefined) {
       updatedGeneros = isNonEmptyString(generos) ? generos.trim().slice(0, 255) : null;
+    }
+    if (nota !== undefined) {
+      updatedNota = isNonEmptyString(nota) ? nota.trim().slice(0, 2000) : null;
     }
     const nameChanged = updatedNombre.trim().toLowerCase() !== (current.nombre || '').trim().toLowerCase();
     if (nameChanged) {
@@ -342,9 +354,9 @@ exports.updateAnime = async (req, res) => {
 
     const [result] = await db.query(
       `UPDATE animes
-       SET nombre = ?, tipo = ?, capitulos_vistos = ?, estado = ?, calificacion = ?, imagen_url = ?, generos = ?, updated_at = CURRENT_TIMESTAMP
+       SET nombre = ?, tipo = ?, capitulos_vistos = ?, estado = ?, calificacion = ?, imagen_url = ?, generos = ?, nota = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id = ? AND user_id = ?`,
-      [updatedNombre, updatedTipo, updatedCaps, updatedEstado, updatedCalificacion, updatedImagen, updatedGeneros, animeId, userId]
+      [updatedNombre, updatedTipo, updatedCaps, updatedEstado, updatedCalificacion, updatedImagen, updatedGeneros, updatedNota, animeId, userId]
     );
 
     if (result.affectedRows === 0) {
@@ -371,7 +383,7 @@ exports.updateAnime = async (req, res) => {
 
     res.json(updatedAnime[0]);
   } catch (error) {
-    console.error('❌ Error actualizando anime:', error);
+    logger.error('❌ Error actualizando anime:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -429,7 +441,7 @@ exports.refreshCovers = async (req, res) => {
       notFound
     });
   } catch (error) {
-    console.error('❌ Error actualizando portadas:', error);
+    logger.error('❌ Error actualizando portadas:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -566,10 +578,10 @@ exports.importAnimes = async (req, res) => {
       try {
         await connection.rollback();
       } catch (rollbackError) {
-        console.error('❌ Error haciendo rollback:', rollbackError.message);
+        logger.error('❌ Error haciendo rollback:', rollbackError.message);
       }
     }
-    console.error('❌ Error importando animes:', error);
+    logger.error('❌ Error importando animes:', error);
     return sendDbErrorOr500(res, error);
   } finally {
     if (connection) connection.release();
@@ -601,7 +613,7 @@ exports.deleteAnime = async (req, res) => {
     await syncUserStats(userId);
     res.json({ message: 'Anime eliminado exitosamente' });
   } catch (error) {
-    console.error('❌ Error eliminando anime:', error);
+    logger.error('❌ Error eliminando anime:', error);
     return sendDbErrorOr500(res, error);
   }
 };

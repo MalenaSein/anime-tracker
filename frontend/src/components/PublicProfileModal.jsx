@@ -1,11 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { X, Star, Trophy, Loader2, User } from 'lucide-react';
+import { X, Star, Trophy, Save, Loader2, User } from 'lucide-react';
 import { profileAPI } from '../services/api';
 
 const PublicProfileModal = ({ username, onClose }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [data, setData] = useState(null);
+
+  const formatDate = (value) => {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return date.toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
 
   useEffect(() => {
     if (!username) return undefined;
@@ -43,6 +50,7 @@ const PublicProfileModal = ({ username, onClose }) => {
   const profile = data?.profile;
   const progress = data?.progress;
   const achievements = data?.achievements || [];
+  const reviews = data?.reviews || [];
   const accent = profile?.accent_color || 'var(--primary)';
 
   return (
@@ -163,6 +171,32 @@ const PublicProfileModal = ({ username, onClose }) => {
                   </div>
                 )}
               </section>
+
+              {reviews.length > 0 && (
+                <section className="social-section">
+                  <h4><Save size={16} /> Reseñas / notas</h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {reviews.map((review) => (
+                      <div
+                        key={review.id}
+                        style={{
+                          padding: '0.5rem 0.6rem', borderRadius: '0.5rem',
+                          border: '1px solid var(--border)', background: 'var(--sunken)',
+                          fontSize: '0.82rem', color: 'var(--text-strong)', lineHeight: '1.4'
+                        }}
+                      >
+                        <div style={{ fontWeight: 600, color: accent, marginBottom: '0.15rem' }}>
+                          {review.nombre}
+                        </div>
+                        <div style={{ whiteSpace: 'pre-wrap' }}>{review.nota}</div>
+                        <div style={{ fontSize: '0.7rem', color: 'var(--text-subtle)', marginTop: '0.25rem' }}>
+                          {review.estado} · {review.tipo} · {formatDate(review.updated_at)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
             </>
           ) : null}
         </div>

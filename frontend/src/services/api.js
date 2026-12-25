@@ -388,6 +388,37 @@ export const clubAPI = {
 };
 
 // ============================================
+// API DE LISTAS PERSONALIZADAS
+// ============================================
+export const listAPI = {
+  getAll: () => jsonRequest('/lists'),
+
+  create: (nombre) => jsonRequest('/lists', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ nombre })
+  }),
+
+  get: (id) => jsonRequest(`/lists/${id}`),
+
+  update: (id, nombre) => jsonRequest(`/lists/${id}`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ nombre })
+  }),
+
+  remove: (id) => jsonRequest(`/lists/${id}`, { method: 'DELETE' }),
+
+  addItem: (id, animeId) => jsonRequest(`/lists/${id}/items`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ anime_id: animeId })
+  }),
+
+  removeItem: (id, animeId) => jsonRequest(`/lists/${id}/items/${animeId}`, { method: 'DELETE' })
+};
+
+// ============================================
 // API DE NOTIFICACIONES
 // ============================================
 export const notificationAPI = {

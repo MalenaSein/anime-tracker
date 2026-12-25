@@ -2,6 +2,7 @@ const cron = require('node-cron');
 const db = require('../config/database');
 const { sendEpisodeNotification } = require('../services/pushNotificationService');
 const { buildNotificationLinks } = require('../utils/notificationLinks');
+const logger = require('../utils/logger');
 
 const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const SCHEDULER_TIMEZONE = process.env.SCHEDULER_TIMEZONE || 'America/Argentina/Buenos_Aires';
@@ -55,7 +56,7 @@ const runScheduledNotifications = async () => {
   const currentMinute = localTime.getMinutes();
   const scheduledFor = formatScheduledFor(localTime);
 
-  console.log(`🕐 Son las ${currentHour}:${currentMinute.toString().padStart(2, '0')} (${SCHEDULER_TIMEZONE}) - Verificando horarios...`);
+  logger.debug(`Son las ${currentHour}:${currentMinute.toString().padStart(2, '0')} (${SCHEDULER_TIMEZONE}) - verificando horarios...`);
 
   const [schedulesToNotify] = await db.query(
     `SELECT s.*, a.nombre as anime_nombre, u.email as user_email,
@@ -77,7 +78,7 @@ const runScheduledNotifications = async () => {
 
   if (schedulesToNotify.length === 0) return;
 
-  console.log(`📧 ¡Encontrados ${schedulesToNotify.length} episodio(s) para notificar!`);
+  logger.info(`📧 ¡Encontrados ${schedulesToNotify.length} episodio(s) para notificar!`);
 
   for (const schedule of schedulesToNotify) {
     const dedupeKey = `${schedule.id}-${scheduledFor}`;
@@ -87,7 +88,7 @@ const runScheduledNotifications = async () => {
     try {
       claimed = await claimNotification(schedule.id, scheduledFor);
     } catch (error) {
-      console.error(`❌ Error reservando notificación para ${schedule.anime_nombre}:`, error.message);
+      logger.error(`❌ Error reservando notificación para ${schedule.anime_nombre}:`, error.message);
       continue;
     }
     if (!claimed) continue;
@@ -108,12 +109,12 @@ const runScheduledNotifications = async () => {
       );
       if (sent) {
         notifiedKeys.add(dedupeKey);
-        console.log(`✅ Notificación enviada para: ${schedule.anime_nombre}`);
+        logger.info(`✅ Notificación enviada para: ${schedule.anime_nombre}`);
       } else {
-        console.warn(`⚠️ No se pudo enviar la notificación para: ${schedule.anime_nombre}`);
+        logger.warn(`⚠️ No se pudo enviar la notificación para: ${schedule.anime_nombre}`);
       }
     } catch (error) {
-      console.error(`❌ Error enviando notificación para ${schedule.anime_nombre}:`, error.message);
+      logger.error(`❌ Error enviando notificación para ${schedule.anime_nombre}:`, error.message);
     }
   }
 };
@@ -132,17 +133,17 @@ async function pruneBillingEvents() {
     );
     const deleted = result?.affectedRows ?? 0;
     if (deleted > 0) {
-      console.log(`🧹 Eliminados ${deleted} evento(s) de facturación antiguos (>${BILLING_EVENTS_RETENTION_DAYS} días)`);
+      logger.info(`🧹 Eliminados ${deleted} evento(s) de facturación antiguos (>${BILLING_EVENTS_RETENTION_DAYS} días)`);
     }
   } catch (error) {
-    console.error('❌ Error purgando eventos de facturación:', error.message);
+    logger.error('❌ Error purgando eventos de facturación:', error.message);
   }
 }
 
 const scheduleNotifications = () => {
   cron.schedule('* * * * *', async () => {
     if (isRunning) {
-      console.warn('⚠️ El scheduler anterior aún no terminó; se omite esta ejecución.');
+      logger.warn('⚠️ El scheduler anterior aún no terminó; se omite esta ejecución.');
       return;
     }
     isRunning = true;
@@ -154,7 +155,7 @@ const scheduleNotifications = () => {
         notifiedKeys.clear();
       }
     } catch (error) {
-      console.error('❌ Error en el scheduler de notificaciones:', error);
+      logger.error('❌ Error en el scheduler de notificaciones:', error);
     } finally {
       isRunning = false;
     }
@@ -163,7 +164,7 @@ const scheduleNotifications = () => {
   // Purga diaria a las 3:00 en la zona configurada.
   cron.schedule('0 3 * * *', pruneBillingEvents, { timezone: SCHEDULER_TIMEZONE });
 
-  console.log('📧 Scheduler de notificaciones iniciado (se ejecuta cada minuto)');
+  logger.info('📧 Scheduler de notificaciones iniciado (se ejecuta cada minuto)');
 };
 
 module.exports = { scheduleNotifications, runScheduledNotifications, pruneBillingEvents, formatScheduledFor };

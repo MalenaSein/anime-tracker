@@ -2,12 +2,13 @@ const db = require('../config/database');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { getEntitlements, isBillingEnabled } = require('../services/entitlements');
 const billingProvider = require('../services/billingProvider');
+const logger = require('../utils/logger');
 
 exports.getMe = async (req, res) => {
   try {
     res.json(await getEntitlements(req.user.id));
   } catch (error) {
-    console.error('❌ Error obteniendo entitlements:', error);
+    logger.error('❌ Error obteniendo entitlements:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -28,7 +29,7 @@ exports.getPlans = async (req, res) => {
       plans
     });
   } catch (error) {
-    console.error('❌ Error obteniendo planes:', error);
+    logger.error('❌ Error obteniendo planes:', error);
     return sendDbErrorOr500(res, error);
   }
 };

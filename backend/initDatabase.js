@@ -1,4 +1,5 @@
 const db = require('./config/database');
+const logger = require('./utils/logger');
 
 // Campaña "de la casa" opcional. Se configura por variables de entorno y
 // sirve para mostrar publicidad propia sin contratar una red externa.
@@ -27,15 +28,15 @@ async function seedHouseAdCampaign() {
         [title, body, imageUrl, clickUrl]
       );
     }
-    console.log('✅ Campaña de publicidad de la casa sincronizada');
+    logger.info('✅ Campaña de publicidad de la casa sincronizada');
   } catch (error) {
-    console.warn('⚠️ No se pudo sincronizar la campaña de publicidad:', error.message);
+    logger.warn('⚠️ No se pudo sincronizar la campaña de publicidad:', error.message);
   }
 }
 
 async function initDatabase() {
   try {
-    console.log('🔧 Inicializando base de datos...');
+    logger.info('🔧 Inicializando base de datos...');
 
     const [tables] = await db.query(`
       SELECT TABLE_NAME 
@@ -49,7 +50,8 @@ async function initDatabase() {
           'friendships', 'clubs', 'club_members', 'notifications',
           'club_posts', 'club_messages', 'notification_settings',
           'schedule_notifications', 'ad_campaigns', 'ad_impressions',
-          'direct_messages', 'watch_parties', 'watch_party_messages'
+          'direct_messages', 'watch_parties', 'watch_party_messages',
+          'anime_lists', 'anime_list_items'
         )
     `);
 
@@ -72,6 +74,8 @@ async function initDatabase() {
     const directMessagesExists = existingTables.includes('direct_messages');
     const watchPartiesExists = existingTables.includes('watch_parties');
     const watchPartyMessagesExists = existingTables.includes('watch_party_messages');
+    const animeListsExists = existingTables.includes('anime_lists');
+    const animeListItemsExists = existingTables.includes('anime_list_items');
 
     const tableExists = (name) => existingTables.includes(name);
 
@@ -92,7 +96,7 @@ async function initDatabase() {
           INDEX idx_username (username)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "usuarios" creada');
+      logger.info('✅ Tabla "usuarios" creada');
     } else {
       const [cols] = await db.query(`
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
@@ -107,15 +111,15 @@ async function initDatabase() {
         if (colNames.includes(legacyColumn)) {
           await db.query(`ALTER TABLE usuarios DROP COLUMN ${legacyColumn}`)
             .catch((error) => {
-              console.warn(`⚠️ No se pudo eliminar la columna legacy ${legacyColumn}:`, error.message);
+              logger.warn(`⚠️ No se pudo eliminar la columna legacy ${legacyColumn}:`, error.message);
             });
-          console.log(`✅ Columna legacy ${legacyColumn} eliminada de usuarios`);
+          logger.info(`✅ Columna legacy ${legacyColumn} eliminada de usuarios`);
         }
       }
 
       if (!colNames.includes('firebase_uid')) {
         await db.query(`ALTER TABLE usuarios ADD COLUMN firebase_uid VARCHAR(255) NULL`);
-        console.log('✅ Columna firebase_uid agregada a usuarios');
+        logger.info('✅ Columna firebase_uid agregada a usuarios');
       }
 
       // Asegurar índice UNIQUE (puede fallar si hubiera duplicados históricos)
@@ -127,12 +131,12 @@ async function initDatabase() {
       if (uidIndexes.length === 0) {
         await db.query(`ALTER TABLE usuarios ADD UNIQUE INDEX unique_firebase_uid (firebase_uid)`)
           .catch((error) => {
-            console.warn('⚠️ No se pudo crear el índice UNIQUE de firebase_uid:', error.message);
+            logger.warn('⚠️ No se pudo crear el índice UNIQUE de firebase_uid:', error.message);
           });
-        console.log('✅ Índice UNIQUE de firebase_uid verificado');
+        logger.info('✅ Índice UNIQUE de firebase_uid verificado');
       }
 
-      console.log('✅ Tabla "usuarios" verificada');
+      logger.info('✅ Tabla "usuarios" verificada');
     }
 
     // ============================================
@@ -157,7 +161,7 @@ async function initDatabase() {
           INDEX idx_estado (estado)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "animes" creada');
+      logger.info('✅ Tabla "animes" creada');
     } else {
       const [enumInfo] = await db.query(`
         SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS
@@ -166,13 +170,13 @@ async function initDatabase() {
       if (enumInfo.length > 0 && (enumInfo[0].COLUMN_TYPE.includes('pausado') || !enumInfo[0].COLUMN_TYPE.includes('por_ver'))) {
         if (enumInfo[0].COLUMN_TYPE.includes('pausado')) {
           await db.query(`UPDATE animes SET estado = 'abandonado' WHERE estado = 'pausado'`);
-          console.log('✅ Animes "pausado" migrados a "abandonado"');
+          logger.info('✅ Animes "pausado" migrados a "abandonado"');
         }
         await db.query(`
           ALTER TABLE animes MODIFY COLUMN estado 
           ENUM('viendo', 'completado', 'abandonado', 'por_ver') DEFAULT 'viendo'
         `);
-        console.log('✅ ENUM de estados de animes actualizado');
+        logger.info('✅ ENUM de estados de animes actualizado');
       }
 
       const [columns] = await db.query(`
@@ -181,10 +185,19 @@ async function initDatabase() {
       `);
       if (columns.length === 0) {
         await db.query(`ALTER TABLE animes ADD COLUMN generos VARCHAR(255)`);
-        console.log('✅ Columna "generos" agregada a animes');
+        logger.info('✅ Columna "generos" agregada a animes');
       }
 
-      console.log('✅ Tabla "animes" verificada');
+      const [notaCol] = await db.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'animes' AND COLUMN_NAME = 'nota'
+      `);
+      if (notaCol.length === 0) {
+        await db.query(`ALTER TABLE animes ADD COLUMN nota TEXT`);
+        logger.info('✅ Columna "nota" agregada a animes');
+      }
+
+      logger.info('✅ Tabla "animes" verificada');
     }
 
     // ============================================
@@ -210,7 +223,7 @@ async function initDatabase() {
           INDEX idx_notification (notification_enabled)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "schedules" creada');
+      logger.info('✅ Tabla "schedules" creada');
     } else {
       const [minuteColumn] = await db.query(`
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
@@ -220,9 +233,9 @@ async function initDatabase() {
         await db.query(`ALTER TABLE schedules ADD COLUMN minute INT NOT NULL DEFAULT 0 AFTER hour`);
         await db.query(`ALTER TABLE schedules DROP INDEX unique_schedule`).catch(() => {});
         await db.query(`ALTER TABLE schedules ADD UNIQUE KEY unique_schedule (user_id, anime_id, day, hour, minute)`);
-        console.log('✅ Columna "minute" agregada a schedules');
+        logger.info('✅ Columna "minute" agregada a schedules');
       }
-      console.log('✅ Tabla "schedules" verificada');
+      logger.info('✅ Tabla "schedules" verificada');
     }
 
     // ============================================
@@ -240,9 +253,9 @@ async function initDatabase() {
           INDEX idx_schedule_notifications_sent (sent_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "schedule_notifications" creada');
+      logger.info('✅ Tabla "schedule_notifications" creada');
     } else {
-      console.log('✅ Tabla "schedule_notifications" verificada');
+      logger.info('✅ Tabla "schedule_notifications" verificada');
     }
 
     // ============================================
@@ -264,7 +277,7 @@ async function initDatabase() {
           INDEX idx_endpoint (endpoint(255))
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "push_subscriptions" creada');
+      logger.info('✅ Tabla "push_subscriptions" creada');
     } else {
       // Migración: el endpoint era UNIQUE global, lo que permitía que un usuario
       // "reclamara" la suscripción de otro. La unicidad pasa a ser por usuario.
@@ -288,17 +301,17 @@ async function initDatabase() {
           .find(([, cols]) => cols.length === 1 && cols[0] === 'endpoint');
         if (legacyEndpointIndex) {
           await db.query(`ALTER TABLE push_subscriptions DROP INDEX \`${legacyEndpointIndex[0]}\``)
-            .catch((error) => console.warn('⚠️ No se pudo quitar el índice UNIQUE de endpoint:', error.message));
+            .catch((error) => logger.warn('⚠️ No se pudo quitar el índice UNIQUE de endpoint:', error.message));
         }
         await db.query(
           `ALTER TABLE push_subscriptions ADD UNIQUE KEY uq_push_user_endpoint (user_id, endpoint(255))`
         )
-          .then(() => console.log('✅ Índice UNIQUE de push por usuario verificado'))
+          .then(() => logger.info('✅ Índice UNIQUE de push por usuario verificado'))
           .catch((error) => {
-            console.warn('⚠️ No se pudo crear el índice UNIQUE de push por usuario:', error.message);
+            logger.warn('⚠️ No se pudo crear el índice UNIQUE de push por usuario:', error.message);
           });
       }
-      console.log('✅ Tabla "push_subscriptions" verificada');
+      logger.info('✅ Tabla "push_subscriptions" verificada');
     }
 
     // ============================================
@@ -315,9 +328,9 @@ async function initDatabase() {
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "streaming_services" creada');
+      logger.info('✅ Tabla "streaming_services" creada');
     } else {
-      console.log('✅ Tabla "streaming_services" verificada');
+      logger.info('✅ Tabla "streaming_services" verificada');
     }
 
     await db.query(`
@@ -351,9 +364,9 @@ async function initDatabase() {
           INDEX idx_anime_ratings_anime (anime_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "anime_ratings" creada');
+      logger.info('✅ Tabla "anime_ratings" creada');
     } else {
-      console.log('✅ Tabla "anime_ratings" verificada');
+      logger.info('✅ Tabla "anime_ratings" verificada');
     }
 
     // ============================================
@@ -372,9 +385,9 @@ async function initDatabase() {
           INDEX idx_anime_streaming_service (service_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "anime_streaming" creada');
+      logger.info('✅ Tabla "anime_streaming" creada');
     } else {
-      console.log('✅ Tabla "anime_streaming" verificada');
+      logger.info('✅ Tabla "anime_streaming" verificada');
     }
 
     // ============================================
@@ -396,7 +409,7 @@ async function initDatabase() {
           FOREIGN KEY (favorite_anime_id) REFERENCES animes(id) ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "user_profiles" creada');
+      logger.info('✅ Tabla "user_profiles" creada');
     } else {
       const [profileColumns] = await db.query(`
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
@@ -405,9 +418,9 @@ async function initDatabase() {
       `);
       if (profileColumns.length === 0) {
         await db.query(`ALTER TABLE user_profiles ADD COLUMN ads_consent BOOLEAN NOT NULL DEFAULT FALSE`);
-        console.log('✅ Columna ads_consent agregada a user_profiles');
+        logger.info('✅ Columna ads_consent agregada a user_profiles');
       }
-      console.log('✅ Tabla "user_profiles" verificada');
+      logger.info('✅ Tabla "user_profiles" verificada');
     }
 
     if (!tableExists('user_stats')) {
@@ -424,7 +437,7 @@ async function initDatabase() {
           FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "user_stats" creada');
+      logger.info('✅ Tabla "user_stats" creada');
     } else {
       const [statColumns] = await db.query(`
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
@@ -442,10 +455,10 @@ async function initDatabase() {
       for (const [column, definition] of statMigrations) {
         if (!statColumnNames.includes(column)) {
           await db.query(`ALTER TABLE user_stats ADD COLUMN ${column} ${definition}`);
-          console.log(`✅ Columna ${column} agregada a user_stats`);
+          logger.info(`✅ Columna ${column} agregada a user_stats`);
         }
       }
-      console.log('✅ Tabla "user_stats" verificada');
+      logger.info('✅ Tabla "user_stats" verificada');
     }
 
     if (!tableExists('xp_events')) {
@@ -462,9 +475,9 @@ async function initDatabase() {
           INDEX idx_xp_events_user_date (user_id, created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "xp_events" creada');
+      logger.info('✅ Tabla "xp_events" creada');
     } else {
-      console.log('✅ Tabla "xp_events" verificada');
+      logger.info('✅ Tabla "xp_events" verificada');
     }
 
     if (!tableExists('achievements')) {
@@ -478,9 +491,9 @@ async function initDatabase() {
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "achievements" creada');
+      logger.info('✅ Tabla "achievements" creada');
     } else {
-      console.log('✅ Tabla "achievements" verificada');
+      logger.info('✅ Tabla "achievements" verificada');
     }
 
     await db.query(`
@@ -509,9 +522,9 @@ async function initDatabase() {
           UNIQUE KEY uq_user_achievement (user_id, achievement_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "user_achievements" creada');
+      logger.info('✅ Tabla "user_achievements" creada');
     } else {
-      console.log('✅ Tabla "user_achievements" verificada');
+      logger.info('✅ Tabla "user_achievements" verificada');
     }
 
     // ============================================
@@ -531,9 +544,9 @@ async function initDatabase() {
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "plans" creada');
+      logger.info('✅ Tabla "plans" creada');
     } else {
-      console.log('✅ Tabla "plans" verificada');
+      logger.info('✅ Tabla "plans" verificada');
     }
 
     const premiumPriceCentavos = Number.parseInt(process.env.PREMIUM_PRICE_CENTAVOS || '0', 10);
@@ -572,7 +585,7 @@ async function initDatabase() {
           INDEX idx_subscriptions_user_status (user_id, status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "subscriptions" creada');
+      logger.info('✅ Tabla "subscriptions" creada');
     } else {
       const [subColumns] = await db.query(`
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
@@ -581,7 +594,7 @@ async function initDatabase() {
       `);
       if (!subColumns.some(col => col.COLUMN_NAME === 'provider_customer_id')) {
         await db.query(`ALTER TABLE subscriptions ADD COLUMN provider_customer_id VARCHAR(255) NULL AFTER provider_subscription_id`);
-        console.log('✅ Columna provider_customer_id agregada a subscriptions');
+        logger.info('✅ Columna provider_customer_id agregada a subscriptions');
       }
 
       // UNIQUE (provider, provider_subscription_id): evita suscripciones duplicadas
@@ -595,12 +608,12 @@ async function initDatabase() {
         await db.query(
           `ALTER TABLE subscriptions ADD UNIQUE KEY uq_subscription_provider (provider, provider_subscription_id)`
         )
-          .then(() => console.log('✅ Índice UNIQUE de suscripciones verificado'))
+          .then(() => logger.info('✅ Índice UNIQUE de suscripciones verificado'))
           .catch((error) => {
-            console.warn('⚠️ No se pudo crear el índice UNIQUE de suscripciones:', error.message);
+            logger.warn('⚠️ No se pudo crear el índice UNIQUE de suscripciones:', error.message);
           });
       }
-      console.log('✅ Tabla "subscriptions" verificada');
+      logger.info('✅ Tabla "subscriptions" verificada');
     }
 
     if (!tableExists('billing_events')) {
@@ -615,9 +628,9 @@ async function initDatabase() {
           UNIQUE KEY uq_billing_event (provider, event_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "billing_events" creada');
+      logger.info('✅ Tabla "billing_events" creada');
     } else {
-      console.log('✅ Tabla "billing_events" verificada');
+      logger.info('✅ Tabla "billing_events" verificada');
     }
 
     // ============================================
@@ -640,9 +653,9 @@ async function initDatabase() {
           INDEX idx_ad_campaigns_slot (slot, active)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "ad_campaigns" creada');
+      logger.info('✅ Tabla "ad_campaigns" creada');
     } else {
-      console.log('✅ Tabla "ad_campaigns" verificada');
+      logger.info('✅ Tabla "ad_campaigns" verificada');
     }
 
     if (!tableExists('ad_impressions')) {
@@ -657,9 +670,9 @@ async function initDatabase() {
           INDEX idx_ad_impressions_user (user_id, created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "ad_impressions" creada');
+      logger.info('✅ Tabla "ad_impressions" creada');
     } else {
-      console.log('✅ Tabla "ad_impressions" verificada');
+      logger.info('✅ Tabla "ad_impressions" verificada');
     }
 
     await seedHouseAdCampaign();
@@ -683,9 +696,9 @@ async function initDatabase() {
           INDEX idx_friendships_requester (requester_id, status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "friendships" creada');
+      logger.info('✅ Tabla "friendships" creada');
     } else {
-      console.log('✅ Tabla "friendships" verificada');
+      logger.info('✅ Tabla "friendships" verificada');
     }
 
     if (!clubsExists) {
@@ -701,9 +714,9 @@ async function initDatabase() {
           INDEX idx_clubs_owner (owner_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "clubs" creada');
+      logger.info('✅ Tabla "clubs" creada');
     } else {
-      console.log('✅ Tabla "clubs" verificada');
+      logger.info('✅ Tabla "clubs" verificada');
     }
 
     if (!clubMembersExists) {
@@ -720,9 +733,9 @@ async function initDatabase() {
           INDEX idx_club_members_user (user_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "club_members" creada');
+      logger.info('✅ Tabla "club_members" creada');
     } else {
-      console.log('✅ Tabla "club_members" verificada');
+      logger.info('✅ Tabla "club_members" verificada');
     }
 
     if (!clubPostsExists) {
@@ -739,9 +752,9 @@ async function initDatabase() {
           INDEX idx_club_posts_club_created (club_id, created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "club_posts" creada');
+      logger.info('✅ Tabla "club_posts" creada');
     } else {
-      console.log('✅ Tabla "club_posts" verificada');
+      logger.info('✅ Tabla "club_posts" verificada');
     }
 
     if (!clubMessagesExists) {
@@ -757,9 +770,9 @@ async function initDatabase() {
           INDEX idx_club_messages_club_id (club_id, id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "club_messages" creada');
+      logger.info('✅ Tabla "club_messages" creada');
     } else {
-      console.log('✅ Tabla "club_messages" verificada');
+      logger.info('✅ Tabla "club_messages" verificada');
     }
 
     if (!notificationsExists) {
@@ -780,9 +793,9 @@ async function initDatabase() {
           INDEX idx_notifications_user_read (user_id, read_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "notifications" creada');
+      logger.info('✅ Tabla "notifications" creada');
     } else {
-      console.log('✅ Tabla "notifications" verificada');
+      logger.info('✅ Tabla "notifications" verificada');
     }
 
     if (!notificationSettingsExists) {
@@ -799,7 +812,7 @@ async function initDatabase() {
           FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "notification_settings" creada');
+      logger.info('✅ Tabla "notification_settings" creada');
     } else {
       const [notifCols] = await db.query(`
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
@@ -810,14 +823,14 @@ async function initDatabase() {
       if (!notifColNames.includes('direct_messages_enabled')) {
         await db.query(
           `ALTER TABLE notification_settings ADD COLUMN direct_messages_enabled BOOLEAN NOT NULL DEFAULT TRUE AFTER club_chat_enabled`
-        ).catch((error) => console.warn('⚠️ No se pudo agregar direct_messages_enabled:', error.message));
+        ).catch((error) => logger.warn('⚠️ No se pudo agregar direct_messages_enabled:', error.message));
       }
       if (!notifColNames.includes('watch_parties_enabled')) {
         await db.query(
           `ALTER TABLE notification_settings ADD COLUMN watch_parties_enabled BOOLEAN NOT NULL DEFAULT TRUE AFTER direct_messages_enabled`
-        ).catch((error) => console.warn('⚠️ No se pudo agregar watch_parties_enabled:', error.message));
+        ).catch((error) => logger.warn('⚠️ No se pudo agregar watch_parties_enabled:', error.message));
       }
-      console.log('✅ Tabla "notification_settings" verificada');
+      logger.info('✅ Tabla "notification_settings" verificada');
     }
 
     if (!directMessagesExists) {
@@ -835,9 +848,9 @@ async function initDatabase() {
           INDEX idx_direct_messages_recipient (recipient_id, read_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "direct_messages" creada');
+      logger.info('✅ Tabla "direct_messages" creada');
     } else {
-      console.log('✅ Tabla "direct_messages" verificada');
+      logger.info('✅ Tabla "direct_messages" verificada');
     }
 
     if (!watchPartiesExists) {
@@ -859,9 +872,9 @@ async function initDatabase() {
           INDEX idx_watch_parties_guest (guest_id, status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "watch_parties" creada');
+      logger.info('✅ Tabla "watch_parties" creada');
     } else {
-      console.log('✅ Tabla "watch_parties" verificada');
+      logger.info('✅ Tabla "watch_parties" verificada');
     }
 
     if (!watchPartyMessagesExists) {
@@ -877,9 +890,48 @@ async function initDatabase() {
           INDEX idx_watch_party_messages_party (party_id, id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
-      console.log('✅ Tabla "watch_party_messages" creada');
+      logger.info('✅ Tabla "watch_party_messages" creada');
     } else {
-      console.log('✅ Tabla "watch_party_messages" verificada');
+      logger.info('✅ Tabla "watch_party_messages" verificada');
+    }
+
+    // ============================================
+    // TABLAS DE LISTAS PERSONALIZADAS
+    // ============================================
+    if (!animeListsExists) {
+      await db.query(`
+        CREATE TABLE anime_lists (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          user_id INT NOT NULL,
+          nombre VARCHAR(60) NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          UNIQUE KEY unique_list_name (user_id, nombre),
+          INDEX idx_anime_lists_user (user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      logger.info('✅ Tabla "anime_lists" creada');
+    } else {
+      logger.info('✅ Tabla "anime_lists" verificada');
+    }
+
+    if (!animeListItemsExists) {
+      await db.query(`
+        CREATE TABLE anime_list_items (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          list_id INT NOT NULL,
+          anime_id INT NOT NULL,
+          added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (list_id) REFERENCES anime_lists(id) ON DELETE CASCADE,
+          FOREIGN KEY (anime_id) REFERENCES animes(id) ON DELETE CASCADE,
+          UNIQUE KEY unique_list_item (list_id, anime_id),
+          INDEX idx_anime_list_items_list (list_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      logger.info('✅ Tabla "anime_list_items" creada');
+    } else {
+      logger.info('✅ Tabla "anime_list_items" verificada');
     }
 
     const [userCount] = await db.query('SELECT COUNT(*) as count FROM usuarios');
@@ -887,11 +939,11 @@ async function initDatabase() {
     const [scheduleCount] = await db.query('SELECT COUNT(*) as count FROM schedules');
     const [pushCount] = await db.query('SELECT COUNT(*) as count FROM push_subscriptions');
 
-    console.log(`📊 Usuarios: ${userCount[0].count} | Animes: ${animeCount[0].count} | Horarios: ${scheduleCount[0].count} | Push: ${pushCount[0].count}`);
-    console.log('🎉 Base de datos lista!');
+    logger.info(`📊 Usuarios: ${userCount[0].count} | Animes: ${animeCount[0].count} | Horarios: ${scheduleCount[0].count} | Push: ${pushCount[0].count}`);
+    logger.info('🎉 Base de datos lista!');
 
   } catch (error) {
-    console.error('❌ Error inicializando base de datos:', error.message);
+    logger.error('❌ Error inicializando base de datos:', error.message);
     throw error;
   }
 }

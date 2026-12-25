@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { toInteger } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
+const logger = require('../utils/logger');
 const {
   NOTIFICATION_SETTINGS_DEFAULTS,
   getNotificationSettings,
@@ -49,7 +50,7 @@ exports.list = async (req, res) => {
       nextCursor: hasMore ? page[page.length - 1].id : null
     });
   } catch (error) {
-    console.error('❌ Error listando notificaciones:', error);
+    logger.error('❌ Error listando notificaciones:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -59,7 +60,7 @@ exports.getSettings = async (req, res) => {
     const settings = await getNotificationSettings(req.user.id);
     res.json({ settings });
   } catch (error) {
-    console.error('❌ Error obteniendo preferencias de notificaciones:', error);
+    logger.error('❌ Error obteniendo preferencias de notificaciones:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -82,7 +83,7 @@ exports.updateSettings = async (req, res) => {
     const settings = await updateNotificationSettings(req.user.id, body);
     res.json({ settings });
   } catch (error) {
-    console.error('❌ Error actualizando preferencias de notificaciones:', error);
+    logger.error('❌ Error actualizando preferencias de notificaciones:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -105,7 +106,7 @@ exports.markRead = async (req, res) => {
     }
     res.json({ ok: true });
   } catch (error) {
-    console.error('❌ Error marcando notificación:', error);
+    logger.error('❌ Error marcando notificación:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -120,7 +121,7 @@ exports.markAllRead = async (req, res) => {
     );
     res.json({ ok: true });
   } catch (error) {
-    console.error('❌ Error marcando notificaciones:', error);
+    logger.error('❌ Error marcando notificaciones:', error);
     return sendDbErrorOr500(res, error);
   }
 };

@@ -2,6 +2,7 @@ const { isNonEmptyString } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { getEntitlements } = require('../services/entitlements');
 const adsService = require('../services/adsService');
+const logger = require('../utils/logger');
 
 const SLOT_MAX_LENGTH = 40;
 
@@ -24,7 +25,7 @@ exports.getAd = async (req, res) => {
     const result = await adsService.getAdForSlot({ userId: req.user.id, slot });
     res.json({ adsEnabled: true, ...result });
   } catch (error) {
-    console.error('❌ Error obteniendo publicidad:', error);
+    logger.error('❌ Error obteniendo publicidad:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -39,7 +40,7 @@ exports.setConsent = async (req, res) => {
     await adsService.setAdsConsent(req.user.id, consent);
     res.json({ adsConsent: consent });
   } catch (error) {
-    console.error('❌ Error guardando el consentimiento de publicidad:', error);
+    logger.error('❌ Error guardando el consentimiento de publicidad:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -49,7 +50,7 @@ exports.getConsent = async (req, res) => {
     const adsConsent = await adsService.hasAdsConsent(req.user.id);
     res.json({ adsConsent });
   } catch (error) {
-    console.error('❌ Error consultando el consentimiento de publicidad:', error);
+    logger.error('❌ Error consultando el consentimiento de publicidad:', error);
     return sendDbErrorOr500(res, error);
   }
 };

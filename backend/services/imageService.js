@@ -1,4 +1,5 @@
 const fetch = require('node-fetch');
+const logger = require('../utils/logger');
 
 // ============================================
 // SERVICIO PARA OBTENER DATOS DE ANIME
@@ -57,7 +58,7 @@ async function obtenerDatosAniList(nombreAnime) {
       generos: joinGenres(media.genres)
     };
   } catch (error) {
-    console.error('❌ Error obteniendo datos de AniList:', error.message);
+    logger.error('❌ Error obteniendo datos de AniList:', error.message);
     return null;
   }
 }
@@ -78,7 +79,7 @@ async function obtenerDatosJikan(nombreAnime) {
       generos: joinGenres((anime.genres || []).map((genre) => genre?.name))
     };
   } catch (error) {
-    console.error('❌ Error obteniendo datos de Jikan:', error.message);
+    logger.error('❌ Error obteniendo datos de Jikan:', error.message);
     return null;
   }
 }
@@ -89,21 +90,21 @@ async function obtenerDatosJikan(nombreAnime) {
  * @returns {Promise<{imagen_url: string|null, generos: string|null}|null>}
  */
 async function obtenerDatosAnime(nombreAnime) {
-  console.log(`🔍 Buscando datos para: ${nombreAnime}`);
+  logger.debug(`Buscando datos para: ${nombreAnime}`);
 
   const aniListData = await obtenerDatosAniList(nombreAnime);
   if (aniListData && (aniListData.imagen_url || aniListData.generos)) {
-    console.log(`✅ Datos encontrados (AniList): ${aniListData.imagen_url || 'sin portada'}`);
+    logger.debug("Datos encontrados (AniList)");
     return aniListData;
   }
 
   const jikanData = await obtenerDatosJikan(nombreAnime);
   if (jikanData && (jikanData.imagen_url || jikanData.generos)) {
-    console.log(`✅ Datos encontrados (Jikan): ${jikanData.imagen_url || 'sin portada'}`);
+    logger.debug('Datos encontrados (Jikan)');
     return jikanData;
   }
 
-  console.log('⚠️ No se encontraron datos para este anime');
+  logger.debug('No se encontraron datos para este anime');
   return null;
 }
 
@@ -197,7 +198,7 @@ async function buscarAniList(term, perPage) {
 
     return media.map(normalizeAniListMedia).filter(Boolean);
   } catch (error) {
-    console.error('❌ Error buscando en AniList:', error.message);
+    logger.error('❌ Error buscando en AniList:', error.message);
     return null;
   }
 }
@@ -235,7 +236,7 @@ async function buscarJikan(term, limit) {
       })
       .filter(Boolean);
   } catch (error) {
-    console.error('❌ Error buscando en Jikan:', error.message);
+    logger.error('❌ Error buscando en Jikan:', error.message);
     return null;
   }
 }

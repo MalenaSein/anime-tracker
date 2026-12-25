@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { toInteger } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { awardXp } = require('../services/xpService');
+const logger = require('../utils/logger');
 
 function parseTemporada(value) {
   const temporada = toInteger(value);
@@ -73,7 +74,7 @@ exports.getRatings = async (req, res) => {
     const ratings = await fetchRatings(req.user.id, animeId);
     res.json({ ratings });
   } catch (error) {
-    console.error('❌ Error obteniendo calificaciones:', error);
+    logger.error('❌ Error obteniendo calificaciones:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -115,7 +116,7 @@ exports.setRating = async (req, res) => {
     const ratings = await fetchRatings(req.user.id, animeId);
     res.json({ ratings });
   } catch (error) {
-    console.error('❌ Error guardando calificación:', error);
+    logger.error('❌ Error guardando calificación:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -149,7 +150,7 @@ exports.deleteRating = async (req, res) => {
     const ratings = await fetchRatings(req.user.id, animeId);
     res.json({ ratings });
   } catch (error) {
-    console.error('❌ Error eliminando calificación:', error);
+    logger.error('❌ Error eliminando calificación:', error);
     return sendDbErrorOr500(res, error);
   }
 };

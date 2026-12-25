@@ -6,6 +6,7 @@
 
 const webpush = require('web-push');
 const db = require('../config/database');
+const logger = require('../utils/logger');
 
 // ============================================
 // CONFIGURACIÓN DE WEB PUSH
@@ -21,15 +22,15 @@ const db = require('../config/database');
 const pushConfigured = Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 
 if (!pushConfigured) {
-  console.warn('⚠️ VAPID keys no configuradas. Las notificaciones push no funcionarán.');
-  console.warn('   Ejecuta: npx web-push generate-vapid-keys');
+  logger.warn('⚠️ VAPID keys no configuradas. Las notificaciones push no funcionarán.');
+  logger.warn('   Ejecuta: npx web-push generate-vapid-keys');
 } else {
   webpush.setVapidDetails(
     process.env.VAPID_EMAIL || 'mailto:admin@animetracker.com',
     process.env.VAPID_PUBLIC_KEY,
     process.env.VAPID_PRIVATE_KEY
   );
-  console.log('✅ Web Push configurado correctamente');
+  logger.info('✅ Web Push configurado correctamente');
 }
 
 // ============================================
@@ -90,10 +91,10 @@ const saveSubscription = async (userId, subscription) => {
         normalized.keys.auth
       ]
     );
-    console.log('✅ Suscripción guardada para usuario:', userId);
+    logger.debug('Suscripción push guardada (usuario %d)', userId);
     return true;
   } catch (error) {
-    console.error('❌ Error guardando suscripción:', error);
+    logger.error('❌ Error guardando suscripción:', error);
     throw error;
   }
 };
@@ -114,21 +115,21 @@ async function sendPayloadToSubscriptions(subscriptions, payload, label) {
 
       await webpush.sendNotification(pushSubscription, payload);
       successCount++;
-      console.log(`✅ Notificación enviada: ${label}`);
+      logger.info(`✅ Notificación enviada: ${label}`);
 
     } catch (error) {
       errorCount++;
-      console.error('❌ Error enviando notificación:', error.message);
+      logger.error('❌ Error enviando notificación:', error.message);
 
       // Si la suscripción expiró, eliminarla
       if (error.statusCode === 410 || error.statusCode === 404) {
         await db.query('DELETE FROM push_subscriptions WHERE id = ?', [sub.id]);
-        console.log('🗑️ Suscripción expirada eliminada');
+        logger.info('🗑️ Suscripción expirada eliminada');
       }
     }
   }
 
-  console.log(`📊 Notificaciones: ${successCount} enviadas, ${errorCount} fallidas`);
+  logger.info(`📊 Notificaciones: ${successCount} enviadas, ${errorCount} fallidas`);
   return successCount > 0;
 }
 
@@ -145,7 +146,7 @@ const sendPushToUser = async (userId, notification = {}) => {
     );
 
     if (subscriptions.length === 0) {
-      console.log('⚠️ Usuario no tiene suscripciones push:', userId);
+      logger.debug('Usuario %d sin suscripciones push', userId);
       return false;
     }
 
@@ -166,7 +167,7 @@ const sendPushToUser = async (userId, notification = {}) => {
 
     return await sendPayloadToSubscriptions(subscriptions, payload, notification.title || 'general');
   } catch (error) {
-    console.error('❌ Error en sendPushToUser:', error.message);
+    logger.error('❌ Error en sendPushToUser:', error.message);
     return false;
   }
 };
@@ -183,7 +184,7 @@ const sendEpisodeNotification = async (userEmail, animeName, episodeTime, meta =
     );
     
     if (user.length === 0) {
-      console.log('⚠️ Usuario no encontrado:', userEmail);
+      logger.warn('Usuario no encontrado para notificación de episodio');
       return false;
     }
 
@@ -209,7 +210,7 @@ const sendEpisodeNotification = async (userEmail, animeName, episodeTime, meta =
     });
 
   } catch (error) {
-    console.error('❌ Error en sendEpisodeNotification:', error);
+    logger.error('❌ Error en sendEpisodeNotification:', error);
     return false;
   }
 };

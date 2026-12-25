@@ -6,6 +6,7 @@
 const jwt = require('jsonwebtoken');
 const admin = require('../config/firebase');
 const db = require('../config/database');
+const logger = require('../utils/logger');
 
 async function buildUniqueUsername(displayName, email) {
   const base = (displayName || (email || '').split('@')[0] || 'usuario')
@@ -171,7 +172,7 @@ const authMiddleware = async (req, res, next) => {
                   [firebaseUid, existing.id]
                 );
                 existing.firebase_uid = firebaseUid;
-                console.log('Linked firebase_uid to existing user:', email);
+                logger.info('firebase_uid vinculado a un usuario existente (id %d)', existing.id);
                 user = existing;
               }
             } else {
@@ -179,11 +180,11 @@ const authMiddleware = async (req, res, next) => {
             }
           } else {
             user = await createFirebaseUser(decodedFirebase);
-            console.log('New Firebase user registered in MySQL:', email);
+            logger.info('Nuevo usuario Firebase registrado en MySQL (id %d)', user.id);
           }
         }
       } catch (dbError) {
-        console.error('DB error en authMiddleware:', dbError.message);
+        logger.error('DB error en authMiddleware:', dbError.message);
         return res.status(503).json({
           error: 'Base de datos no disponible. Intentá nuevamente más tarde.',
           code: 'DB_UNAVAILABLE'
@@ -202,7 +203,7 @@ const authMiddleware = async (req, res, next) => {
         authMethod: 'firebase'
       };
 
-      console.log('Auth Firebase OK:', req.user.username);
+      logger.debug('Auth Firebase OK (id %d)', req.user.id);
       return next();
     }
 
@@ -234,7 +235,7 @@ const authMiddleware = async (req, res, next) => {
         authMethod: 'jwt_legacy'
       };
 
-      console.log('Auth JWT legacy OK:', decoded.username);
+      logger.debug('Auth JWT legacy OK (id %d)', decoded.id);
       return next();
 
     } catch (jwtError) {
@@ -248,7 +249,7 @@ const authMiddleware = async (req, res, next) => {
     }
 
   } catch (error) {
-    console.error('Error en authMiddleware:', error.message);
+    logger.error('Error en authMiddleware:', error.message);
     return res.status(401).json({ error: 'Error de autenticación' });
   }
 };

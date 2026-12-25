@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { toInteger, isValidHttpsUrl } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { awardXp } = require('../services/xpService');
+const logger = require('../utils/logger');
 
 async function animeBelongsToUser(animeId, userId) {
   const [rows] = await db.query(
@@ -30,7 +31,7 @@ exports.getServices = async (req, res) => {
     );
     res.json(services);
   } catch (error) {
-    console.error('❌ Error obteniendo servicios de streaming:', error);
+    logger.error('❌ Error obteniendo servicios de streaming:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -48,7 +49,7 @@ exports.getStreaming = async (req, res) => {
 
     res.json(await fetchStreaming(animeId));
   } catch (error) {
-    console.error('❌ Error obteniendo streaming:', error);
+    logger.error('❌ Error obteniendo streaming:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -91,7 +92,7 @@ exports.setStreaming = async (req, res) => {
 
     res.json(await fetchStreaming(animeId));
   } catch (error) {
-    console.error('❌ Error guardando streaming:', error);
+    logger.error('❌ Error guardando streaming:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -110,7 +111,7 @@ exports.deleteStreaming = async (req, res) => {
     await db.query('DELETE FROM anime_streaming WHERE anime_id = ?', [animeId]);
     res.json({ message: 'Streaming eliminado' });
   } catch (error) {
-    console.error('❌ Error eliminando streaming:', error);
+    logger.error('❌ Error eliminando streaming:', error);
     return sendDbErrorOr500(res, error);
   }
 };

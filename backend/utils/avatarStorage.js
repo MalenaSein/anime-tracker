@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const logger = require('../utils/logger');
 const {
   AVATAR_DIR,
   PUBLIC_UPLOAD_PATH,
@@ -82,7 +83,7 @@ function deleteLocalAvatarUrl(url) {
     fs.unlinkSync(path.join(AVATAR_DIR, fileName));
   } catch (error) {
     if (error.code !== 'ENOENT') {
-      console.warn('⚠️ No se pudo borrar el avatar anterior:', error.message);
+      logger.warn('⚠️ No se pudo borrar el avatar anterior:', error.message);
     }
   }
 }

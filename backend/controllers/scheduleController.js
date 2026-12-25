@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { toInteger, isValidMinute } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
+const logger = require('../utils/logger');
 
 // Tope de horarios por usuario para evitar abuso/almacenamiento ilimitado.
 const MAX_SCHEDULES_PER_USER = 100;
@@ -23,7 +24,7 @@ exports.getSchedules = async (req, res) => {
 
     res.json(schedules);
   } catch (error) {
-    console.error('❌ Error obteniendo horarios:', error);
+    logger.error('❌ Error obteniendo horarios:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -98,7 +99,7 @@ exports.createSchedule = async (req, res) => {
 
     res.status(201).json(newSchedule[0]);
   } catch (error) {
-    console.error('❌ Error creando horario:', error);
+    logger.error('❌ Error creando horario:', error);
 
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(400).json({
@@ -205,7 +206,7 @@ exports.updateSchedule = async (req, res) => {
 
     res.json(updatedSchedule[0]);
   } catch (error) {
-    console.error('❌ Error actualizando horario:', error);
+    logger.error('❌ Error actualizando horario:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -234,7 +235,7 @@ exports.deleteSchedule = async (req, res) => {
 
     res.json({ message: 'Horario eliminado exitosamente' });
   } catch (error) {
-    console.error('❌ Error eliminando horario:', error);
+    logger.error('❌ Error eliminando horario:', error);
     return sendDbErrorOr500(res, error);
   }
 };

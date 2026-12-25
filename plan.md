@@ -11,9 +11,9 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 | Ítem | Estado |
 | --- | --- |
-| Tests backend | **148/148 pasan** (`npm --prefix backend test`) |
-| Tests frontend | **29/29 pasan**, 11 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
-| Build local | OK — `main.88e0a9c8.js` + `main.5af5e76e.css` |
+| Tests backend | **164/164 pasan** (`npm --prefix backend test`) |
+| Tests frontend | **33/33 pasan**, 12 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
+| Build local | OK — `main.eec754d0.js` + `main.805ffebc.css` |
 | Build en CI | OK — `main.e6545d2e.js` + `main.46c47b98.css` |
 | GitHub Pages | Sirve `main.e6545d2e.js` del commit `bf49a1af` |
 | Render `/health` | **200**, `db.ready: true`, commit `5d8e0a19` |
@@ -166,6 +166,38 @@ Pensado para una app **mundial**: antes el backend elegía un único proveedor g
 
 ---
 
+## 1.6 Logger con niveles y listas personalizadas (Fase F, parcial)
+
+**Estado:** ✅ el 2026-12-25.
+
+### §8.3 — Logger con niveles
+
+- **`backend/utils/logger.js`** — logger sin dependencias con niveles `debug`/`info`/`warn`/`error`/`silent`, formato vía `util.format` (soporta `%d`/`%s`), salida a `stdout` (`debug`/`info`) y `stderr` (`warn`/`error`), timestamp ISO opcional y silencio automático en `NODE_ENV=test`.
+- **Configuración:** `LOG_LEVEL` (default `info`) y `LOG_TIMESTAMPS=false` documentados en `.env.example`.
+- **Reemplazo:** los ~230 `console.*` de `backend/` (controllers, services, jobs, middleware, routes, config, `app.js`, `server.js`, `initDatabase.js`) pasaron a `logger.*`; `diagnosticoDB.js` (script CLI interactivo con `console.table`) se dejó como está.
+- **PII:** se quitaron emails y usernames de los mensajes (auth middleware, push) y los `userId` pasaron a `logger.debug`; los avisos de VAPID ya no repiten claves.
+- **Tests:** `backend/tests/logger.test.js` (6) verifica niveles, silencio, timestamps, placeholders y `NODE_ENV=test`.
+
+### Listas personalizadas (Fase F)
+
+- **Backend:** tablas `anime_lists` (`UNIQUE (user_id, nombre)`) y `anime_list_items` (`UNIQUE (list_id, anime_id)`, FK a `animes` en cascada) en `initDatabase.js`. `backend/controllers/listController.js` + `backend/routes/listRoutes.js` (`/api/lists`): listar, crear, ver, renombrar, eliminar y agregar/quitar animes. Valida nombre (≤60, no vacío, único), tope de 50 listas y 500 animes por lista, y que el anime pertenezca al usuario. `addItem` es idempotente ante `ER_DUP_ENTRY`.
+- **Frontend:** `frontend/src/components/AnimeListsModal.jsx` (crear/renombrar/eliminar listas y agregar/quitar animes desde un selector) + `listAPI` en `api.js` y botón **Listas** en `Dashboard`.
+- **Tests:** `backend/tests/lists.test.js` (10) y `frontend/src/components/AnimeListsModal.test.js` (4).
+
+**Verificación:** backend `164/164`, frontend `33/33`, build local OK (`main.eec754d0.js` + `main.805ffebc.css`).
+
+---
+
+## 1.7 Reseñas/notas por anime (Fase F, parcial)
+
+**Estado:** ✅ el 2026-12-25.
+
+- **Backend:** columna `nota TEXT` en `animes` (migración aditiva en `initDatabase.js`). `createAnime` y `updateAnime` aceptan `nota` (texto, ≤2000 chars, se trunca); `getPublicProfile` devuelve `reviews` (animes con nota no vacía, límite 20) para el perfil público.
+- **Frontend:** `AnimeDetailsModal` tiene una sección "Tu nota / reseña" con `textarea` (máx. 2000) que guarda vía `animeAPI.update`; `PublicProfileModal` muestra la lista de reseñas/notas del usuario.
+- **Tests:** sin tests dedicados aún (queda en §7: `animeController` y `AnimeDetailsModal`).
+
+---
+
 ## 2. Resumen ejecutivo por prioridad
 
 | Prioridad | Área | Estado |
@@ -290,7 +322,7 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 - ✅ Columnas legacy de recuperación eliminadas (Fase B).
 - ✅ `playerRef` eliminado; `catch (err)` sin uso eliminado (`ImportAnimeModal.jsx`).
 - ✅ `onUpdateSchedule` prop eliminado (Fase A); `profileAPI.getPublic` y `clubAPI.getAll(q)` ya tienen consumidores (Fase B).
-- ⏳ ~20 `console.log` en backend (`controllers/services/middleware/jobs`) — parte del refactor a logger (§8.3).
+- ✅ Los ~230 `console.*` del backend se reemplazaron por `logger.*` (niveles, sin PII) — §8.3/§1.6.
 
 ---
 
@@ -307,13 +339,13 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 
 ## 7. Cobertura de tests
 
-**Backend (18 archivos):** `animeCovers`, `animeImport`, `auth`, `billingPayload`, `billingProvider`, `billing`, `clubCommunity`, `dbErrors`, `mercadoPagoProvider`, `mercadoPagoWebhook`, `notifications`, `profileXp`, `pushSubscription`, `ratingStreaming`, `scheduleController`, `scheduler`, `social`, `validation`.
+**Backend (25 archivos):** `animeCovers`, `animeImport`, `auth`, `billingPayload`, `billingProvider`, `billing`, `clubCommunity`, `dbErrors`, `httpIntegration`, `logger`, `lists`, `mercadoPagoProvider`, `mercadoPagoWebhook`, `notifications`, `profileXp`, `pushSubscription`, `ratingStreaming`, `scheduleController`, `scheduler`, `social`, `validation`.
 
-**Frontend (9 suites):** `DetailsAndProfile`, `MobileNav`, `NotificationBell`, `SocialModal`, `ClubsPage`, `importParser`, entre otras.
+**Frontend (12 suites):** `AnimeCard`, `AnimeListsModal`, `DetailsAndProfile`, `MobileNav`, `NotificationBell`, `SocialModal`, `ClubsPage`, `importParser`, entre otras.
 
 **Falta cubrir (prioridad):**
-- Backend: ✅ tests HTTP de integración (auth, IDOR, CORS, `404`, `/health`) y `adsService`/avatar. Falta: `stripeProvider` dedicado y ramas `checkout.session.completed` / `invoice.payment_failed`; `animeController` CRUD/ownership; `notificationController`; rate limit.
-- Frontend: `AnimeCard` (contador optimista de capítulos), `ScheduleCalendar` (crear/editar horarios), `Dashboard` (update optimista con rollback), `NotificationButton` (suscripción push), `Filters`, `Statistics`, `AddAnimeModal`, `ImportAnimeModal`, `SeasonModal`, `PremiumModal`, `MusicPlayer`, `Navbar`, `AdSlot`.
+- Backend: `stripeProvider` dedicado y ramas `checkout.session.completed` / `invoice.payment_failed`; `animeController` CRUD/ownership (incluye `nota`); `notificationController`; rate limit.
+- Frontend: `ScheduleCalendar` (crear/editar horarios), `Dashboard` (update optimista con rollback), `NotificationButton` (suscripción push), `Filters`, `Statistics`, `AddAnimeModal`, `ImportAnimeModal`, `SeasonModal`, `PremiumModal`, `MusicPlayer`, `Navbar`, `AdSlot`, `AnimeDetailsModal` (nota/reseña).
 
 ---
 
@@ -321,7 +353,7 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 
 1. **Migraciones gestionadas:** hoy `initDatabase.js` corre `ALTER TABLE` en cada arranque; conviene un runner de migraciones versionadas para evitar locks y facilitar rollback.
 2. ~~**Componentes anidados** en `ScheduleCalendar`~~ ✅ resuelto (Fase A).
-3. **Logs:** reemplazar `console.log` por un logger con nivel y sin datos sensibles (usernames, VAPID).
+3. **Logs:** reemplazar `console.log` por un logger con nivel y sin datos sensibles (usernames, VAPID). ✅ **Hecho** (§1.6): `backend/utils/logger.js` con niveles (`debug`/`info`/`warn`/`error`/`silent`), formato `util.format`, `LOG_LEVEL` y silencio automático en `NODE_ENV=test`; se reemplazaron ~230 `console.*` de todo el backend y se quitaron emails/usernames/VAPID de los mensajes.
 4. **Paginación/cursor** en notificaciones y clubes ✅ (Fase B); falta en posts/mensajes de club.
 5. ~~**Idempotencia de scheduler** a nivel DB~~ ✅ resuelto (tabla `schedule_notifications`, Fase D).
 6. **Constantes/contratos compartidos** entre frontend y backend para no repetir validaciones (p. ej. límites de longitud).
@@ -374,10 +406,11 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 - ✅ **Sección de búsqueda de animes** con puntuaciones (§12.3).
 - ✅ **Reorganización del menú móvil** y **Configuración como página completa** (§12.4, §12.5).
 - ✅ Subida de avatares con borrado de archivos (§1.4); falta storage **persistente** en producción (`UPLOAD_DIR` en disco de Render).
+- ✅ Listas personalizadas (crear/renombrar/eliminar, agregar/quitar animes) — §1.6.
 - ✅ (parcial) Publicidad con consentimiento y límites (§1.4); falta red publicitaria real y revisión legal.
-- ⏳ **Método de pago internacional** para cobrar fuera de LatAm (MoR: Paddle/Lemon Squeezy) — Stripe no sirve para cuentas argentinas (§1.5).
-- Offline real de datos (no solo shell).
-- Deep links nativos (app links), reseñas/notas, listas personalizadas, recomendaciones.
+- ✅ Reseñas/notas por anime (texto en ficha, guarda en `animes.nota`, visibles en perfil público) — §1.7.
+- ⏳ Método de pago internacional (MoR: Paddle/Lemon Squeezy) para cobrar fuera de LatAm (§12.5).
+- ⏳ Recomendaciones, deep links nativos (app links) y offline real de datos (§9).
 
 ---
 

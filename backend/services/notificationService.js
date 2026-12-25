@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { sendPushToUser } = require('./pushNotificationService');
 const { getAppBaseUrl } = require('../utils/notificationLinks');
+const logger = require('../utils/logger');
 
 const NOTIFICATION_SETTINGS_DEFAULTS = {
   calendar_enabled: true,
@@ -99,7 +100,7 @@ async function isNotificationSettingEnabled(userId, category) {
     if (rows.length === 0) return true;
     return Boolean(Number(rows[0].enabled));
   } catch (error) {
-    console.warn('⚠️ No se pudieron leer las preferencias de notificación:', error.message);
+    logger.warn('⚠️ No se pudieron leer las preferencias de notificación:', error.message);
     return true;
   }
 }
@@ -152,7 +153,7 @@ async function notifyUser(input) {
       actorId: input.actorId || null
     }
   }).catch((error) => {
-    console.warn('⚠️ No se pudo enviar push de notificación:', error.message);
+    logger.warn('⚠️ No se pudo enviar push de notificación:', error.message);
   });
 
   return notification;

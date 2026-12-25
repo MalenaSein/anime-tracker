@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const fetch = require('node-fetch');
 const db = require('../config/database');
 const { serializeBillingPayload } = require('../utils/billingPayload');
+const logger = require('../utils/logger');
 
 const STRIPE_API = 'https://api.stripe.com/v1';
 
@@ -171,14 +172,14 @@ async function upsertSubscription(connection, subscription, fallbackUserId) {
 
   const userId = existing[0]?.user_id || getSubscriptionUserId(subscription, fallbackUserId);
   if (!userId) {
-    console.warn(`⚠️ Webhook de Stripe sin usuario asociado para suscripción ${subscription.id}`);
+    logger.warn(`⚠️ Webhook de Stripe sin usuario asociado para suscripción ${subscription.id}`);
     return;
   }
 
   // Validar que el usuario exista antes de insertar (la FK fallaría si no).
   const [userRows] = await connection.query('SELECT id FROM usuarios WHERE id = ? LIMIT 1', [userId]);
   if (userRows.length === 0) {
-    console.warn(`⚠️ Webhook de Stripe con usuario inexistente ${userId} para suscripción ${subscription.id}`);
+    logger.warn(`⚠️ Webhook de Stripe con usuario inexistente ${userId} para suscripción ${subscription.id}`);
     return;
   }
 

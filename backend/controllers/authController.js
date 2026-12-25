@@ -9,6 +9,7 @@ const {
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { getEntitlements } = require('../services/entitlements');
 const { deleteLocalAvatarUrl } = require('../utils/avatarStorage');
+const logger = require('../utils/logger');
 
 const signToken = (user) => {
   if (!process.env.JWT_SECRET) return null;
@@ -69,7 +70,7 @@ exports.register = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ Error en registro:', error);
+    logger.error('❌ Error en registro:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -112,7 +113,7 @@ exports.login = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ Error en login:', error);
+    logger.error('❌ Error en login:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -142,7 +143,7 @@ exports.getMe = async (req, res) => {
       entitlements: await getEntitlements(req.user.id)
     });
   } catch (error) {
-    console.error('❌ Error obteniendo usuario:', error);
+    logger.error('❌ Error obteniendo usuario:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -176,7 +177,7 @@ exports.changeUsername = async (req, res) => {
       try {
         await admin.auth().updateUser(req.user.firebase_uid, { displayName: username });
       } catch (firebaseError) {
-        console.error('⚠️ No se pudo actualizar displayName en Firebase:', firebaseError.message);
+        logger.error('⚠️ No se pudo actualizar displayName en Firebase:', firebaseError.message);
       }
     }
 
@@ -193,7 +194,7 @@ exports.changeUsername = async (req, res) => {
       user
     });
   } catch (error) {
-    console.error('❌ Error cambiando username:', error);
+    logger.error('❌ Error cambiando username:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -238,7 +239,7 @@ exports.deleteAccount = async (req, res) => {
         await admin.auth().deleteUser(user.firebase_uid);
       } catch (firebaseError) {
         if (firebaseError.code !== 'auth/user-not-found') {
-          console.error('🚨 CRÍTICO: cuenta MySQL eliminada pero Firebase sigue existiendo:', firebaseError.message);
+          logger.error('🚨 CRÍTICO: cuenta MySQL eliminada pero Firebase sigue existiendo:', firebaseError.message);
           return res.status(502).json({
             error: 'Se eliminaron tus datos, pero no se pudo cerrar la cuenta de Firebase. Iniciá sesión nuevamente y reintentá.',
             code: 'FIREBASE_DELETE_FAILED'
@@ -249,7 +250,7 @@ exports.deleteAccount = async (req, res) => {
 
     res.json({ message: 'Cuenta eliminada exitosamente' });
   } catch (error) {
-    console.error('❌ Error eliminando cuenta:', error);
+    logger.error('❌ Error eliminando cuenta:', error);
     return sendDbErrorOr500(res, error);
   }
 };

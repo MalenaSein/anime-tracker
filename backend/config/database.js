@@ -1,4 +1,5 @@
 const mysql = require('mysql2');
+const logger = require('../utils/logger');
 require('dotenv').config();
 
 // Aiven SIEMPRE requiere SSL
@@ -28,25 +29,25 @@ if (
   process.env.DB_HOST &&
   process.env.DB_SSL_STRICT !== 'true'
 ) {
-  console.warn('⚠️ DB_SSL_STRICT no está activado: la conexión a la base de datos no valida el certificado TLS. Definí DB_SSL_STRICT=true en producción.');
+  logger.warn('⚠️ DB_SSL_STRICT no está activado: la conexión a la base de datos no valida el certificado TLS. Definí DB_SSL_STRICT=true en producción.');
 }
 
 // Probamos la conexión
 if (process.env.DB_HOST) {
   promisePool.query('SELECT 1')
     .then(() => {
-      console.log('✅ Conectado a MySQL exitosamente');
+      logger.info('✅ Conectado a MySQL exitosamente');
     })
     .catch((err) => {
-      console.error(`❌ Error conectando a MySQL (${process.env.DB_HOST}:${process.env.DB_PORT || 3306}):`, err.message);
+      logger.error(`❌ Error conectando a MySQL (${process.env.DB_HOST}:${process.env.DB_PORT || 3306}):`, err.message);
       if (err.code === 'ENOTFOUND') {
-        console.error('💡 El host de la base de datos no existe. Verificá que el servicio siga activo y actualizá DB_HOST.');
+        logger.error('💡 El host de la base de datos no existe. Verificá que el servicio siga activo y actualizá DB_HOST.');
       } else {
-        console.error('💡 Verifica tus variables: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME');
+        logger.error('💡 Verifica tus variables: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME');
       }
     });
 } else {
-  console.warn('⚠️ DB_HOST no configurado. El backend arrancará sin base de datos.');
+  logger.warn('⚠️ DB_HOST no configurado. El backend arrancará sin base de datos.');
 }
 
 module.exports = promisePool;

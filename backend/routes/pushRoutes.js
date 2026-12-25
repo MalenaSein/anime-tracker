@@ -3,6 +3,7 @@ const router = express.Router();
 const authMiddleware = require('../middleware/authMiddleware');
 const { saveSubscription, normalizeSubscription } = require('../services/pushNotificationService');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
+const logger = require('../utils/logger');
 
 // ============================================
 // RUTAS PARA NOTIFICACIONES PUSH
@@ -18,7 +19,7 @@ router.post('/subscribe', authMiddleware, async (req, res) => {
       return res.status(400).json({ error: 'Suscripción push inválida' });
     }
 
-    console.log('📬 Nueva suscripción push para usuario:', userId);
+    logger.debug('Nueva suscripción push (usuario %d)', userId);
 
     await saveSubscription(userId, req.body);
 
@@ -31,7 +32,7 @@ router.post('/subscribe', authMiddleware, async (req, res) => {
     if (error.statusCode && error.statusCode < 500) {
       return res.status(error.statusCode).json({ error: error.message, code: error.code });
     }
-    console.error('❌ Error guardando suscripción:', error);
+    logger.error('❌ Error guardando suscripción:', error);
     return sendDbErrorOr500(res, error);
   }
 });
@@ -53,7 +54,7 @@ router.delete('/unsubscribe', authMiddleware, async (req, res) => {
       [userId, endpoint]
     );
 
-    console.log('🗑️ Suscripción eliminada para usuario:', userId);
+    logger.debug('Suscripción push eliminada (usuario %d)', userId);
 
     res.json({ 
       message: 'Suscripción eliminada exitosamente',
@@ -61,7 +62,7 @@ router.delete('/unsubscribe', authMiddleware, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ Error eliminando suscripción:', error);
+    logger.error('❌ Error eliminando suscripción:', error);
     return sendDbErrorOr500(res, error);
   }
 });

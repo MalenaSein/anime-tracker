@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Star, Tv, Trash2, ExternalLink, Loader2, Save } from 'lucide-react';
-import { ratingAPI, streamingAPI } from '../services/api';
+import { ratingAPI, streamingAPI, animeAPI } from '../services/api';
 
 const StarsInput = ({ value, onChange, disabled = false, label }) => (
   <div className="rating-stars" role="group" aria-label={label}>
@@ -39,6 +39,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
   const [serviceId, setServiceId] = useState('');
   const [url, setUrl] = useState('');
   const [ratings, setRatings] = useState([]);
+  const [nota, setNota] = useState(anime.nota || '');
   const [temporada, setTemporada] = useState(1);
   const [episodio, setEpisodio] = useState('');
   const [seasonRating, setSeasonRating] = useState(0);
@@ -46,6 +47,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
   const [loading, setLoading] = useState(true);
   const [savingStreaming, setSavingStreaming] = useState(false);
   const [savingRating, setSavingRating] = useState(false);
+  const [savingNota, setSavingNota] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const flashTimerRef = useRef(null);
@@ -215,6 +217,19 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
       setError(err.message || 'No se pudo eliminar la calificación');
     } finally {
       setSavingRating(false);
+    }
+  };
+
+  const handleSaveNota = async () => {
+    setError('');
+    setSavingNota(true);
+    try {
+      await animeAPI.update(anime.id, { nota: nota.trim() || null });
+      flashMessage('Nota guardada');
+    } catch (err) {
+      setError(err.message || 'No se pudo guardar la nota');
+    } finally {
+      setSavingNota(false);
     }
   };
 
@@ -458,6 +473,39 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                   ))}
                 </ul>
               )}
+            </section>
+
+            <section className="anime-details-section">
+              <h4><Save size={16} /> Tu nota / reseña</h4>
+              <div className="anime-details-row">
+                <textarea
+                  value={nota}
+                  onChange={(event) => setNota(event.target.value)}
+                  className="anime-details-textarea"
+                  placeholder="Escribí una nota o reseña sobre este anime..."
+                  aria-label="Nota del anime"
+                  maxLength={2000}
+                />
+                <button
+                  type="button"
+                  className="btn-details-primary"
+                  onClick={handleSaveNota}
+                  disabled={savingNota}
+                >
+                  {savingNota ? 'Guardando…' : 'Guardar nota'}
+                </button>
+                {nota.trim().length > 0 && (
+                  <button
+                    type="button"
+                    className="btn-details-danger"
+                    onClick={() => { setNota(''); handleSaveNota(); }}
+                    disabled={savingNota}
+                    aria-label="Borrar nota"
+                  >
+                    <Trash2 size={13} /> Borrar
+                  </button>
+                )}
+              </div>
             </section>
           </>
         )}

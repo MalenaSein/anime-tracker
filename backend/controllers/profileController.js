@@ -3,6 +3,7 @@ const { toInteger, isNonEmptyString, isValidHttpsUrl } = require('../utils/valid
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { getProgress, ensureUserStats, evaluateStatAchievements } = require('../services/xpService');
 const { parseImageDataUrl, saveAvatar, deleteLocalAvatarUrl } = require('../utils/avatarStorage');
+const logger = require('../utils/logger');
 
 const ACCENT_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -57,7 +58,7 @@ exports.getMyProfile = async (req, res) => {
     await ensureProfile(req.user.id);
     res.json(await buildFullProfile(req.user.id));
   } catch (error) {
-    console.error('❌ Error obteniendo perfil:', error);
+    logger.error('❌ Error obteniendo perfil:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -145,12 +146,12 @@ exports.updateMyProfile = async (req, res) => {
     try {
       await evaluateStatAchievements(userId);
     } catch (error) {
-      console.warn('⚠️ No se pudieron evaluar los logros del perfil:', error.message);
+      logger.warn('⚠️ No se pudieron evaluar los logros del perfil:', error.message);
     }
 
     res.json(await buildFullProfile(userId));
   } catch (error) {
-    console.error('❌ Error actualizando perfil:', error);
+    logger.error('❌ Error actualizando perfil:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -191,9 +192,18 @@ exports.getPublicProfile = async (req, res) => {
     const progress = await getProgress(row.id);
     const achievements = (await fetchAchievements(row.id)).filter((item) => item.unlocked);
 
-    res.json({ profile, progress, achievements });
+    const [reviews] = await db.query(
+      `SELECT id, nombre, imagen_url, tipo, estado, capitulos_vistos, calificacion, nota, updated_at
+       FROM animes
+       WHERE user_id = ? AND nota IS NOT NULL AND TRIM(nota) <> ''
+       ORDER BY updated_at DESC
+       LIMIT 20`,
+      [row.id]
+    );
+
+    res.json({ profile, progress, achievements, reviews: reviews || [] });
   } catch (error) {
-    console.error('❌ Error obteniendo perfil público:', error);
+    logger.error('❌ Error obteniendo perfil público:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -225,7 +235,7 @@ exports.uploadAvatar = async (req, res) => {
 
     res.json(await buildFullProfile(userId));
   } catch (error) {
-    console.error('❌ Error subiendo avatar:', error);
+    logger.error('❌ Error subiendo avatar:', error);
     return sendDbErrorOr500(res, error);
   }
 };

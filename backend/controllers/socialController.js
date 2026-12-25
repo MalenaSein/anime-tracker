@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { isNonEmptyString, toInteger } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const notificationService = require('../services/notificationService');
+const logger = require('../utils/logger');
 
 const SOCIAL_LINK = '?social=friends';
 
@@ -13,7 +14,7 @@ async function notifySafely(input, context) {
   try {
     await notificationService.notifyUser(input);
   } catch (error) {
-    console.warn(`⚠️ No se pudo crear la notificación (${context}):`, error.message);
+    logger.warn(`⚠️ No se pudo crear la notificación (${context}):`, error.message);
   }
 }
 
@@ -38,7 +39,7 @@ async function notifyClubMembers({ clubId, actorId, actorName, type, title, body
       }, type);
     }
   } catch (error) {
-    console.warn('⚠️ No se pudieron notificar los miembros del club:', error.message);
+    logger.warn('⚠️ No se pudieron notificar los miembros del club:', error.message);
   }
 }
 
@@ -218,7 +219,7 @@ exports.searchUsers = async (req, res) => {
 
     res.json({ users });
   } catch (error) {
-    console.error('❌ Error buscando usuarios:', error);
+    logger.error('❌ Error buscando usuarios:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -227,7 +228,7 @@ exports.getFriends = async (req, res) => {
   try {
     res.json(await fetchFriendsPayload(req.user.id));
   } catch (error) {
-    console.error('❌ Error obteniendo amigos:', error);
+    logger.error('❌ Error obteniendo amigos:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -299,7 +300,7 @@ exports.sendFriendRequest = async (req, res) => {
     }, 'enviar solicitud');
     res.status(201).json({ status: 'pending', message: 'Solicitud enviada' });
   } catch (error) {
-    console.error('❌ Error enviando solicitud de amistad:', error);
+    logger.error('❌ Error enviando solicitud de amistad:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -346,7 +347,7 @@ exports.respondFriendRequest = async (req, res) => {
     await db.query('DELETE FROM friendships WHERE id = ?', [requestId]);
     res.json({ status: 'rejected' });
   } catch (error) {
-    console.error('❌ Error respondiendo solicitud:', error);
+    logger.error('❌ Error respondiendo solicitud:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -375,7 +376,7 @@ exports.removeFriend = async (req, res) => {
 
     res.json({ message: 'Amistad o solicitud eliminada' });
   } catch (error) {
-    console.error('❌ Error eliminando amistad:', error);
+    logger.error('❌ Error eliminando amistad:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -422,7 +423,7 @@ exports.getClubs = async (req, res) => {
       nextOffset: offset + page.length
     });
   } catch (error) {
-    console.error('❌ Error listando clubes:', error);
+    logger.error('❌ Error listando clubes:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -468,7 +469,7 @@ exports.createClub = async (req, res) => {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Ya existe un club con ese nombre' });
     }
-    console.error('❌ Error creando club:', error);
+    logger.error('❌ Error creando club:', error);
     return sendDbErrorOr500(res, error);
   } finally {
     if (connection) connection.release();
@@ -491,7 +492,7 @@ exports.getClub = async (req, res) => {
     }
     res.json({ ...club, members: await fetchClubMembers(clubId) });
   } catch (error) {
-    console.error('❌ Error obteniendo club:', error);
+    logger.error('❌ Error obteniendo club:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -517,7 +518,7 @@ exports.joinClub = async (req, res) => {
     const club = await fetchClub(clubId, userId);
     res.json({ ...club, members: await fetchClubMembers(clubId) });
   } catch (error) {
-    console.error('❌ Error uniéndose al club:', error);
+    logger.error('❌ Error uniéndose al club:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -544,7 +545,7 @@ exports.leaveClub = async (req, res) => {
     );
     res.json({ message: 'Saliste del club', joined: false });
   } catch (error) {
-    console.error('❌ Error saliendo del club:', error);
+    logger.error('❌ Error saliendo del club:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -568,7 +569,7 @@ exports.deleteClub = async (req, res) => {
     await db.query('DELETE FROM clubs WHERE id = ? AND owner_id = ?', [clubId, userId]);
     res.json({ message: 'Club eliminado' });
   } catch (error) {
-    console.error('❌ Error eliminando club:', error);
+    logger.error('❌ Error eliminando club:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -600,7 +601,7 @@ exports.getClubPosts = async (req, res) => {
 
     res.json({ posts: rows.map((row) => mapClubContent(row, req.user.id, access)) });
   } catch (error) {
-    console.error('❌ Error obteniendo publicaciones del club:', error);
+    logger.error('❌ Error obteniendo publicaciones del club:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -641,7 +642,7 @@ exports.createClubPost = async (req, res) => {
     });
     res.status(201).json(mapClubContent(created, req.user.id, access));
   } catch (error) {
-    console.error('❌ Error creando publicación del club:', error);
+    logger.error('❌ Error creando publicación del club:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -674,7 +675,7 @@ exports.deleteClubPost = async (req, res) => {
     await db.query('DELETE FROM club_posts WHERE id = ? AND club_id = ?', [postId, clubId]);
     res.json({ message: 'Publicación eliminada' });
   } catch (error) {
-    console.error('❌ Error eliminando publicación del club:', error);
+    logger.error('❌ Error eliminando publicación del club:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -708,7 +709,7 @@ exports.getClubMessages = async (req, res) => {
       messages: rows.reverse().map((row) => mapClubContent(row, req.user.id, access))
     });
   } catch (error) {
-    console.error('❌ Error obteniendo chat del club:', error);
+    logger.error('❌ Error obteniendo chat del club:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -749,7 +750,7 @@ exports.createClubMessage = async (req, res) => {
     });
     res.status(201).json(mapClubContent(created, req.user.id, access));
   } catch (error) {
-    console.error('❌ Error enviando mensaje del club:', error);
+    logger.error('❌ Error enviando mensaje del club:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -782,7 +783,7 @@ exports.deleteClubMessage = async (req, res) => {
     await db.query('DELETE FROM club_messages WHERE id = ? AND club_id = ?', [messageId, clubId]);
     res.json({ message: 'Mensaje eliminado' });
   } catch (error) {
-    console.error('❌ Error eliminando mensaje del club:', error);
+    logger.error('❌ Error eliminando mensaje del club:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -848,7 +849,7 @@ exports.getDirectThreads = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('❌ Error obteniendo conversaciones:', error);
+    logger.error('❌ Error obteniendo conversaciones:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -897,7 +898,7 @@ exports.getDirectMessages = async (req, res) => {
       nextCursor
     });
   } catch (error) {
-    console.error('❌ Error obteniendo mensajes directos:', error);
+    logger.error('❌ Error obteniendo mensajes directos:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -937,7 +938,7 @@ exports.createDirectMessage = async (req, res) => {
 
     res.status(201).json(mapDirectMessage(rows[0], userId));
   } catch (error) {
-    console.error('❌ Error enviando mensaje directo:', error);
+    logger.error('❌ Error enviando mensaje directo:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -1001,7 +1002,7 @@ exports.getWatchParties = async (req, res) => {
     );
     res.json({ parties: rows.map((row) => mapWatchParty(row, userId)) });
   } catch (error) {
-    console.error('❌ Error listando watch parties:', error);
+    logger.error('❌ Error listando watch parties:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -1061,7 +1062,7 @@ exports.createWatchParty = async (req, res) => {
     const row = await fetchWatchPartyRow(partyId);
     res.status(201).json(mapWatchParty(row, userId));
   } catch (error) {
-    console.error('❌ Error creando watch party:', error);
+    logger.error('❌ Error creando watch party:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -1078,7 +1079,7 @@ exports.getWatchParty = async (req, res) => {
     }
     res.json(mapWatchParty(row, req.user.id));
   } catch (error) {
-    console.error('❌ Error obteniendo watch party:', error);
+    logger.error('❌ Error obteniendo watch party:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -1135,7 +1136,7 @@ exports.updateWatchParty = async (req, res) => {
     const updated = await fetchWatchPartyRow(partyId);
     res.json(mapWatchParty(updated, userId));
   } catch (error) {
-    console.error('❌ Error actualizando watch party:', error);
+    logger.error('❌ Error actualizando watch party:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -1158,7 +1159,7 @@ exports.leaveWatchParty = async (req, res) => {
     );
     res.json({ message: 'Sesión finalizada', status: 'ended' });
   } catch (error) {
-    console.error('❌ Error saliendo de la watch party:', error);
+    logger.error('❌ Error saliendo de la watch party:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -1194,7 +1195,7 @@ exports.getWatchPartyMessages = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('❌ Error obteniendo chat de la watch party:', error);
+    logger.error('❌ Error obteniendo chat de la watch party:', error);
     return sendDbErrorOr500(res, error);
   }
 };
@@ -1246,7 +1247,7 @@ exports.createWatchPartyMessage = async (req, res) => {
       mine: true
     });
   } catch (error) {
-    console.error('❌ Error enviando mensaje de la watch party:', error);
+    logger.error('❌ Error enviando mensaje de la watch party:', error);
     return sendDbErrorOr500(res, error);
   }
 };

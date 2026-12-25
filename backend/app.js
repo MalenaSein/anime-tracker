@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const logger = require('./utils/logger');
 
 // ============================================
 // VALIDACIÓN DE VARIABLES DE ENTORNO
@@ -10,8 +11,8 @@ const REQUIRED_ENV = ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'];
 const missingEnv = REQUIRED_ENV.filter((key) => !process.env[key]);
 
 if (missingEnv.length > 0) {
-  console.error('💥 Faltan variables de entorno obligatorias:', missingEnv.join(', '));
-  console.error('   Revisá backend/.env.example. El servidor arrancará en modo degradado.');
+  logger.error('💥 Faltan variables de entorno obligatorias:', missingEnv.join(', '));
+  logger.error('   Revisá backend/.env.example. El servidor arrancará en modo degradado.');
 }
 
 const authRoutes = require('./routes/authRoutes');
@@ -25,6 +26,7 @@ const socialRoutes = require('./routes/socialRoutes');
 const clubRoutes = require('./routes/clubRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const adsRoutes = require('./routes/adsRoutes');
+const listRoutes = require('./routes/listRoutes');
 const { UPLOAD_DIR } = require('./config/storage');
 
 const app = express();
@@ -137,7 +139,7 @@ app.use('/api/billing/webhook', webhookLimiter);
 
 app.use((req, res, next) => {
   if (process.env.NODE_ENV !== 'test') {
-    console.log(`${req.method} ${req.path}`);
+    logger.info(`${req.method} ${req.path}`);
   }
   next();
 });
@@ -187,7 +189,7 @@ app.get('/', (req, res) => {
     version: '2.0.0',
     commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'unknown',
     db: dbState.ready ? 'ready' : 'unavailable',
-    features: ['auth', 'animes', 'import', 'refresh-covers', 'search', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs', 'club-posts', 'club-chat', 'notifications', 'ads'],
+    features: ['auth', 'animes', 'import', 'refresh-covers', 'search', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs', 'club-posts', 'club-chat', 'notifications', 'ads', 'lists'],
     endpoints: {
       auth: '/api/auth',
       animes: '/api/animes',
@@ -201,7 +203,8 @@ app.get('/', (req, res) => {
       clubPosts: '/api/clubs/:id/posts',
       clubChat: '/api/clubs/:id/messages',
       notifications: '/api/notifications',
-      ads: '/api/ads'
+      ads: '/api/ads',
+      lists: '/api/lists'
     }
   });
 });
@@ -217,6 +220,7 @@ app.use('/api/social', socialRoutes);
 app.use('/api/clubs', clubRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/ads', adsRoutes);
+app.use('/api/lists', listRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Ruta no encontrada' });
@@ -227,7 +231,7 @@ app.use((req, res) => {
 // ============================================
 app.use((err, req, res, next) => {
   if (process.env.NODE_ENV !== 'test') {
-    console.error('❌ Error:', err.message);
+    logger.error('❌ Error:', err.message);
   }
 
   if (err.message === 'Origen no permitido por CORS') {

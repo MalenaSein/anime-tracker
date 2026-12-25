@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const admin = require('firebase-admin');
+const logger = require('../utils/logger');
 
 function loadServiceAccount() {
   const candidates = [
@@ -36,7 +37,7 @@ if (!admin.apps.length) {
           privateKey: FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n')
         })
       });
-      console.log('✅ Firebase Admin inicializado con variables de entorno');
+      logger.info('✅ Firebase Admin inicializado con variables de entorno');
     } else {
       // Config por variables incompleta (o ausente): intentamos el archivo JSON
       // antes de deshabilitar la autenticación Firebase.
@@ -46,16 +47,16 @@ if (!admin.apps.length) {
         admin.initializeApp({
           credential: admin.credential.cert(serviceAccount)
         });
-        console.log('✅ Firebase Admin inicializado con archivo JSON');
+        logger.info('✅ Firebase Admin inicializado con archivo JSON');
       } else if (hasPartialEnvCreds) {
-        console.warn('⚠️ Configuración de Firebase parcial: definí FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL y FIREBASE_PRIVATE_KEY, o colocá firebase-service-account.json. Por ahora se usa solo autenticación JWT legacy.');
+        logger.warn('⚠️ Configuración de Firebase parcial: definí FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL y FIREBASE_PRIVATE_KEY, o colocá firebase-service-account.json. Por ahora se usa solo autenticación JWT legacy.');
       } else {
-        console.warn('⚠️ Firebase Admin no configurado. Se usará solo autenticación JWT legacy.');
+        logger.warn('⚠️ Firebase Admin no configurado. Se usará solo autenticación JWT legacy.');
       }
     }
   } catch (error) {
-    console.error('❌ No se pudo inicializar Firebase Admin:', error.message);
-    console.error('   La autenticación Firebase quedará deshabilitada.');
+    logger.error('❌ No se pudo inicializar Firebase Admin:', error.message);
+    logger.error('   La autenticación Firebase quedará deshabilitada.');
   }
 }
 

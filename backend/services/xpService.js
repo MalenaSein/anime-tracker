@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const logger = require('../utils/logger');
 
 const XP_PER_LEVEL = 100;
 
@@ -200,28 +201,28 @@ async function awardXp(userId, type, refId) {
     try {
       unlocked = await evaluateAchievements(userId, type);
     } catch (error) {
-      console.warn('⚠️ Error evaluando logros:', error.message);
+      logger.warn('⚠️ Error evaluando logros:', error.message);
     }
     if (result.awarded > 0) {
       try {
         await touchStreak(userId);
       } catch (error) {
-        console.warn('⚠️ Error actualizando la racha:', error.message);
+        logger.warn('⚠️ Error actualizando la racha:', error.message);
       }
       try {
         await refreshDerivedStats(userId);
       } catch (error) {
-        console.warn('⚠️ Error recalculando estadísticas:', error.message);
+        logger.warn('⚠️ Error recalculando estadísticas:', error.message);
       }
     }
     try {
       unlocked = unlocked.concat(await evaluateStatAchievements(userId));
     } catch (error) {
-      console.warn('⚠️ Error evaluando logros de estadísticas:', error.message);
+      logger.warn('⚠️ Error evaluando logros de estadísticas:', error.message);
     }
     return { ...result, unlocked };
   } catch (error) {
-    console.error('⚠️ Error otorgando XP:', error.message);
+    logger.error('⚠️ Error otorgando XP:', error.message);
     return { awarded: 0, error: true };
   }
 }
