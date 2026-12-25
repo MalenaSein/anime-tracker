@@ -92,6 +92,7 @@ test('getPlans devuelve los planes con billingEnabled apagado', async () => {
     await billingController.getPlans({}, res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.billingEnabled, false);
+    assert.equal(res.body.billingConfigured, false);
     assert.equal(res.body.plans.length, 2);
   } finally {
     db.query = originalQuery;

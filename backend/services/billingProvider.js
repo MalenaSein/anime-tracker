@@ -298,10 +298,20 @@ async function handleWebhook(req) {
   }
 }
 
+function isBillingConfigured() {
+  try {
+    getConfig({ requireWebhookSecret: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 module.exports = {
   createCheckoutSession,
   createPortalSession,
   handleWebhook,
   verifyStripeSignature,
-  mapStripeStatus
+  mapStripeStatus,
+  isBillingConfigured
 };

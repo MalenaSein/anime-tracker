@@ -13,7 +13,7 @@ async function initDatabase() {
           'anime_ratings', 'streaming_services', 'anime_streaming',
           'user_profiles', 'user_stats', 'xp_events', 'achievements', 'user_achievements',
           'plans', 'subscriptions', 'billing_events',
-          'friendships', 'clubs', 'club_members'
+          'friendships', 'clubs', 'club_members', 'notifications'
         )
     `);
 
@@ -28,6 +28,7 @@ async function initDatabase() {
     const friendshipsExists = existingTables.includes('friendships');
     const clubsExists = existingTables.includes('clubs');
     const clubMembersExists = existingTables.includes('club_members');
+    const notificationsExists = existingTables.includes('notifications');
 
     const tableExists = (name) => existingTables.includes(name);
 
@@ -526,6 +527,29 @@ async function initDatabase() {
       console.log('✅ Tabla "club_members" creada');
     } else {
       console.log('✅ Tabla "club_members" verificada');
+    }
+
+    if (!notificationsExists) {
+      await db.query(`
+        CREATE TABLE notifications (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          user_id INT NOT NULL,
+          actor_id INT NULL,
+          type VARCHAR(50) NOT NULL,
+          title VARCHAR(150) NOT NULL,
+          body VARCHAR(500) NOT NULL,
+          link VARCHAR(255) NULL,
+          read_at DATETIME NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          FOREIGN KEY (actor_id) REFERENCES usuarios(id) ON DELETE SET NULL,
+          INDEX idx_notifications_user_created (user_id, created_at),
+          INDEX idx_notifications_user_read (user_id, read_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "notifications" creada');
+    } else {
+      console.log('✅ Tabla "notifications" verificada');
     }
 
     const [userCount] = await db.query('SELECT COUNT(*) as count FROM usuarios');

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { User, LogOut, Settings, Users } from 'lucide-react';
 import NotificationButton from './NotificationButton';
+import NotificationBell from './NotificationBell';
 import ThemeToggle from './ThemeToggle';
 
 const Navbar = ({ user, onLogout, onOpenProfile, onOpenSocial }) => {
@@ -52,6 +53,8 @@ const Navbar = ({ user, onLogout, onOpenProfile, onOpenSocial }) => {
             <Users size={18} />
           </button>
         )}
+
+        <NotificationBell onOpenSocial={onOpenSocial} />
 
         <ThemeToggle />
 

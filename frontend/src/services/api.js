@@ -292,3 +292,18 @@ export const clubAPI = {
 
   remove: (id) => jsonRequest(`/clubs/${id}`, { method: 'DELETE' })
 };
+
+// ============================================
+// API DE NOTIFICACIONES
+// ============================================
+export const notificationAPI = {
+  getAll: () => jsonRequest('/notifications'),
+
+  markRead: (id) => jsonRequest(`/notifications/${id}/read`, {
+    method: 'POST'
+  }),
+
+  markAllRead: () => jsonRequest('/notifications/read-all', {
+    method: 'POST'
+  })
+};

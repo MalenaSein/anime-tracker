@@ -1,0 +1,79 @@
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import NotificationBell from './NotificationBell';
+import { notificationAPI } from '../services/api';
+
+jest.mock('../services/api', () => ({
+  notificationAPI: {
+    getAll: jest.fn(),
+    markRead: jest.fn(),
+    markAllRead: jest.fn()
+  }
+}));
+
+global.IS_REACT_ACT_ENVIRONMENT = true;
+
+let container;
+let root;
+
+async function flush() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+beforeEach(() => {
+  notificationAPI.getAll.mockResolvedValue({
+    notifications: [{
+      id: 1,
+      type: 'friend_request',
+      title: 'Nueva solicitud de amistad',
+      body: 'beto te envió una solicitud de amistad',
+      created_at: new Date().toISOString(),
+      read: false
+    }],
+    unreadCount: 1
+  });
+  notificationAPI.markRead.mockResolvedValue({ ok: true });
+  notificationAPI.markAllRead.mockResolvedValue({ ok: true });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  jest.clearAllMocks();
+});
+
+test('NotificationBell muestra no leídas y al abrirlas lleva a amigos', async () => {
+  const onOpenSocial = jest.fn();
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+
+  act(() => {
+    root.render(<NotificationBell onOpenSocial={onOpenSocial} />);
+  });
+  await flush();
+
+  expect(container.textContent).toContain('1');
+
+  const bell = container.querySelector('button[aria-label^="Notificaciones"]');
+  act(() => {
+    bell.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  expect(container.textContent).toContain('Nueva solicitud de amistad');
+  expect(container.textContent).toContain('beto te envió una solicitud de amistad');
+
+  const item = Array.from(container.querySelectorAll('button'))
+    .find((button) => button.textContent.includes('Nueva solicitud de amistad'));
+  await act(async () => {
+    item.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(notificationAPI.markRead).toHaveBeenCalledWith(1);
+  expect(onOpenSocial).toHaveBeenCalledWith('friends');
+});

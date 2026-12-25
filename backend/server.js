@@ -30,6 +30,7 @@ const profileRoutes = require('./routes/profileRoutes');
 const billingRoutes = require('./routes/billingRoutes');
 const socialRoutes = require('./routes/socialRoutes');
 const clubRoutes = require('./routes/clubRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 const initDatabase = require('./initDatabase');
 const { scheduleNotifications } = require('./jobs/notificationScheduler');
 
@@ -145,7 +146,7 @@ app.get('/', (req, res) => {
     version: '2.0.0',
     commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'unknown',
     db: dbState.ready ? 'ready' : 'unavailable',
-    features: ['auth', 'animes', 'import', 'refresh-covers', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs'],
+    features: ['auth', 'animes', 'import', 'refresh-covers', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs', 'notifications'],
     endpoints: {
       auth: '/api/auth',
       animes: '/api/animes',
@@ -154,7 +155,8 @@ app.get('/', (req, res) => {
       schedules: '/api/schedules',
       push: '/api/push',
       social: '/api/social',
-      clubs: '/api/clubs'
+      clubs: '/api/clubs',
+      notifications: '/api/notifications'
     }
   });
 });
@@ -168,6 +170,7 @@ app.use('/api/profile', profileRoutes);
 app.use('/api/billing', billingRoutes);
 app.use('/api/social', socialRoutes);
 app.use('/api/clubs', clubRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Ruta no encontrada' });

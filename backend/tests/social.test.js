@@ -76,8 +76,9 @@ test('sendFriendRequest no permite agregarse a sí mismo', async () => {
   }
 });
 
-test('sendFriendRequest crea una solicitud pendiente', async () => {
+test('sendFriendRequest crea una solicitud pendiente y notifica al destinatario', async () => {
   let inserted;
+  let notification;
   const restoreDb = mockQuery(async (sql, params) => {
     if (sql.startsWith('SELECT id, username FROM usuarios WHERE username = ?')) {
       return [[{ id: 2, username: 'beto' }]];
@@ -87,22 +88,34 @@ test('sendFriendRequest crea una solicitud pendiente', async () => {
       inserted = params;
       return [{ insertId: 1 }];
     }
+    if (sql.startsWith('INSERT INTO notifications')) {
+      notification = params;
+      return [{ insertId: 12 }];
+    }
     throw new Error(`Query no esperada: ${sql}`);
   });
 
   try {
     const res = createRes();
-    await socialController.sendFriendRequest({ user: { id: 1 }, body: { username: 'beto' } }, res);
+    await socialController.sendFriendRequest(
+      { user: { id: 1, username: 'ana' }, body: { username: 'beto' } },
+      res
+    );
     assert.equal(res.statusCode, 201);
     assert.equal(res.body.status, 'pending');
     assert.deepEqual(inserted, [1, 2]);
+    assert.deepEqual(notification, [
+      2, 1, 'friend_request', 'Nueva solicitud de amistad',
+      'ana te envió una solicitud de amistad', '?social=friends'
+    ]);
   } finally {
     restoreDb();
   }
 });
 
-test('sendFriendRequest acepta automáticamente una solicitud inversa pendiente', async () => {
+test('sendFriendRequest acepta automáticamente una solicitud inversa pendiente y notifica', async () => {
   let updatedId;
+  let notification;
   const restoreDb = mockQuery(async (sql, params) => {
     if (sql.startsWith('SELECT id, username FROM usuarios WHERE username = ?')) {
       return [[{ id: 2, username: 'beto' }]];
@@ -114,15 +127,57 @@ test('sendFriendRequest acepta automáticamente una solicitud inversa pendiente'
       updatedId = params[0];
       return [{}];
     }
+    if (sql.startsWith('INSERT INTO notifications')) {
+      notification = params;
+      return [{ insertId: 13 }];
+    }
     throw new Error(`Query no esperada: ${sql}`);
   });
 
   try {
     const res = createRes();
-    await socialController.sendFriendRequest({ user: { id: 1 }, body: { username: 'beto' } }, res);
+    await socialController.sendFriendRequest(
+      { user: { id: 1, username: 'ana' }, body: { username: 'beto' } },
+      res
+    );
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.status, 'accepted');
     assert.equal(updatedId, 9);
+    assert.deepEqual(notification, [
+      2, 1, 'friend_accepted', 'Solicitud de amistad aceptada',
+      'ana aceptó tu solicitud de amistad', '?social=friends'
+    ]);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('respondFriendRequest acepta la solicitud y notifica al solicitante', async () => {
+  let notification;
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('SELECT id, status, requester_id FROM friendships')) {
+      return [[{ id: 11, status: 'pending', requester_id: 8 }]];
+    }
+    if (sql.startsWith('UPDATE friendships')) return [{}];
+    if (sql.startsWith('INSERT INTO notifications')) {
+      notification = params;
+      return [{ insertId: 14 }];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.respondFriendRequest(
+      { user: { id: 1, username: 'ana' }, body: { request_id: 11, accept: true } },
+      res
+    );
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.status, 'accepted');
+    assert.deepEqual(notification, [
+      8, 1, 'friend_accepted', 'Solicitud de amistad aceptada',
+      'ana aceptó tu solicitud de amistad', '?social=friends'
+    ]);
   } finally {
     restoreDb();
   }

@@ -18,7 +18,7 @@ import useEntitlements from '../hooks/useEntitlements';
 import { ANIME_TYPES } from '../constants/animeTypes';
 
 const Dashboard = ({ user, onLogout, onUserUpdated }) => {
-  const { entitlements } = useEntitlements();
+  const { entitlements, refresh: refreshEntitlements } = useEntitlements();
   const [animes, setAnimes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -30,6 +30,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [showSeasonModal, setShowSeasonModal] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showSocial, setShowSocial] = useState(false);
+  const [socialInitialTab, setSocialInitialTab] = useState('friends');
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentUser, setCurrentUser] = useState(user);
   const [filters, setFilters] = useState({ tipo: '', rating: '', sortBy: 'updated' });
@@ -43,6 +44,43 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   };
 
   useEffect(() => () => clearTimeout(messageTimer.current), []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const social = params.get('social');
+    const billing = params.get('billing');
+    if (!social && !billing) return;
+
+    if (social === 'friends') {
+      setSocialInitialTab('friends');
+      setShowSocial(true);
+    }
+    if (billing === 'success') {
+      notify('success', 'Pago recibido. Premium puede tardar unos segundos en activarse.');
+      refreshEntitlements();
+      window.setTimeout(() => refreshEntitlements(), 4000);
+    } else if (billing === 'cancel') {
+      notify('error', 'Pago cancelado.');
+    } else if (billing === 'portal') {
+      notify('success', 'Suscripción actualizada.');
+      refreshEntitlements();
+    }
+
+    params.delete('social');
+    params.delete('billing');
+    const query = params.toString();
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const openSocial = (tab = 'friends') => {
+    setSocialInitialTab(tab);
+    setShowSocial(true);
+  };
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -200,7 +238,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           user={currentUser}
           onLogout={onLogout}
           onOpenProfile={() => setShowProfile(true)}
-          onOpenSocial={() => setShowSocial(true)}
+          onOpenSocial={() => openSocial('friends')}
         />
 
         {loadError && (
@@ -370,6 +408,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         <SocialModal
           show={showSocial}
           user={currentUser}
+          initialTab={socialInitialTab}
           onClose={() => setShowSocial(false)}
         />
 
@@ -409,7 +448,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           setActiveTab('');
         }}
         onOpenProfile={() => setShowProfile(true)}
-        onOpenSocial={() => setShowSocial(true)}
+        onOpenSocial={() => openSocial('friends')}
         onLogout={onLogout}
       />
 

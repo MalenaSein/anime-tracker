@@ -6,10 +6,10 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 ## Estado actual
 
 - Build frontend: compila correctamente con `CI=false node node_modules/react-scripts/bin/react-scripts.js build`.
-- Tests backend: 58/58 pasan (`npm --prefix backend test`).
-- Tests frontend: 8/8 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
+- Tests backend: 62/62 pasan (`npm --prefix backend test`).
+- Tests frontend: 9/9 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
 - Frontend desplegado en GitHub Pages con el último commit (workflow `Deploy Frontend to Pages` exitoso; bundle verificado con secciones nuevas).
-- Backend en Render: `/ping` y `/health` responden 200 con `db.ready: true`, pero el deploy sigue en el commit viejo `1263804a`; las rutas sociales y la integración Stripe requieren redeploy manual del último `main` y verificar las tablas nuevas.
+- Backend en Render: `/ping` y `/health` responden 200 con `db.ready: true`; el auto-deploy tomó `e57030fc` y el frontend de Pages también se actualizó. Verificar el deploy del commit de notificaciones y configurar las variables de Stripe en Render para habilitar cobros (hoy `BILLING_ENABLED=false` por defecto).
 - P0-4 (cuentas legacy): implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
 - Servidor backend: arranca aunque la DB falle, con reintentos cada 15 s (`DB_RETRY_MS`), `/ping` y `/health`.
 
@@ -28,14 +28,15 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 - **Fase 9 (commit `86fea93a`)**: tablas `plans` (seed free/premium), `subscriptions` y `billing_events`; `entitlements.js`, `billingProvider.js` stub, `/api/billing/me|plans|checkout|webhook` y entitlements en `/auth/me`; flags `BILLING_ENABLED=false` y `ADS_ENABLED=false` por defecto; frontend `useEntitlements`, `AdSlot` (no renderiza si está apagado) y panel Premium en el perfil; checkout responde 503 `BILLING_DISABLED` hasta configurar proveedor; tests backend (`billing.test.js`).
 - **Tests de componentes (commit `1263804a`)**: 3 pruebas nuevas para `AnimeDetailsModal` (streaming, validación, rating temporada) y `ProfileModal` (perfil/progreso/logros/privacidad); total frontend 6/6; documentación y `plan.md` actualizados.
 - **Funciones sociales y mejoras de UX**: tablas `friendships`, `clubs` y `club_members`; endpoints `/api/social/*` y `/api/clubs/*` para buscar usuarios, solicitudes/amistades, crear/unirse/salir/eliminar clubes y ver miembros; `SocialModal` accesible desde Navbar y MobileNav; ficha completa en **Ver detalle del anime**; retirada la búsqueda en Google; menú móvil de 3 puntos al costado del contador de capítulos; actualización optimista de capítulos y backend sin búsqueda externa de portada al actualizar capítulos/estado; tests backend sociales (52/52) y componentes (8/8).
-- **Integración real de pagos con Stripe (2026-12-24)**: `billingProvider.js` crea Checkout Sessions y sesiones del Customer Portal, valida la firma `stripe-signature` del webhook con raw body y procesa eventos de forma idempotente (`billing_events`), actualizando `subscriptions` con `provider_customer_id` y `current_period_end`; `billingController.js` expone checkout con validación de plan/Premium previo y `POST /api/billing/portal`; `initDatabase.js` agrega `provider_customer_id` y precio/moneda Premium configurables; `PremiumModal.jsx` habilitado para checkout/portal y `useEntitlements` con refresh. Flags siguen apagados por defecto (`BILLING_ENABLED=false`, `ADS_ENABLED=false`). Tests backend 58/58 (nuevos `billingProvider.test.js`: firma, estados, configuración faltante, webhook y activación Premium); frontend 8/8 y build OK.
+- **Integración real de pagos con Stripe (2026-12-24)**: `billingProvider.js` crea Checkout Sessions y sesiones del Customer Portal, valida la firma `stripe-signature` del webhook con raw body y procesa eventos de forma idempotente (`billing_events`), actualizando `subscriptions` con `provider_customer_id` y `current_period_end`; `billingController.js` expone checkout con validación de plan/Premium previo, `POST /api/billing/portal` e informa `billingConfigured`; `initDatabase.js` agrega `provider_customer_id` y precio/moneda Premium configurables; `PremiumModal.jsx` permite seleccionar Premium, iniciar checkout/portal y muestra si falta configuración del servidor, y `useEntitlements` tiene refresh; Dashboard procesa el retorno `?billing=success|cancel|portal`. Flags siguen apagados por defecto (`BILLING_ENABLED=false`, `ADS_ENABLED=false`). Tests backend 58/58 en ese commit (luego 62/62 con notificaciones); frontend 8/8 en ese commit (luego 9/9) y build OK.
+- **Notificaciones sociales (2026-12-24)**: tabla `notifications`; servicio `notificationService.js` persiste notificaciones y dispara Web Push genérico (`sendPushToUser`, con fallback sin VAPID); al enviar solicitud se notifica al destinatario (`friend_request`) y al aceptarla se notifica al solicitante (`friend_accepted`, incluso en aceptación automática de solicitud inversa); endpoints `GET /api/notifications`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`; `NotificationBell` en Navbar con contador, polling, marcar todas y click que abre Amigos; `?social=friends` abre la sección social. Tests backend 62/62 y frontend 9/9; build OK.
 
 ### Pendiente
 
 - **Fase 6 (deploy y prueba E2E en producción)**:
   - ~~Hacer redeploy manual en Render~~ (hecho: el backend pasó a `1263804a`; verificar el próximo deploy con funciones sociales).
-  - Verificar en `/health` el commit nuevo y que la DB creó las tablas nuevas (`anime_ratings`, `streaming_services`, `anime_streaming`, `user_profiles`, `user_stats`, `xp_events`, `achievements`, `user_achievements`, `plans`, `subscriptions`, `billing_events`, `friendships`, `clubs`, `club_members`).
-  - Probar en producción: registro/login/logout/Google/reset/verificación de email; CRUD de animes, **Mover a Por Ver**, **Ver detalle del anime**; importar JSON/TSV; calendario y push real; ratings de temporada/episodio y streaming con deep links; perfil/XP/logros/privacidad; amigos y clubes; Premium deshabilitado/checkout 503 o checkout Stripe real si se configura sandbox; PWA/offline shell/aviso de actualización; música; contador de capítulos en móvil.
+  - Verificar en `/health` el commit nuevo y que la DB creó las tablas nuevas (`anime_ratings`, `streaming_services`, `anime_streaming`, `user_profiles`, `user_stats`, `xp_events`, `achievements`, `user_achievements`, `plans`, `subscriptions`, `billing_events`, `friendships`, `clubs`, `club_members`, `notifications`).
+  - Probar en producción: registro/login/logout/Google/reset/verificación de email; CRUD de animes, **Mover a Por Ver**, **Ver detalle del anime**; importar JSON/TSV; calendario y push real; ratings de temporada/episodio y streaming con deep links; perfil/XP/logros/privacidad; amigos y clubes con notificaciones de solicitud/aceptación; Premium deshabilitado/checkout 503 o checkout Stripe real si se configura sandbox; PWA/offline shell/aviso de actualización; música; contador de capítulos en móvil.
   - Revisar logs de Render durante las pruebas.
 - **Pendientes opcionales / fuera de alcance actual**:
   - Tests de integración con MySQL/TiDB de prueba (no hay DB local en el entorno).
@@ -63,8 +64,9 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 | Nueva | Perfiles, XP, niveles, logros y privacidad | Hecho (`86fea93a`) |
 | Nueva | Entitlements Premium/ads con flags apagados | Hecho (`86fea93a`) |
 | Nueva | Integración Stripe (checkout, portal, webhook firmado, UI Premium) | Hecho (2026-12-24; flags apagados por defecto; falta commit/deploy y prueba sandbox) |
-| Deploy | Backend Render actualizado (redeploy manual) y E2E de producción | Backend en `1263804a`; faltan rutas sociales/Stripe del último `main` y verificar tablas nuevas/E2E |
+| Deploy | Backend Render actualizado y E2E de producción | Render en `e57030fc`; falta redeploy con notificaciones, configurar Stripe y E2E |
 | Nueva | Amigos, solicitudes y clubes (crear/unirse/miembros) | Hecho (funciones sociales) |
+| Nueva | Notificaciones de solicitud/aceptación (campanita + push) | Hecho (2026-12-24; falta commit/deploy) |
 
 ## Inventario de funcionalidades
 
@@ -720,6 +722,7 @@ Nota: se implementó el modelo, la UI con entitlements/planes seed y la integrac
 - `frontend/src/hooks/useEntitlements.js` (nuevo): estado Premium/ads centralizado.
 - `frontend/public/sw-anime.js`: `notificationclick` con deep link sanitizado al servicio.
 - `frontend/src/components/NotificationButton.jsx`: notificaciones in-app con mismo destino que push.
+- `frontend/src/components/NotificationBell.jsx`: campanita de notificaciones sociales, polling y contador de no leídas.
 - `frontend/src/components/StreamingSourceSelector.jsx` (nuevo): elegir servicio/URL por anime.
 - Migraciones DDL nuevas para tablas de ratings, perfiles/XP, streaming y billing; actualizar `README.md` y variables de entorno del proveedor de pagos/Storage.
 
@@ -742,7 +745,7 @@ Verificación manual mínima:
 
 - No probar cambios de auth/borrado de cuenta directamente contra datos de producción; usar una cuenta de prueba.
 - Antes de cambiar la DB o migrar esquema, hacer backup.
-- Los últimos cambios del frontend ya están en GitHub Pages; el backend de Render sigue en `1263804a` hasta hacer redeploy manual del último `main` o reconectar el auto-deploy (necesario para rutas sociales y Stripe).
+- El backend de Render ya tomó `e57030fc`; verificar el deploy del commit con notificaciones y configurar Stripe en Render para habilitar cobros.
 - El build local falló con el script `npm run build` por permisos de `node_modules/.bin/react-scripts`; usar el comando con `node` directo o reinstalar dependencias. En CI el workflow hace `rm -rf node_modules && npm install`, por lo que no debería repetirse.
 - Se eligió la **Opción A** para legacy (verificación de email en Firebase); no se requieren custom tokens de Firebase Admin para ese flujo.
 - Las nuevas funciones ya crean/verifican tablas al iniciar; antes de desplegar en producción hacer backup de DB y confirmar que se aplicaron las migraciones aditivas. Para monetización futura se requiere sandbox del proveedor de pagos; para avatares con archivos, configurar Storage.

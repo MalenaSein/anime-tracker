@@ -1,6 +1,21 @@
 const db = require('../config/database');
 const { isNonEmptyString, toInteger } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
+const notificationService = require('../services/notificationService');
+
+const SOCIAL_LINK = '?social=friends';
+
+function actorUsername(req) {
+  return req.user?.username || 'Un usuario';
+}
+
+async function notifySafely(input, context) {
+  try {
+    await notificationService.notifyUser(input);
+  } catch (error) {
+    console.warn(`⚠️ No se pudo crear la notificación (${context}):`, error.message);
+  }
+}
 
 function parseId(value) {
   return toInteger(value);
@@ -169,6 +184,14 @@ exports.sendFriendRequest = async (req, res) => {
         `UPDATE friendships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
         [row.id]
       );
+      await notifySafely({
+        userId: row.requester_id,
+        actorId: userId,
+        type: 'friend_accepted',
+        title: 'Solicitud de amistad aceptada',
+        body: `${actorUsername(req)} aceptó tu solicitud de amistad`,
+        link: SOCIAL_LINK
+      }, 'aceptar solicitud inversa');
       return res.json({ status: 'accepted', message: `Ahora son amigos con ${target.username}` });
     }
 
@@ -176,6 +199,14 @@ exports.sendFriendRequest = async (req, res) => {
       `INSERT INTO friendships (requester_id, addressee_id, status) VALUES (?, ?, 'pending')`,
       [userId, target.id]
     );
+    await notifySafely({
+      userId: target.id,
+      actorId: userId,
+      type: 'friend_request',
+      title: 'Nueva solicitud de amistad',
+      body: `${actorUsername(req)} te envió una solicitud de amistad`,
+      link: SOCIAL_LINK
+    }, 'enviar solicitud');
     res.status(201).json({ status: 'pending', message: 'Solicitud enviada' });
   } catch (error) {
     console.error('❌ Error enviando solicitud de amistad:', error);
@@ -196,7 +227,7 @@ exports.respondFriendRequest = async (req, res) => {
     }
 
     const [rows] = await db.query(
-      `SELECT id, status FROM friendships WHERE id = ? AND addressee_id = ?`,
+      `SELECT id, status, requester_id FROM friendships WHERE id = ? AND addressee_id = ?`,
       [requestId, userId]
     );
     if (rows.length === 0) {
@@ -211,6 +242,14 @@ exports.respondFriendRequest = async (req, res) => {
         `UPDATE friendships SET status = 'accepted', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
         [requestId]
       );
+      await notifySafely({
+        userId: rows[0].requester_id,
+        actorId: userId,
+        type: 'friend_accepted',
+        title: 'Solicitud de amistad aceptada',
+        body: `${actorUsername(req)} aceptó tu solicitud de amistad`,
+        link: SOCIAL_LINK
+      }, 'aceptar solicitud');
       return res.json({ status: 'accepted' });
     }
 

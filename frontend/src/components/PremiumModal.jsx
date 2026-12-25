@@ -14,6 +14,8 @@ const PremiumModal = ({ onClose }) => {
   const { entitlements, refresh } = useEntitlements();
   const [plans, setPlans] = useState([]);
   const [billingEnabled, setBillingEnabled] = useState(false);
+  const [billingConfigured, setBillingConfigured] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState('premium');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [processing, setProcessing] = useState('');
@@ -25,6 +27,7 @@ const PremiumModal = ({ onClose }) => {
         if (cancelled) return;
         setPlans(data.plans || []);
         setBillingEnabled(data.billingEnabled === true);
+        setBillingConfigured(data.billingConfigured === true);
       })
       .catch((err) => {
         if (!cancelled) setError(err.message || 'No se pudieron cargar los planes');
@@ -35,11 +38,22 @@ const PremiumModal = ({ onClose }) => {
     return () => { cancelled = true; };
   }, []);
 
+  const checkoutReady = billingEnabled && billingConfigured;
+  const disabledReason = !billingEnabled
+    ? 'Los pagos todavía no están habilitados en el servidor. Activá BILLING_ENABLED=true y configurá Stripe en Render.'
+    : !billingConfigured
+      ? 'La configuración de Stripe está incompleta en el servidor (faltan variables STRIPE_*).'
+      : '';
+
   const handleCheckout = async () => {
     setError('');
+    if (!checkoutReady) {
+      setError(disabledReason);
+      return;
+    }
     setProcessing('checkout');
     try {
-      const session = await billingAPI.checkout('premium');
+      const session = await billingAPI.checkout(selectedPlan);
       if (session?.url) {
         window.location.href = session.url;
       } else {
@@ -50,6 +64,16 @@ const PremiumModal = ({ onClose }) => {
     } finally {
       setProcessing('');
     }
+  };
+
+  const handleSelectPlan = (plan) => {
+    if (plan.code !== 'premium' || entitlements.premium) return;
+    setSelectedPlan(plan.code);
+    if (!checkoutReady) {
+      setError(disabledReason);
+      return;
+    }
+    handleCheckout();
   };
 
   const handlePortal = async () => {
@@ -115,22 +139,44 @@ const PremiumModal = ({ onClose }) => {
         <div style={{ color: 'var(--text-subtle)', fontSize: '0.85rem' }}>Cargando planes...</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1rem' }}>
-          {plans.map((plan) => (
-            <div key={plan.code} style={{
-              border: '1px solid var(--border)', borderRadius: '0.75rem',
-              padding: '0.75rem', background: 'var(--surface)'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-                <strong style={{ color: 'var(--text-strong)' }}>{plan.nombre}</strong>
-                <span style={{ color: 'var(--text-subtle)', fontSize: '0.82rem' }}>{formatPrice(plan)}</span>
-              </div>
-              {plan.descripcion && (
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-subtle)', marginTop: '0.2rem' }}>
-                  {plan.descripcion}
+          {plans.map((plan) => {
+            const selectable = plan.code === 'premium' && !entitlements.premium;
+            const isSelected = selectable && selectedPlan === plan.code;
+            return (
+              <button
+                key={plan.code}
+                type="button"
+                onClick={() => handleSelectPlan(plan)}
+                disabled={!selectable}
+                aria-pressed={isSelected}
+                style={{
+                  border: `1px solid ${isSelected ? 'var(--primary)' : 'var(--border)'}`,
+                  borderRadius: '0.75rem',
+                  padding: '0.75rem',
+                  background: isSelected ? 'var(--primary-soft)' : 'var(--surface)',
+                  color: 'inherit',
+                  textAlign: 'left',
+                  cursor: selectable ? 'pointer' : 'default',
+                  width: '100%'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                  <strong style={{ color: 'var(--text-strong)' }}>{plan.nombre}</strong>
+                  <span style={{ color: 'var(--text-subtle)', fontSize: '0.82rem' }}>{formatPrice(plan)}</span>
                 </div>
-              )}
-            </div>
-          ))}
+                {plan.descripcion && (
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-subtle)', marginTop: '0.2rem' }}>
+                    {plan.descripcion}
+                  </div>
+                )}
+                {isSelected && (
+                  <div style={{ fontSize: '0.7rem', color: 'var(--primary)', fontWeight: 600, marginTop: '0.35rem' }}>
+                    Plan seleccionado
+                  </div>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -186,15 +232,17 @@ const PremiumModal = ({ onClose }) => {
           }}
         >
           {processing === 'checkout' && <Loader2 size={16} />}
-          {billingEnabled
+          {checkoutReady
             ? `Suscribirme${premiumPlan && premiumPlan.precio_centavos ? ` · ${formatPrice(premiumPlan)}` : ''}`
-            : 'Pagos próximamente'}
+            : billingEnabled
+              ? 'Pagos no configurados'
+              : 'Pagos próximamente'}
         </button>
       )}
-      <p style={{ fontSize: '0.75rem', color: 'var(--text-subtle)', margin: '0.5rem 0 0', textAlign: 'center' }}>
-        {billingEnabled
+      <p style={{ fontSize: '0.75rem', color: checkoutReady ? 'var(--text-subtle)' : 'var(--danger-text)', margin: '0.5rem 0 0', textAlign: 'center' }}>
+        {checkoutReady
           ? 'El pago se procesa de forma segura con Stripe. Podés cancelar desde el portal de suscripción.'
-          : 'Los pagos están deshabilitados por ahora. Las funciones básicas siguen siendo gratis.'}
+          : disabledReason || 'Los pagos están deshabilitados por ahora. Las funciones básicas siguen siendo gratis.'}
       </p>
     </>
   );

@@ -20,7 +20,11 @@ exports.getPlans = async (req, res) => {
        WHERE activo = TRUE
        ORDER BY FIELD(code, 'free', 'premium')`
     );
-    res.json({ billingEnabled: isBillingEnabled(), plans });
+    res.json({
+      billingEnabled: isBillingEnabled(),
+      billingConfigured: billingProvider.isBillingConfigured(),
+      plans
+    });
   } catch (error) {
     console.error('❌ Error obteniendo planes:', error);
     return sendDbErrorOr500(res, error);

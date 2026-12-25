@@ -130,9 +130,11 @@ La integración de pagos usa **Stripe Billing** (Checkout + Customer Portal + we
 
 1. Crear un precio recurrente en Stripe y copiar su ID a `STRIPE_PRICE_PREMIUM`.
 2. Definir `BILLING_ENABLED=true`, `BILLING_PROVIDER=stripe`, `STRIPE_SECRET_KEY`,
-   `STRIPE_WEBHOOK_SECRET` y `PUBLIC_APP_URL` (por ejemplo
-   `https://anime-tracker-yape.onrender.com` para la API o la URL pública usada para volver).
+   `STRIPE_WEBHOOK_SECRET` y `PUBLIC_APP_URL` (la URL pública del **frontend**, por ejemplo
+   `https://malenasein.github.io/anime-tracker/`, usada para volver tras Checkout/Portal).
    Opcionalmente `PREMIUM_PRICE_CENTAVOS` y `PREMIUM_CURRENCY` para el precio visible.
+   `GET /api/billing/plans` informa `billingEnabled` y `billingConfigured` para que la UI
+   muestre si faltan variables o si los pagos están apagados.
 3. En Stripe Dashboard, registrar el webhook `https://TU-BACKEND/api/billing/webhook`
    con los eventos `checkout.session.completed`, `customer.subscription.created`,
    `customer.subscription.updated`, `customer.subscription.deleted` e
@@ -150,10 +152,11 @@ En **Amigos y clubes** (ícono de comunidad en la barra superior o desde el men�
 
 - Buscar usuarios por nombre, enviar solicitudes de amistad, aceptar/rechazar solicitudes y eliminar amigos.
 - Crear clubes con nombre y descripción, buscar clubes, unirse, salir y ver sus miembros; el dueño puede eliminar el club.
+- Recibir notificaciones: al enviar una solicitud, la otra persona recibe una notificación (push si activó notificaciones y también en la campanita de la app); al aceptarla, quien la envió recibe “<usuario> aceptó tu solicitud de amistad”. Al tocarla se abre **Amigos y clubes**.
 
-Endpoints: `/api/social/users`, `/api/social/friends` (y `/request`, `/respond`, `/:friendId`) y
-`/api/clubs` (`/:id/join`, `/:id/leave`, `/:id`). Las tablas `friendships`, `clubs` y `club_members`
-se crean automáticamente al iniciar el backend.
+Endpoints: `/api/social/users`, `/api/social/friends` (y `/request`, `/respond`, `/:friendId`),
+`/api/clubs` (`/:id/join`, `/:id/leave`, `/:id`) y `/api/notifications` (`/:id/read`, `/read-all`).
+Las tablas `friendships`, `clubs`, `club_members` y `notifications` se crean automáticamente al iniciar el backend.
 
 ## Cuentas legacy
 

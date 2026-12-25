@@ -18,7 +18,9 @@ const db = require('../config/database');
 // VAPID_PRIVATE_KEY=...
 // VAPID_EMAIL=mailto:tu@email.com
 
-if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
+const pushConfigured = Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+
+if (!pushConfigured) {
   console.warn('⚠️ VAPID keys no configuradas. Las notificaciones push no funcionarán.');
   console.warn('   Ejecuta: npx web-push generate-vapid-keys');
 } else {
@@ -60,6 +62,79 @@ const saveSubscription = async (userId, subscription) => {
   }
 };
 
+async function sendPayloadToSubscriptions(subscriptions, payload, label) {
+  let successCount = 0;
+  let errorCount = 0;
+
+  for (const sub of subscriptions) {
+    try {
+      const pushSubscription = {
+        endpoint: sub.endpoint,
+        keys: {
+          p256dh: sub.p256dh,
+          auth: sub.auth
+        }
+      };
+
+      await webpush.sendNotification(pushSubscription, payload);
+      successCount++;
+      console.log(`✅ Notificación enviada: ${label}`);
+
+    } catch (error) {
+      errorCount++;
+      console.error('❌ Error enviando notificación:', error.message);
+
+      // Si la suscripción expiró, eliminarla
+      if (error.statusCode === 410 || error.statusCode === 404) {
+        await db.query('DELETE FROM push_subscriptions WHERE id = ?', [sub.id]);
+        console.log('🗑️ Suscripción expirada eliminada');
+      }
+    }
+  }
+
+  console.log(`📊 Notificaciones: ${successCount} enviadas, ${errorCount} fallidas`);
+  return successCount > 0;
+}
+
+// ============================================
+// ENVIAR NOTIFICACIÓN GENÉRICA A UN USUARIO
+// ============================================
+const sendPushToUser = async (userId, notification = {}) => {
+  try {
+    if (!pushConfigured) return false;
+
+    const [subscriptions] = await db.query(
+      'SELECT * FROM push_subscriptions WHERE user_id = ?',
+      [userId]
+    );
+
+    if (subscriptions.length === 0) {
+      console.log('⚠️ Usuario no tiene suscripciones push:', userId);
+      return false;
+    }
+
+    const payload = JSON.stringify({
+      title: notification.title || '🔔 Anime Tracker',
+      body: notification.body || '',
+      tag: notification.tag || `anime-tracker-${Date.now()}`,
+      data: {
+        ...(notification.data || {}),
+        targetUrl: notification.targetUrl || null,
+        fallbackUrl: notification.fallbackUrl || notification.targetUrl || null
+      },
+      actions: notification.actions || [
+        { action: 'open', title: 'Ver' },
+        { action: 'dismiss', title: 'Cerrar' }
+      ]
+    });
+
+    return await sendPayloadToSubscriptions(subscriptions, payload, notification.title || 'general');
+  } catch (error) {
+    console.error('❌ Error en sendPushToUser:', error.message);
+    return false;
+  }
+};
+
 // ============================================
 // ENVIAR NOTIFICACIÓN DE EPISODIO
 // ============================================
@@ -76,20 +151,10 @@ const sendEpisodeNotification = async (userEmail, animeName, episodeTime, meta =
       return false;
     }
 
-    const [subscriptions] = await db.query(
-      'SELECT * FROM push_subscriptions WHERE user_id = ?',
-      [user[0].id]
-    );
-
-    if (subscriptions.length === 0) {
-      console.log('⚠️ Usuario no tiene suscripciones push:', userEmail);
-      return false;
-    }
-
     // Payload de la notificación.
     // No enviamos icon/badge porque el Service Worker ya los resuelve
     // usando el base path correcto del deploy.
-    const payload = JSON.stringify({
+    return await sendPushToUser(user[0].id, {
       title: '🎬 Nuevo episodio!',
       body: `${animeName} - ${episodeTime}`,
       tag: `anime-${animeName}`,
@@ -97,48 +162,15 @@ const sendEpisodeNotification = async (userEmail, animeName, episodeTime, meta =
         anime: animeName,
         time: episodeTime,
         animeId: meta.animeId || null,
-        service: meta.service || null,
-        targetUrl: meta.targetUrl || null,
-        fallbackUrl: meta.fallbackUrl || null
+        service: meta.service || null
       },
+      targetUrl: meta.targetUrl || null,
+      fallbackUrl: meta.fallbackUrl || null,
       actions: [
         { action: 'open', title: meta.service ? `Ver en ${meta.service}` : 'Ver ahora' },
         { action: 'dismiss', title: 'Cerrar' }
       ]
     });
-
-    // Enviar a todas las suscripciones del usuario
-    let successCount = 0;
-    let errorCount = 0;
-
-    for (const sub of subscriptions) {
-      try {
-        const pushSubscription = {
-          endpoint: sub.endpoint,
-          keys: {
-            p256dh: sub.p256dh,
-            auth: sub.auth
-          }
-        };
-
-        await webpush.sendNotification(pushSubscription, payload);
-        successCount++;
-        console.log(`✅ Notificación enviada: ${animeName}`);
-
-      } catch (error) {
-        errorCount++;
-        console.error('❌ Error enviando notificación:', error.message);
-
-        // Si la suscripción expiró, eliminarla
-        if (error.statusCode === 410 || error.statusCode === 404) {
-          await db.query('DELETE FROM push_subscriptions WHERE id = ?', [sub.id]);
-          console.log('🗑️ Suscripción expirada eliminada');
-        }
-      }
-    }
-
-    console.log(`📊 Notificaciones: ${successCount} enviadas, ${errorCount} fallidas`);
-    return successCount > 0;
 
   } catch (error) {
     console.error('❌ Error en sendEpisodeNotification:', error);
@@ -148,5 +180,6 @@ const sendEpisodeNotification = async (userEmail, animeName, episodeTime, meta =
 
 module.exports = {
   sendEpisodeNotification,
+  sendPushToUser,
   saveSubscription
 };
