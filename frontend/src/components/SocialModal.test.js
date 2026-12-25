@@ -172,6 +172,8 @@ test('SocialModal permite unirse a un club', async () => {
 });
 
 test('SocialModal muestra publicaciones y chat del club para miembros', async () => {
+  const scrollSpy = jest.fn();
+  Element.prototype.scrollIntoView = scrollSpy;
   mount(<SocialModal show user={{ username: 'ana', dbId: 1 }} onClose={jest.fn()} />);
   await flush();
 
@@ -187,6 +189,7 @@ test('SocialModal muestra publicaciones y chat del club para miembros', async ()
   await flush();
 
   expect(clubAPI.get).toHaveBeenCalledWith(10);
+  expect(scrollSpy).toHaveBeenCalled();
   expect(clubAPI.getPosts).toHaveBeenCalledWith(10);
   expect(clubAPI.getMessages).toHaveBeenCalledWith(10);
   expect(container.textContent).toContain('Publicación de bienvenida');
@@ -217,4 +220,5 @@ test('SocialModal muestra publicaciones y chat del club para miembros', async ()
 
   expect(clubAPI.createMessage).toHaveBeenCalledWith(10, 'Hola a todos');
   expect(container.textContent).toContain('Hola a todos');
+  delete Element.prototype.scrollIntoView;
 });

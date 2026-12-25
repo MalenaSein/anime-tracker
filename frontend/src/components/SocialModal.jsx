@@ -56,6 +56,7 @@ const SocialModal = ({ show, onClose, user, initialTab = 'friends' }) => {
   const [sendingMessage, setSendingMessage] = useState(false);
   const [loadingFeed, setLoadingFeed] = useState(false);
   const chatEndRef = useRef(null);
+  const clubDetailRef = useRef(null);
   const [busyKey, setBusyKey] = useState('');
 
   const flash = (text) => {
@@ -136,6 +137,12 @@ const SocialModal = ({ show, onClose, user, initialTab = 'friends' }) => {
       chatEndRef.current?.scrollIntoView?.({ block: 'nearest' });
     }
   }, [clubMessages.length, clubTab, show]);
+
+  useEffect(() => {
+    if (show && selectedClub?.id) {
+      clubDetailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [show, selectedClub?.id]);
 
   if (!show) return null;
 
@@ -708,7 +715,11 @@ const SocialModal = ({ show, onClose, user, initialTab = 'friends' }) => {
               </section>
 
               {selectedClub && (
-                <section className="social-section social-club-detail" aria-label="Detalle del club">
+                <section
+                  ref={clubDetailRef}
+                  className="social-section social-club-detail"
+                  aria-label="Detalle del club"
+                >
                   <div className="social-club-detail-head">
                     <h4>{selectedClub.name}</h4>
                     <button
