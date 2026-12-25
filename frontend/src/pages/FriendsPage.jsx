@@ -370,7 +370,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   return (
     <div className="friends-page">
       <div className="friends-head">
-        <span className="wa-app-title">Anime Tracker</span>
         <div className="wa-tabs">
           <button
             type="button"
@@ -389,11 +388,32 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
             Clubes
           </button>
         </div>
-        {activeTab === 'clubes' && (
-          <button type="button" className="wa-new-club" onClick={() => setCreatingClub(true)}>
-            <Plus size={18} /> Nuevo club
-          </button>
-        )}
+        <div className="wa-head-right">
+          <div className="wa-search">
+            <Search size={16} />
+            <input
+              type="text"
+              value={activeTab === 'amigos' ? userQuery : clubQuery}
+              onChange={(event) => {
+                if (activeTab === 'amigos') setUserQuery(event.target.value);
+                else setClubQuery(event.target.value);
+              }}
+              placeholder={activeTab === 'amigos' ? 'Buscar usuarios' : 'Buscar clubes'}
+              className="wa-search-input"
+            />
+            <button type="button" className="wa-search-clear" onClick={() => {
+              if (activeTab === 'amigos') setUserQuery('');
+              else setClubQuery('');
+            }}>
+              <X size={16} />
+            </button>
+          </div>
+          {activeTab === 'clubes' && (
+            <button type="button" className="wa-new-club" onClick={() => setCreatingClub(true)}>
+              <Plus size={18} /> Nuevo club
+            </button>
+          )}
+        </div>
       </div>
 
       {creatingClub && (
@@ -437,50 +457,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
           </div>
         ) : activeTab === 'amigos' ? (
           <>
-            <section className="wa-section">
-              <h4><Search size={16} /> Buscar personas</h4>
-              <form className="social-inline-form" onSubmit={handleSearchUsers}>
-                <input
-                  type="text"
-                  value={userQuery}
-                  onChange={(event) => setUserQuery(event.target.value)}
-                  className="anime-details-input"
-                  placeholder="Buscar usuarios"
-                  aria-label="Buscar usuarios"
-                />
-                <button type="submit" className="btn-details-primary" disabled={searchingUsers}>
-                  <Search size={14} /> {searchingUsers ? 'Buscando...' : 'Buscar'}
-                </button>
-              </form>
-              {userResults.length > 0 && (
-                <ul className="social-list wa-search-results">
-                  {userResults.map((result) => (
-                    <li key={result.id} className="social-item wa-user-item">
-                      <div className="social-user">
-                        <Avatar url={result.avatar_url} alt={result.username} />
-                        <span>{result.username}</span>
-                      </div>
-                      <div className="social-actions">
-                        {result.friendship === 'none' && (
-                          <button
-                            type="button"
-                            className="btn-details-primary"
-                            onClick={() => handleAddFriend(result)}
-                            disabled={busyKey === `user-${result.id}`}
-                          >
-                            <UserPlus size={14} /> Agregar
-                          </button>
-                        )}
-                        {result.friendship === 'outgoing' && <span className="social-note">Enviada</span>}
-                        {result.friendship === 'incoming' && <span className="social-note">Solicitud</span>}
-                        {result.friendship === 'friends' && <span className="social-note">Amigos</span>}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
             {friendsData.incoming.length > 0 && (
               <section className="wa-section">
                 <h4><UserPlus size={16} /> Solicitudes recibidas</h4>
@@ -531,25 +507,15 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                         onClick={() => setChatFriend(friend)}
                       >
                         <div className="wa-friend-left">
-                          <Avatar url={friend.avatar_url} alt={friend.username} size={48} />
+                          <Avatar url={friend.avatar_url} alt={friend.username} size={44} />
                           <div className="wa-friend-info">
                             <div className="wa-friend-name">{friend.username}</div>
-                            <div className="wa-finder-preview">
-                              {lastMsg && lastMsg.content ? lastMsg.content : 'Sin mensajes aún'}
-                              {unread > 0 && ` (${unread} nuevos)`}
-                            </div>
-                          </div>
-                          <div className="wa-friend-meta">
-                            <div className="wa-friend-time">{formatTime(lastMsg?.updated_at || lastMsg?.created_at)}</div>
-                            {unread > 0 && (
-                              <span className="wa-unread-badge">{unread}</span>
-                            )}
+                            {unread > 0 && <span className="wa-unread-badge">{unread}</span>}
                           </div>
                         </div>
                         <div className="wa-friend-actions">
                           <button type="button" className="wa-action-btn" title="Menú" onClick={(e) => {
                             e.stopPropagation();
-                            // Opciones: silenciar, eliminar, ver perfil, ver anime juntos
                             const action = window.prompt(
                               `Opciones con ${friend.username}:\n1. Ver perfil\n2. Ver anime juntos\n3. Eliminar amigo\n\nEscribí el número de la opción:`
                             );
@@ -595,23 +561,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
         ) : (
           <>
             <section className="wa-section">
-              <h4><MessageSquare size={16} /> Buscar clubes</h4>
-              <form className="social-inline-form" onSubmit={handleSearchClubs}>
-                <input
-                  type="text"
-                  value={clubQuery}
-                  onChange={(event) => setClubQuery(event.target.value)}
-                  className="anime-details-input"
-                  placeholder="Buscar clubes"
-                  aria-label="Buscar clubes"
-                />
-                <button type="submit" className="btn-details-primary" disabled={searchingClubs}>
-                  <Search size={14} /> {searchingClubs ? 'Buscando...' : 'Buscar'}
-                </button>
-              </form>
-            </section>
-
-            <section className="wa-section">
               <h4><Users size={16} /> Clubes ({clubs.length})</h4>
               {clubs.length === 0 ? (
                 <p className="anime-details-empty">No hay clubes. Creá uno o buscá uno por su nombre.</p>
@@ -624,19 +573,12 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                       onClick={() => openClubPosts(club)}
                     >
                       <div className="wa-club-left">
-                        <ClubAvatar name={club.name} url={club.avatar_url} size={48} />
+                        <ClubAvatar name={club.name} url={club.avatar_url} size={44} />
                         <div className="wa-club-info">
                           <div className="wa-club-name">{club.name}</div>
                           <div className="wa-club-preview">
                             {club.description ? club.description : `${club.member_count || 0} miembros`}
                           </div>
-                        </div>
-                        <div className="wa-club-meta">
-                          {club.joined ? (
-                            <span className="wa-club-joined-badge">Únido</span>
-                          ) : (
-                            <span className="wa-club-time">{club.member_count || 0} miembros</span>
-                          )}
                         </div>
                       </div>
                       <div className="wa-club-actions">
