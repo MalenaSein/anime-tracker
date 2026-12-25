@@ -246,21 +246,22 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 
 > **Nota:** varios de estos ítems ya se resolvieron: Fase A → editar `por_ver` (11) y finalizar sin calificar (12); Fase B → edición de horarios (3), géneros (1), perfil público (4), búsqueda de clubes (5), stats/logros (6, 7), paginación (13), columnas legacy (2) y validación de `markRead` (15); Fase C/D → suscripciones push reasignables (14).
 
-1. **Géneros de anime sin persistir** — La columna `animes.generos` se crea/migra (`backend/initDatabase.js:118,144-150`) y se muestra en la ficha (`frontend/src/components/AnimeDetailsModal.jsx:274-275`), pero **ningún** controlador la escribe (`createAnime`/`updateAnime`/import no la incluyen) ni se captura desde AniList. Siempre queda vacía.
-2. **Recuperación de contraseña legacy sin implementar** — Se crean/migran `recovery_pin`, `reset_token`, `reset_token_expiry` (`backend/initDatabase.js:50-52,69-79`), pero no existe ningún endpoint ni controlador que las use. El reset real va por Firebase.
-3. **Edición de horarios incompleta** — `PUT /api/schedules/:id` solo permite `notification_enabled` (`backend/controllers/scheduleController.js:103-141`). No se puede cambiar día, hora o anime sin borrar y recrear (el README lo admite).
-4. ~~**Perfil público sin UI**~~ ✅ **Resuelto:** `PublicProfileModal` se consume desde `FriendsPage` (menú de opciones de cada amigo: ver perfil), `SocialModal` (botón Perfil en resultados de búsqueda y solicitudes recibidas) y `ClubsPage` (dueño del club). El menú de opciones de amigos dejó de usar `window.prompt` y ahora es un dropdown real con botones: Ver perfil, Ver anime juntos, Eliminar amigo (`frontend/src/pages/FriendsPage.jsx`).
-5. **Búsqueda de clubes server-side sin usar** — El backend implementa `?q=` (`backend/controllers/socialController.js:396-402`) y `clubAPI.getAll(q)` (`frontend/src/services/api.js:279`), pero `ClubsPage` filtra en el cliente (`frontend/src/pages/ClubsPage.jsx:375-380`).
-6. **Estadísticas de usuario parciales** — `user_stats` solo guarda `total_xp` (`backend/initDatabase.js:316-328`). El diseño original pedía `episodes_watched`, `animes_completed`, `current_streak`, `longest_streak`.
-7. **Logros escasos** — Solo 5 logros seed (`backend/initDatabase.js:365-372`) y el evaluador solo cubre esos (`backend/services/xpService.js:84-113`). Faltan: 100 episodios vistos, 10 completados, 25 calificaciones, perfil completo, racha de 30 días.
+1. **Recuperación de contraseña legacy sin implementar** — Se crean/migran `recovery_pin`, `reset_token`, `reset_token_expiry` (`backend/initDatabase.js:50-52,69-79`), pero no existe ningún endpoint ni controlador que las use. El reset real va por Firebase.
+2. **Edición de horarios incompleta** — `PUT /api/schedules/:id` solo permite `notification_enabled` (`backend/controllers/scheduleController.js:103-141`). No se puede cambiar día, hora o anime sin borrar y recrear (el README lo admite).
+3. ~~**Géneros de anime sin persistir**~~ ✅ **Resuelto:** `createAnime`, `updateAnime` e `importAnimes` aceptan y guardan `generos`; el frontend los envía desde `AnimeCard` y `refresh-covers` los completa desde AniList/Jikan.
+4. ~~**Perfil público sin UI**~~ ✅ **Resuelto:** `PublicProfileModal` se consume desde `FriendsPage` (menú de opciones de cada amigo: ver perfil), `SocialModal` (botón Perfil en resultados de búsqueda y solicitudes recibidas) y `ClubsPage` (dueño del club).
+5. ~~**Búsqueda de clubes server-side sin usar**~~ ✅ **Resuelto:** `ClubsPage` llama a `clubAPI.getAll(clubQuery)` que pasa `q=` al backend (`GET /api/clubs?q=`).
+6. ~~**Estadísticas de usuario parciales**~~ ✅ **Resuelto:** `user_stats` ya guarda `episodes_watched`, `animes_completed`, `current_streak`, `longest_streak` vía `refreshDerivedStats`.
+7. ~~**Logros escasos**~~ ✅ **Resuelto:** Ya hay 10 logros seed (`first_completed`, `five_completed`, `ten_completed`, `first_rating`, `ratings_25`, `first_episode_rating`, `first_streaming`, `episodes_100`, `profile_complete`, `streak_30`) con evaluador en `xpService.js`.
 8. **Avatares sin subida de archivos** — ✅ (parcial, §1.4) hay subida a disco con borrado; falta apuntar `UPLOAD_DIR` a storage persistente en producción (Render disco).
 9. **Anuncios sin implementar** — ✅ (parcial, §1.4) hay campañas, consentimiento y límite de frecuencia; falta red publicitaria real y revisión legal.
 10. **Pagos sin validar en sandbox** — MP implementado y en uso; Stripe queda implementado pero **inactivo** (no acepta cuentas argentinas). Falta: prueba E2E en sandbox de MP, precios/trial/reembolsos definidos y **un método de pago internacional (MoR: Paddle/Lemon Squeezy)** para cobrar fuera de LatAm (§1.5).
 11. ~~**Editar animes en `por_ver` bloqueado (bug de UX)**~~ ✅ **Resuelto (Fase A):** `canEdit` incluye `por_ver` (`frontend/src/components/AnimeCard.jsx`).
 12. ~~**No se puede finalizar sin calificar**~~ ✅ **Resuelto (Fase A):** se permite completar con `calificacion: 0` ("Finalizar sin calificar").
-13. **Notificaciones sin paginación** — `LIMIT 30` fijo en la lista y `LIMIT 100` en clubes; no hay scroll infinito ni paginación.
+13. ~~**Notificaciones sin paginación**~~ ✅ **Resuelto:** `notificationController.list` usa paginación por cursor (`before`/`nextCursor`, límite 30).
 14. ~~**Suscripciones push reasignables**~~ ✅ **Resuelto (Fase D):** la unicidad pasó a `(user_id, endpoint)` y el upsert no reasigna `user_id`.
 15. **`markRead` no valida `affectedRows`** — Devuelve `{ok:true}` aunque la notificación no exista (`backend/controllers/notificationController.js:76-94`).
+16. ~~**Paginación en posts/mensajes de club**~~ ✅ **Resuelto:** `getClubPosts` y `getClubMessages` aceptan `limit`/`before` y devuelven `hasMore`/`nextCursor`; el frontend carga más publicaciones/mensajes con botón "Cargar más".
 
 ---
 
