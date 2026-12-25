@@ -9,8 +9,8 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 - Tests backend: 82/82 pasan (`npm --prefix backend test`).
 - Tests frontend: 10/10 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
 - Build frontend local actual: `main.c1fca7aa.js` y `main.6978c7df.css`.
-- Frontend en GitHub Pages: al último chequeo servía `main.a4298561.js` (chat/publicaciones de clubes + fix de scroll); falta publicar el build que quita `pausado`.
-- Backend en Render: `/health` respondió 200 con `db.ready: true` en el commit `5d8e0a19` (chat/publicaciones de clubes). Falta desplegar la eliminación de `pausado` y su migración a `abandonado`. Los cobros siguen apagados hasta configurar `BILLING_ENABLED=true` y credenciales de Mercado Pago (o Stripe con entidad no argentina).
+- Frontend en GitHub Pages: sirve `main.484f3e0d.js`, build que incluye la eliminación de `pausado`.
+- Backend en Render: `/health` respondió 200 con `db.ready: true` en el commit `5d8e0a19` (chat/publicaciones de clubes). Falta desplegar `1734356f` (eliminación de `pausado` y migración a `abandonado`). Los cobros siguen apagados hasta configurar `BILLING_ENABLED=true` y credenciales de Mercado Pago (o Stripe con entidad no argentina).
 - P0-4 (cuentas legacy): implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
 - Servidor backend: arranca aunque la DB falle, con reintentos cada 15 s (`DB_RETRY_MS`), `/ping` y `/health`.
 
@@ -69,11 +69,11 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 | Nueva | Entitlements Premium/ads con flags apagados | Hecho (`86fea93a`) |
 | Nueva | Integración Stripe (checkout, portal, webhook firmado, UI Premium) | Hecho (2026-12-24; Stripe opcional, no usable por empresas argentinas locales) |
 | Nueva | Integración Mercado Pago para Argentina (preapproval, webhook firmado, cancelación, UI) | Hecho (2026-12-25; flags apagados; falta configurar credenciales y prueba sandbox) |
-| Deploy | Backend Render actualizado y E2E de producción | Render en `5d8e0a19` al último chequeo; Pages en `main.a4298561.js`; falta deploy de la eliminación de `pausado`, configurar credenciales de pago y E2E completo |
+| Deploy | Backend Render actualizado y E2E de producción | Render en `5d8e0a19` al último chequeo; Pages en `main.484f3e0d.js`; falta deploy backend de `1734356f`, configurar credenciales de pago y E2E completo |
 | Nueva | Amigos, solicitudes y clubes (crear/unirse/miembros) | Hecho (funciones sociales) |
 | Nueva | Notificaciones de solicitud/aceptación (campanita + push) | Hecho (`cbada9ee`; verificar deploy) |
 | Nueva | Chat grupal y publicaciones de miembros en clubes (solo miembros, borrado autor/dueño) | Hecho y desplegado (`5d8e0a19`; tablas verificadas en producción) |
-| Nueva | Eliminar estado `pausado` (unificado con `abandonado`) | Hecho (2026-12-25; migración de DB, importación legacy y UI; falta deploy) |
+| Nueva | Eliminar estado `pausado` (unificado con `abandonado`) | Hecho (2026-12-25; migración de DB, importación legacy y UI; Pages desplegado, backend pendiente) |
 
 ## Inventario de funcionalidades
 
