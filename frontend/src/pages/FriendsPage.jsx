@@ -308,30 +308,31 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   return (
     <div className="friends-page">
       <div className="friends-head">
-        {activeTab === 'amigos' ? (
-          <>
-            <span className="wa-title">Amigos</span>
-            <div className="wa-search">
-              <Search size={16} />
-              <input
-                type="text"
-                value={userQuery}
-                onChange={(event) => setUserQuery(event.target.value)}
-                placeholder="Buscar personas"
-                className="wa-search-input"
-              />
-              <button type="button" className="wa-search-clear" onClick={() => setUserQuery('')}>
-                <X size={16} />
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <span className="wa-title">Clubes</span>
-            <button type="button" className="wa-new-club" onClick={() => setCreatingClub(true)}>
-              <Plus size={18} /> Nuevo club
+        <div className="wa-head-left">
+          <span className="wa-title">{activeTab === 'amigos' ? 'Amigos' : 'Clubes'}</span>
+          <div className="wa-tabs">
+            <button
+              type="button"
+              className={`nav-tab ${activeTab === 'amigos' ? 'nav-tab-active' : ''}`}
+              aria-pressed={activeTab === 'amigos'}
+              onClick={() => setActiveTab('amigos')}
+            >
+              Amigos
             </button>
-          </>
+            <button
+              type="button"
+              className={`nav-tab ${activeTab === 'clubes' ? 'nav-tab-active' : ''}`}
+              aria-pressed={activeTab === 'clubes'}
+              onClick={() => setActiveTab('clubes')}
+            >
+              Clubes
+            </button>
+          </div>
+        </div>
+        {activeTab === 'clubes' && (
+          <button type="button" className="wa-new-club" onClick={() => setCreatingClub(true)}>
+            <Plus size={18} /> Nuevo club
+          </button>
         )}
       </div>
 
