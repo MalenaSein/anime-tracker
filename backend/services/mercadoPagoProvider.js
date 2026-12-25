@@ -299,6 +299,53 @@ async function upsertSubscription(connection, preapproval) {
   );
 }
 
+function extractPreapprovalId(resource) {
+  if (!resource) return null;
+  return (
+    resource.preapproval_id
+    || resource.metadata?.preapproval_id
+    || resource.preapproval?.id
+    || resource.auto_recurring?.preapproval_id
+    || null
+  );
+}
+
+function extractExternalReference(resource) {
+  if (!resource) return null;
+  return resource.external_reference || resource.metadata?.external_reference || null;
+}
+
+// Busca la suscripción por external_reference (guardamos el id de usuario ahí)
+// cuando el pago no expone el preapproval_id. Devuelve el preapproval completo.
+async function findPreapprovalByExternalReference(config, externalReference) {
+  if (!externalReference) return null;
+  const search = await mpRequest(
+    config,
+    `/preapproval/search?external_reference=${encodeURIComponent(String(externalReference))}`
+  );
+  const results = Array.isArray(search?.results) ? search.results : [];
+  if (results.length === 0) return null;
+  const match = results.find((item) => item?.status === 'authorized') || results[0];
+  if (!match?.id) return null;
+  return mpRequest(config, `/preapproval/${encodeURIComponent(match.id)}`);
+}
+
+// Un evento `payment`/`merchant_order` corresponde al cobro de la suscripción:
+// se resuelve su preapproval (por campo directo o por external_reference) para
+// no perder la activación de Premium cuando Mercado Pago solo envía el pago.
+async function resolvePreapprovalForPayment(config, eventType, dataId) {
+  const resource = eventType === 'merchant_order'
+    ? await mpRequest(config, `/merchant_orders/${encodeURIComponent(dataId)}`)
+    : await mpRequest(config, `/v1/payments/${encodeURIComponent(dataId)}`);
+
+  const preapprovalId = extractPreapprovalId(resource);
+  if (preapprovalId) {
+    return mpRequest(config, `/preapproval/${encodeURIComponent(preapprovalId)}`);
+  }
+
+  return findPreapprovalByExternalReference(config, extractExternalReference(resource));
+}
+
 async function processWebhookEvent(connection, eventType, dataId, config) {
   if (eventType === 'subscription_preapproval' || eventType === 'preapproval') {
     const preapproval = await mpRequest(config, `/preapproval/${encodeURIComponent(dataId)}`);
@@ -319,9 +366,14 @@ async function processWebhookEvent(connection, eventType, dataId, config) {
   }
 
   if (eventType === 'payment' || eventType === 'merchant_order') {
-    // Pago único: la app solo vende Premium como suscripción, así que el evento
-    // queda registrado en billing_events para auditoría pero no cambia entitlements.
-    console.log(`ℹ️ Webhook de Mercado Pago "${eventType}" registrado (pago único no soportado)`);
+    const preapproval = await resolvePreapprovalForPayment(config, eventType, dataId);
+    if (preapproval) {
+      await upsertSubscription(connection, preapproval);
+      return;
+    }
+    // Pago sin suscripción asociada (pago único): queda registrado en
+    // billing_events para auditoría pero no cambia entitlements.
+    console.log(`ℹ️ Webhook de Mercado Pago "${eventType}" registrado (pago único sin suscripción)`);
     return;
   }
 }

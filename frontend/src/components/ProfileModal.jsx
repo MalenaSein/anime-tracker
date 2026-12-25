@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Trash2, Edit2, Eye, EyeOff, X, Sparkles, Trophy, Star, Save, Crown, Bell, CalendarDays, UserPlus, FileText, MessageSquare, Upload, Loader2 } from 'lucide-react';
+import { Trash2, Edit2, Eye, EyeOff, X, Sparkles, Trophy, Star, Save, Crown, Bell, CalendarDays, UserPlus, FileText, MessageSquare, Upload, Loader2, Sun, Moon } from 'lucide-react';
 import { authAPI, profileAPI, animeAPI, notificationAPI } from '../services/api';
 import PremiumModal from './PremiumModal';
+import NotificationButton from './NotificationButton';
+import { useTheme } from '../hooks/useTheme';
 
 const NOTIFICATION_OPTIONS = [
   {
@@ -59,6 +61,7 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const closeTimerRef = useRef(null);
   const fileInputRef = useRef(null);
+  const { theme, setTheme } = useTheme();
 
   useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
 
@@ -271,14 +274,13 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
   };
 
   const overlayStyle = {
-    position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    zIndex: 1000, padding: '1rem'
+    position: 'fixed', inset: 0, background: 'var(--bg)',
+    zIndex: 1000, overflowY: 'auto', padding: '1rem'
   };
   const modalStyle = {
     background: 'var(--surface)', borderRadius: '1rem', border: '1px solid var(--border)',
-    padding: '2rem', width: '100%', maxWidth: '24rem',
-    boxShadow: 'var(--shadow-md)'
+    padding: '1.5rem', width: '100%', maxWidth: '42rem', margin: '0 auto',
+    minHeight: 'calc(100vh - 2rem)', boxShadow: 'var(--shadow-md)'
   };
   const headerStyle = {
     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
@@ -339,15 +341,7 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
 
   return (
     <div style={overlayStyle} onClick={handleClose}>
-      <div
-        style={{
-          ...modalStyle,
-          ...(view === 'profile' || view === 'premium'
-            ? { maxWidth: '30rem', maxHeight: '88vh', overflowY: 'auto' }
-            : {})
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div style={modalStyle} onClick={(e) => e.stopPropagation()}>
 
         {/* MENÚ PRINCIPAL */}
         {view === 'menu' && (
@@ -385,6 +379,32 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-subtle)' }}>Calendario, amigos, clubes y chat</div>
               </div>
             </button>
+
+            <div style={{ ...menuBtnStyle(), cursor: 'default' }}>
+              {theme === 'dark' ? <Moon size={18} style={{ color: 'var(--primary)' }} /> : <Sun size={18} style={{ color: 'var(--primary)' }} />}
+              <div style={{ flex: 1 }}>
+                <div>Tema</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-subtle)' }}>Apariencia clara u oscura</div>
+              </div>
+              <div className="theme-choice" role="group" aria-label="Tema">
+                <button
+                  type="button"
+                  className={theme === 'light' ? 'is-active' : ''}
+                  onClick={() => setTheme('light')}
+                  aria-pressed={theme === 'light'}
+                >
+                  <Sun size={14} /> Claro
+                </button>
+                <button
+                  type="button"
+                  className={theme === 'dark' ? 'is-active' : ''}
+                  onClick={() => setTheme('dark')}
+                  aria-pressed={theme === 'dark'}
+                >
+                  <Moon size={14} /> Oscuro
+                </button>
+              </div>
+            </div>
 
             <button style={menuBtnStyle()} onClick={() => { setView('premium'); setError(''); }}>
               <Crown size={18} style={{ color: 'var(--primary)' }} />
@@ -683,8 +703,12 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
                   ))}
                 </div>
 
+                <div className="notif-push-row">
+                  <NotificationButton />
+                </div>
+
                 <p className="notif-settings-note">
-                  Para recibir avisos con la app cerrada, activá también las notificaciones push desde el menú de usuario.
+                  Para recibir avisos con la app cerrada, activá las notificaciones push.
                 </p>
 
                 <button type="submit" disabled={loading} style={primaryBtn}>

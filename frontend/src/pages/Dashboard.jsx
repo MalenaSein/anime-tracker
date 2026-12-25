@@ -13,6 +13,7 @@ import MusicPlayer from '../components/MusicPlayer';
 import MobileNav from '../components/MobileNav';
 import ProfileModal from '../components/ProfileModal';
 import SocialModal from '../components/SocialModal';
+import SearchAnime from '../components/SearchAnime';
 import ClubsPage from './ClubsPage';
 import AdSlot from '../components/AdSlot';
 import useEntitlements from '../hooks/useEntitlements';
@@ -32,6 +33,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [showProfile, setShowProfile] = useState(false);
   const [showSocial, setShowSocial] = useState(false);
   const [showClubs, setShowClubs] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
   const [clubsInitialId, setClubsInitialId] = useState(null);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentUser, setCurrentUser] = useState(user);
@@ -90,6 +92,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     setShowClubs(false);
     setShowStatistics(false);
     setShowSchedule(false);
+    setShowSearch(false);
     setShowSocial(true);
   };
 
@@ -101,6 +104,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     setShowSocial(false);
     setShowStatistics(false);
     setShowSchedule(false);
+    setShowSearch(false);
     const params = new URLSearchParams(window.location.search);
     params.delete('social');
     params.delete('billing');
@@ -157,6 +161,23 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
       return true;
     } catch (err) {
       console.error('Error al agregar anime:', err);
+      notify('error', err.message || 'No se pudo agregar el anime');
+      return false;
+    }
+  };
+
+  const addFromSearch = async (item) => {
+    try {
+      const data = await animeAPI.create({
+        nombre: item.titulo,
+        tipo: item.formato || 'Desconocido',
+        estado: 'viendo',
+        generos: item.generos || undefined
+      });
+      setAnimes((previous) => [...previous, data]);
+      notify('success', `"${data.nombre}" agregado a Viendo`);
+      return true;
+    } catch (err) {
       notify('error', err.message || 'No se pudo agregar el anime');
       return false;
     }
@@ -271,7 +292,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     );
   }
 
-  const isListTab = !showStatistics && !showSchedule && !showClubs;
+  const isListTab = !showStatistics && !showSchedule && !showClubs && !showSearch;
 
   return (
     <div className="page-root">
@@ -312,7 +333,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => { setActiveTab(tab.id); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); }}
+                  onClick={() => { setActiveTab(tab.id); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setShowSearch(false); }}
                   className={`nav-tab ${isActive ? 'nav-tab-active' : ''}`}
                 >
                   {tab.label} ({animes.filter(a => a.estado === tab.id).length})
@@ -321,14 +342,21 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
             })}
 
             <button
-              onClick={() => { setShowStatistics(true); setShowSchedule(false); setShowClubs(false); }}
+              onClick={() => { setShowSearch(true); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setActiveTab(''); }}
+              className={`nav-tab ${showSearch ? 'nav-tab-active' : ''}`}
+            >
+              Buscar
+            </button>
+
+            <button
+              onClick={() => { setShowStatistics(true); setShowSchedule(false); setShowClubs(false); setShowSearch(false); }}
               className={`nav-tab ${showStatistics && !showSchedule ? 'nav-tab-active' : ''}`}
             >
               Estadísticas
             </button>
 
             <button
-              onClick={() => { setShowSchedule(true); setShowStatistics(false); setShowClubs(false); setActiveTab(''); }}
+              onClick={() => { setShowSchedule(true); setShowStatistics(false); setShowClubs(false); setShowSearch(false); setActiveTab(''); }}
               className={`nav-tab nav-tab-calendar ${showSchedule ? 'nav-tab-active' : ''}`}
             >
               Calendario
@@ -344,6 +372,8 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
             initialClubId={clubsInitialId}
             onBack={closeClubs}
           />
+        ) : showSearch ? (
+          <SearchAnime onAdd={addFromSearch} />
         ) : showSchedule ? (
           <ScheduleCalendar animes={animes} />
         ) : showStatistics ? (
@@ -486,12 +516,14 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           setShowStatistics(false);
           setShowSchedule(false);
           setShowClubs(false);
+          setShowSearch(false);
           closeClubsQuery();
         }}
         onShowSchedule={() => {
           setShowSchedule(true);
           setShowStatistics(false);
           setShowClubs(false);
+          setShowSearch(false);
           setActiveTab('');
           closeClubsQuery();
         }}

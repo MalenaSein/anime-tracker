@@ -16,6 +16,10 @@ const authMiddleware = require('../middleware/authMiddleware');
 // Obtener todos los animes del usuario
 router.get('/', authMiddleware, animeController.getAnimes);
 
+// GET /api/animes/search?q=
+// Buscar animes con puntuaciones y metadatos (AniList/Jikan)
+router.get('/search', authMiddleware, animeController.searchAnimes);
+
 // POST /api/animes
 // Crear un nuevo anime
 router.post('/', authMiddleware, animeController.createAnime);

@@ -11,9 +11,9 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 | Ítem | Estado |
 | --- | --- |
-| Tests backend | **137/137 pasan** (`npm --prefix backend test`) |
-| Tests frontend | **24/24 pasan**, 9 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
-| Build local | OK — `main.ba070fae.js` + `main.46c47b98.css` |
+| Tests backend | **142/142 pasan** (`npm --prefix backend test`) |
+| Tests frontend | **27/27 pasan**, 10 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
+| Build local | OK — `main.40cbbcfd.js` + `main.262e878f.css` |
 | Build en CI | OK — `main.e6545d2e.js` + `main.46c47b98.css` |
 | GitHub Pages | Sirve `main.e6545d2e.js` del commit `bf49a1af` |
 | Render `/health` | **200**, `db.ready: true`, commit `5d8e0a19` |
@@ -66,7 +66,7 @@ Se incorporaron al repositorio junto con las Fases A y B. `imports/animes-import
 1. **Idempotencia de suscripciones** — `subscriptions` ahora tiene `UNIQUE (provider, provider_subscription_id)` (`backend/initDatabase.js`) y el upsert de ambos proveedores es un `INSERT ... ON DUPLICATE KEY UPDATE` atómico que **no reasigna `user_id`** (`mercadoPagoProvider.js`, `stripeProvider.js`).
 2. **Validación de `external_reference`** — antes de insertar se valida que el usuario exista (`SELECT id FROM usuarios`); si no, se registra el evento y se omite la suscripción (evita `ER_NO_REFERENCED_ROW` → 503 → reintentos de MP).
 3. **Firma de Mercado Pago** — el `data.id` firmado ya no cae en `query.id` (id de notificación), evitando fallos de verificación.
-4. **Pago único** — `payment`/`merchant_order` se registran en `billing_events` (auditoría) pero no se transforman en entitlements.
+4. **Pago único** — `payment`/`merchant_order` se registran en `billing_events` (auditoría); desde §12.6 también resuelven la suscripción asociada y activan Premium si corresponde.
 5. **Pendiente operativo:** prueba E2E en sandbox de MP y definición de precios/trial/reembolsos/términos (Fase E).
 
 ### Fase D — Seguridad e infraestructura ✅ (código)
@@ -80,7 +80,7 @@ Se incorporaron al repositorio junto con las Fases A y B. `imports/animes-import
 7. **Validación `toInteger`** — rechaza booleanos y cadenas vacías (evita que `day: ''` se interprete como lunes).
 8. **Documentado** `DB_RETRY_MS` en `.env.example` (y `DB_SSL_STRICT` recomendado en producción).
 
-**Tests de las Fases C y D:** `scheduler.test.js` (idempotencia y dedupe en DB), `pushSubscription.test.js` (validación/upsert), casos de `external_reference` inexistente y pago único en `mercadoPagoWebhook.test.js`, usuario inexistente en `billingProvider.test.js`, privacidad de miembros en `clubCommunity.test.js` y `toInteger` en `validation.test.js`.
+**Tests de las Fases C y D:** `scheduler.test.js` (idempotencia y dedupe en DB), `pushSubscription.test.js` (validación/upsert), casos de `external_reference` inexistente y activación Premium desde `payment`/`external_reference` en `mercadoPagoWebhook.test.js`, usuario inexistente en `billingProvider.test.js`, privacidad de miembros en `clubCommunity.test.js` y `toInteger` en `validation.test.js`.
 
 ---
 
@@ -173,6 +173,7 @@ Pensado para una app **mundial**: antes el backend elegía un único proveedor g
 | **Alta** | Idempotencia de suscripciones (UNIQUE por proveedor + webhooks concurrentes) | ✅ resuelto (Fase C) |
 | **Alta** | Idempotencia del scheduler push (solo memoria, multi-instancia) | ✅ resuelto (Fase D, tabla `schedule_notifications`) |
 | **Alta** | Deploy de Render atrasado (6 commits) | Pendiente operativo (Fase E) |
+| **Alta** | El pago de Mercado Pago no activa Premium (`payment`/`merchant_order` ignorados) | ✅ resuelto (código, §12.6); falta sandbox E2E |
 | **Media** | Editar animes en `por_ver` bloqueado | ✅ resuelto (Fase A) |
 | **Media** | Componentes anidados en `ScheduleCalendar` (remounts) | ✅ resuelto (Fase A) |
 | **Media** | Carrera al cambiar de club + polling del chat | ✅ resuelto (Fase A) |
@@ -245,7 +246,7 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 | Alta | ✅ Idempotencia del scheduler en DB (`schedule_notifications` con `UNIQUE (schedule_id, scheduled_for)`), no solo memoria | `backend/jobs/notificationScheduler.js` |
 | Alta | ✅ El cron usa guard `isRunning`; no se solapa si una corrida tarda >60 s | `backend/jobs/notificationScheduler.js` |
 | Media | ✅ `authMiddleware` legacy completa `email` (desde el token o la DB); el checkout Premium ya no falla para usuarios legacy | `backend/middleware/authMiddleware.js`, `backend/controllers/authController.js` |
-| Media | ✅ Mercado Pago registra `payment`/`merchant_order` sin crear suscripción (pago único no soportado) | `backend/services/mercadoPagoProvider.js` |
+| Media | ✅ El webhook resuelve `payment`/`merchant_order` a su suscripción y activa Premium; un pago sin suscripción asociada queda solo en `billing_events` (§12.6) | `backend/services/mercadoPagoProvider.js` |
 | Media | ✅ Mercado Pago firma sobre `data.id` (ya no cae en `query.id`) | `backend/services/mercadoPagoProvider.js` |
 | Media | ✅ `upsertSubscription` valida que `external_reference` apunte a un usuario existente antes de insertar | `backend/services/mercadoPagoProvider.js` |
 | Media | ✅ `/health` ya no expone `missingEnv`, `attempts`, `lastAttemptAt` ni `lastError` (`DB_HOST`) | `backend/server.js` |
@@ -259,6 +260,7 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 | Baja | ✅ Config parcial de Firebase intenta el JSON de servicio antes de caer a JWT legacy (con aviso) | `backend/config/firebase.js` |
 | Baja | ✅ `DB_RETRY_MS` ahora está en `.env.example` | `backend/.env.example` |
 | Baja | ✅ `stripeProvider.getConfig` ya no asume `stripe` por defecto (consistente con `billingProvider`) | `backend/services/stripeProvider.js` |
+| Alta | ✅ **El pago de Mercado Pago no activaba Premium**: el webhook ahora resuelve el `preapproval` desde los eventos `payment`/`merchant_order` (`/v1/payments/{id}`, `/merchant_orders/{id}` y fallback `/preapproval/search?external_reference=`) y llama a `upsertSubscription` (ver §12.6) | `backend/services/mercadoPagoProvider.js:302-372` |
 
 ### 5.2 Frontend
 
@@ -367,6 +369,10 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 4. Revisar logs de Render durante las pruebas.
 
 ### Fase F — Backlog de producto (larga)
+- ⏳ **Chat privado entre amigos** (§12.1).
+- ⏳ **Ver anime en conjunto con un amigo** (watch party, §12.2).
+- ✅ **Sección de búsqueda de animes** con puntuaciones (§12.3).
+- ✅ **Reorganización del menú móvil** y **Configuración como página completa** (§12.4, §12.5).
 - ✅ Subida de avatares con borrado de archivos (§1.4); falta storage **persistente** en producción (`UPLOAD_DIR` en disco de Render).
 - ✅ (parcial) Publicidad con consentimiento y límites (§1.4); falta red publicitaria real y revisión legal.
 - ⏳ **Método de pago internacional** para cobrar fuera de LatAm (MoR: Paddle/Lemon Squeezy) — Stripe no sirve para cuentas argentinas (§1.5).
@@ -402,3 +408,68 @@ curl -s https://anime-tracker-yape.onrender.com/health
 - `imports/animes.csv` e `imports/animes-import.json` están versionados (ver §1).
 - Las migraciones nuevas (`UNIQUE` de `subscriptions`, `UNIQUE (user_id, endpoint)` de push y tabla `schedule_notifications`) se aplican en el arranque; si hubiera duplicados históricos, el `ALTER` se registra como advertencia y continúa.
 - El frontend elige portadas en runtime (AniList/Jikan); si la API externa falla, se conserva el placeholder.
+
+---
+
+## 12. Nuevas funcionalidades solicitadas (backlog de producto)
+
+Solicitadas el 2026-12-25. Son requerimientos de producto nuevos, además del roadmap de §9.
+
+### 12.1 Chat privado entre amigos
+
+- Hoy el chat solo existe **grupal dentro de un club** (`club_messages`, polling 5 s, `frontend/src/pages/ClubsPage.jsx`). No hay conversación directa amigo-a-amigo.
+- Se debe agregar **chat privado 1-a-1** entre usuarios que **sean amigos**.
+- Backend previsto: tabla `direct_messages` (`sender_id`, `recipient_id`, `body`, `created_at`, `read_at`) con `UNIQUE`/índices por par ordenado; endpoints `GET /api/social/messages/:friendId` (paginado por cursor) y `POST /api/social/messages/:friendId`; validar que exista una amistad aceptada entre ambos (reusar la verificación de `socialController`).
+- Frontend previsto: hilo de conversación accesible desde la lista de amigos y/o el perfil público; reutilizar el patrón de polling + merge optimista ya usado en el chat de clubes (`pendingMessagesRef`/`applyMessages`), sin repetir la carrera ya corregida en la Fase A.
+
+### 12.2 Ver anime en conjunto con un amigo (watch party)
+
+- Poder **ver un anime en simultáneo con un amigo** dentro de la app.
+- Alcance mínimo a definir: sala/sesión compartida con el anime y el episodio actual, progreso sincronizado y chat durante la reproducción (reutilizando 12.1 o el chat del club).
+- Backend previsto: tabla de sesiones (`watch_parties` / `watch_party_members` con el `user_id` del anfitrión, anime/episodio y estado), endpoints para crear/unirse/actualizar posición y consultar el estado; push/notificación al invitado.
+- Decisión de producto pendiente: **qué se reproduce** (solo sincronizar el contador de episodios/progreso, o incrustar el reproductor). El streaming actual solo guarda una **fuente preferida** por anime, sin reproductor embebido, así que la v1 realista es sincronizar progreso + chat, no video compartido.
+
+### 12.3 Sección de búsqueda
+
+**Estado:** ✅ **Hecho** el 2026-12-25.
+
+- Nueva pestaña **Buscar** en la barra de categorías del dashboard (visible en escritorio y móvil).
+- Backend: `GET /api/animes/search?q=` (`animeController.searchAnimes`) con validación (término no vacío, ≤100 chars), rate limit propio (`60/15 min`) y caché de 5 min por término (`imageService.buscarAnimes`). Consulta **AniList** (`Page.media(search, sort: SEARCH_MATCH)`) con **fallback a Jikan**, y devuelve portada, **puntuación** (escala 0–10), géneros, episodios, formato, año y sinopsis. Marca `en_lista` comparando con los animes del usuario.
+- Frontend: `frontend/src/components/SearchAnime.jsx` (input, resultados en grilla con puntuación y botón **Agregar** / **En tu lista**) y `addFromSearch` en `Dashboard` (crea el anime en estado `viendo`).
+- Tests: `backend/tests/animeSearch.test.js` (3) y `frontend/src/components/SearchAnime.test.js` (2). **Backend 142/142, frontend 27/27.**
+
+
+### 12.4 Reorganización del menú móvil
+
+**Estado:** ✅ **Hecho** el 2026-12-25.
+
+- En **móvil**, se quitaron del menú (hoja "Menú" de `frontend/src/components/MobileNav.jsx`): **Amigos**, **Clubes**, el **tema claro/oscuro** y **Notificaciones** (push).
+  - Amigos y Clubes siguen en la **barra inferior** (botón **Social**, hoja "Amigos y clubes").
+  - Tema y notificaciones se movieron a **Configuración** (§12.5).
+- La hoja "Menú" quedó con: tarjeta de perfil, **Configuración** y **Cerrar sesión**.
+- Test nuevo en `frontend/src/components/MobileNav.test.js` que fija el nuevo contenido del menú.
+
+
+### 12.5 Configuración como página completa (no un desplegable)
+
+**Estado:** ✅ **Hecho** el 2026-12-25.
+
+- **Configuración** dejó de ser un "cuadrito" de modal para renderizarse como **página completa**: `frontend/src/components/ProfileModal.jsx` ahora ocupa toda la pantalla (`position: fixed; inset: 0`, fondo `var(--bg)`, `min-height: calc(100vh - 2rem)`, ancho máx. 42rem centrado y scroll propio).
+- Dentro de Configuración se agregaron: el **selector de tema claro/oscuro** (reusa `useTheme`) y el **toggle de notificaciones push** (`NotificationButton`, en la vista *Notificaciones*).
+- Aplica tanto desde móvil como desde el dropdown del `Navbar` (ambos abren el mismo componente).
+
+
+### 12.6 Bug: pagar Premium no actualiza a Premium
+
+**Síntoma reportado:** alguien pagó el plan Premium, el pago **llega y se registra** (aparece en `billing_events`), pero la cuenta **no pasa a Premium**.
+
+**Estado:** ✅ **Resuelto (código)** el 2026-12-25.
+
+**Causa raíz (verificada en código):** el webhook de Mercado Pago **ignoraba** los eventos `payment` y `merchant_order` —los que MP envía por defecto al cobrar una suscripción— y solo activaba Premium con `subscription_preapproval` / `subscription_authorized_payment` (`backend/services/mercadoPagoProvider.js`). El evento se guardaba en `billing_events` y se respondía `200`, pero **nunca** se creaba/actualizaba la fila de `subscriptions`. Como `getEntitlements` exige una suscripción con `status IN ('active','trialing')` (`backend/services/entitlements.js:19-34`), `premium` quedaba en `false`.
+
+**Fix aplicado:**
+1. La rama `payment`/`merchant_order` ahora consulta el recurso notificado (`/v1/payments/{id}` o `/merchant_orders/{id}`), resuelve su `preapproval_id` (`preapproval_id`, `metadata.preapproval_id`, …) y llama a `upsertSubscription`; si el pago no trae el id, cae a `/preapproval/search?external_reference=<userId>` y toma la suscripción `authorized` (`backend/services/mercadoPagoProvider.js`). Un pago realmente sin suscripción asociada se sigue registrando solo en `billing_events`.
+2. Tests actualizados/agregados en `backend/tests/mercadoPagoWebhook.test.js`: activación por `payment` con `preapproval_id`, por `external_reference` y pago único sin suscripción. **Backend 139/139.**
+
+**Pendiente operativo:** setear `PUBLIC_API_URL` en producción (y/o configurar el tópico de suscripciones en el panel de MP) y probar el flujo completo en sandbox.
+

@@ -124,8 +124,155 @@ function obtenerImagenPorDefecto() {
   return 'https://placehold.co/225x350/9333ea/ffffff?text=Anime';
 }
 
+// ============================================
+// BÚSQUEDA DE ANIMES (sección de búsqueda)
+// ============================================
+// Devuelve una lista de resultados con portada, puntuación, géneros, etc.
+// Cachea por término para no golpear AniList/Jikan con cada tecla.
+
+const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+const SEARCH_CACHE_MAX = 200;
+const searchCache = new Map();
+
+function stripHtml(text) {
+  if (!text || typeof text !== 'string') return null;
+  const clean = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return clean ? clean.slice(0, 400) : null;
+}
+
+function normalizeAniListMedia(media) {
+  if (!media || !media.id) return null;
+  const titulo = media.title?.romaji || media.title?.english || media.title?.native;
+  if (!titulo) return null;
+
+  return {
+    external_id: `anilist:${media.id}`,
+    titulo,
+    titulo_alternativo: media.title?.english && media.title.english !== titulo ? media.title.english : null,
+    imagen_url: media.coverImage?.extraLarge || media.coverImage?.large || null,
+    puntuacion: Number.isFinite(media.averageScore) ? Math.round(media.averageScore) / 10 : null,
+    popularidad: Number.isFinite(media.popularity) ? media.popularity : null,
+    episodios: Number.isFinite(media.episodes) ? media.episodes : null,
+    generos: joinGenres(media.genres),
+    formato: media.format || null,
+    estado: media.status || null,
+    anio: Number.isFinite(media.seasonYear) ? media.seasonYear : null,
+    descripcion: stripHtml(media.description)
+  };
+}
+
+async function buscarAniList(term, perPage) {
+  try {
+    const query = `
+      query ($search: String, $perPage: Int) {
+        Page(page: 1, perPage: $perPage) {
+          media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
+            id
+            title { romaji english native }
+            coverImage { extraLarge large }
+            averageScore
+            popularity
+            episodes
+            genres
+            format
+            status
+            seasonYear
+            description(asHtml: false)
+          }
+        }
+      }
+    `;
+
+    const response = await fetchWithTimeout('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, variables: { search: term, perPage } })
+    });
+
+    if (!response.ok) return null;
+
+    const data = await response.json();
+    const media = data.data?.Page?.media;
+    if (!Array.isArray(media)) return null;
+
+    return media.map(normalizeAniListMedia).filter(Boolean);
+  } catch (error) {
+    console.error('❌ Error buscando en AniList:', error.message);
+    return null;
+  }
+}
+
+async function buscarJikan(term, limit) {
+  try {
+    const url = `https://api.jikan.moe/v4/anime?q=${encodeURIComponent(term)}&limit=${limit}`;
+    const response = await fetchWithTimeout(url, {}, 8000);
+
+    if (!response.ok) return null;
+
+    const data = await response.json();
+    const list = data.data;
+    if (!Array.isArray(list)) return null;
+
+    return list
+      .map((anime) => {
+        const titulo = anime.title_english || anime.title || anime.title_japanese;
+        if (!titulo) return null;
+
+        return {
+          external_id: `mal:${anime.mal_id}`,
+          titulo,
+          titulo_alternativo: anime.title && anime.title !== titulo ? anime.title : null,
+          imagen_url: anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url || null,
+          puntuacion: Number.isFinite(anime.score) ? anime.score : null,
+          popularidad: Number.isFinite(anime.members) ? anime.members : null,
+          episodios: Number.isFinite(anime.episodes) ? anime.episodes : null,
+          generos: joinGenres((anime.genres || []).map((genre) => genre?.name)),
+          formato: anime.type || null,
+          estado: anime.status || null,
+          anio: Number.isFinite(anime.year) ? anime.year : null,
+          descripcion: stripHtml(anime.synopsis)
+        };
+      })
+      .filter(Boolean);
+  } catch (error) {
+    console.error('❌ Error buscando en Jikan:', error.message);
+    return null;
+  }
+}
+
+/**
+ * Busca animes por término y devuelve resultados con metadatos.
+ * @param {string} term - Término de búsqueda
+ * @param {number} limit - Máximo de resultados
+ * @returns {Promise<Array>} - Lista de resultados (puede estar vacía)
+ */
+async function buscarAnimes(term, limit = 12) {
+  const cleaned = (term || '').trim();
+  if (!cleaned) return [];
+
+  const key = cleaned.toLowerCase();
+  const cached = searchCache.get(key);
+  if (cached && Date.now() - cached.at < SEARCH_CACHE_TTL_MS) {
+    return cached.results;
+  }
+
+  let results = await buscarAniList(cleaned, limit);
+  if (!results || results.length === 0) {
+    results = await buscarJikan(cleaned, limit);
+  }
+  results = results || [];
+
+  if (searchCache.size >= SEARCH_CACHE_MAX) {
+    searchCache.delete(searchCache.keys().next().value);
+  }
+  searchCache.set(key, { at: Date.now(), results });
+
+  return results;
+}
+
 module.exports = {
   obtenerDatosAnime,
   obtenerImagenAnime,
-  obtenerImagenPorDefecto
+  obtenerImagenPorDefecto,
+  buscarAnimes
 };

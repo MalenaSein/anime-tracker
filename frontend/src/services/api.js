@@ -124,6 +124,8 @@ export const authAPI = {
 export const animeAPI = {
   getAll: () => jsonRequest('/animes'),
 
+  search: (q) => jsonRequest(`/animes/search?q=${encodeURIComponent(q)}`),
+
   create: (animeData) => jsonRequest('/animes', {
     method: 'POST',
     headers: JSON_HEADERS,

@@ -91,3 +91,21 @@ test('MobileNav abre una hoja Social con accesos a Amigos y Clubes', () => {
   });
   expect(props.onOpenClubs).toHaveBeenCalledTimes(1);
 });
+
+test('MobileNav: el menú no duplica Amigos/Clubes ni tema/notificaciones y ofrece Configuración', () => {
+  renderNav();
+
+  act(() => {
+    findButton('Menú').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+
+  expect(container.textContent).toContain('Configuración');
+  expect(container.textContent).toContain('Cerrar sesión');
+  // Amigos/Clubes viven en la barra inferior (hoja Social), no en el menú.
+  expect(container.textContent).not.toContain('Amigos');
+  expect(container.textContent).not.toContain('Clubes');
+  // Tema y notificaciones se movieron a Configuración.
+  expect(container.textContent).not.toContain('Claro');
+  expect(container.textContent).not.toContain('Oscuro');
+  expect(container.textContent).not.toContain('Notificaciones');
+});

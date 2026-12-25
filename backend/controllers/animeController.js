@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const db = require('../config/database');
-const { obtenerDatosAnime, obtenerImagenPorDefecto } = require('../services/imageService');
+const { obtenerDatosAnime, obtenerImagenPorDefecto, buscarAnimes } = require('../services/imageService');
 const { normalizeAnimeImport } = require('../utils/animeImport');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { awardXp, refreshDerivedStats, evaluateStatAchievements } = require('../services/xpService');
@@ -140,6 +140,42 @@ exports.getAnimes = async (req, res) => {
     res.json(animes);
   } catch (error) {
     console.error('❌ Error obteniendo animes:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+// ============================================
+// BUSCAR ANIMES (sección de búsqueda)
+// GET /api/animes/search?q=
+// ============================================
+exports.searchAnimes = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+
+    if (!isNonEmptyString(q)) {
+      return res.status(400).json({ error: 'Escribí un término de búsqueda' });
+    }
+    if (q.length > 100) {
+      return res.status(400).json({ error: 'El término de búsqueda no puede superar los 100 caracteres' });
+    }
+
+    const results = await buscarAnimes(q, 12);
+
+    // Marcar qué resultados ya están en la lista del usuario.
+    const [rows] = await db.query(
+      'SELECT LOWER(TRIM(nombre)) AS nombre FROM animes WHERE user_id = ?',
+      [userId]
+    );
+    const owned = new Set(rows.map((row) => row.nombre));
+    const enriched = results.map((item) => ({
+      ...item,
+      en_lista: owned.has(item.titulo.trim().toLowerCase())
+    }));
+
+    res.json({ query: q, results: enriched });
+  } catch (error) {
+    console.error('❌ Error buscando animes:', error);
     return sendDbErrorOr500(res, error);
   }
 };

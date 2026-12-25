@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen, CalendarDays, Menu, X,
-  User, Settings, LogOut, Sun, Moon, Users, MessageSquare, ChevronRight
+  User, Settings, LogOut, Users, MessageSquare, ChevronRight
 } from 'lucide-react';
-import NotificationButton from './NotificationButton';
-import { useTheme } from '../hooks/useTheme';
 
 const MobileNav = ({
   user,
@@ -20,7 +18,6 @@ const MobileNav = ({
   onLogout
 }) => {
   const [sheet, setSheet] = useState(null);
-  const { theme, setTheme } = useTheme();
 
   useEffect(() => {
     if (!sheet) return;
@@ -168,39 +165,6 @@ const MobileNav = ({
                   </div>
                 </div>
 
-                {onOpenSocial && (
-                  <button
-                    type="button"
-                    className="menu-item menu-item-button"
-                    onClick={() => {
-                      closeSheet();
-                      onOpenSocial();
-                    }}
-                  >
-                    <span className="menu-item-main">
-                      <Users size={16} />
-                      <span>Amigos</span>
-                    </span>
-                  </button>
-                )}
-
-                {onOpenClubs && (
-                  <button
-                    type="button"
-                    className={`menu-item menu-item-button ${showClubs ? 'is-active' : ''}`}
-                    onClick={() => {
-                      closeSheet();
-                      onOpenClubs();
-                    }}
-                    aria-current={showClubs ? 'page' : undefined}
-                  >
-                    <span className="menu-item-main">
-                      <MessageSquare size={16} />
-                      <span>Clubes</span>
-                    </span>
-                  </button>
-                )}
-
                 <button
                   type="button"
                   className="menu-item menu-item-button"
@@ -214,33 +178,6 @@ const MobileNav = ({
                     <span>Configuración</span>
                   </span>
                 </button>
-
-                <NotificationButton />
-
-                <div className="menu-item theme-choice-row">
-                  <span className="menu-item-main">
-                    {theme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
-                    <span>Tema</span>
-                  </span>
-                  <div className="theme-choice" role="group" aria-label="Tema">
-                    <button
-                      type="button"
-                      className={theme === 'light' ? 'is-active' : ''}
-                      onClick={() => setTheme('light')}
-                      aria-pressed={theme === 'light'}
-                    >
-                      <Sun size={14} /> Claro
-                    </button>
-                    <button
-                      type="button"
-                      className={theme === 'dark' ? 'is-active' : ''}
-                      onClick={() => setTheme('dark')}
-                      aria-pressed={theme === 'dark'}
-                    >
-                      <Moon size={14} /> Oscuro
-                    </button>
-                  </div>
-                </div>
 
                 <button
                   type="button"

@@ -55,7 +55,7 @@ npm start
 
 - **Backend (Render):** definir las variables de `backend/.env.example` (incluidas las
   de pagos si se habilitan) y registrar el webhook del proveedor apuntando a
-  `https://<backend>/api/billing/webhook`. El endpoint `GET /ping` sirve para mantenerlo
+  `https://<backend>/api/billing/webhook/<proveedor>` (`mercadopago` o `stripe`). El endpoint `GET /ping` sirve para mantenerlo
   despierto con UptimeRobot.
   - Si el servicio usa la raíz del repo: build `npm install`, start `npm start`.
     El `postinstall` de la raíz instala las dependencias de `backend/`.
@@ -91,6 +91,18 @@ externa en Google fue retirada del menú y de la lista. El contador de capítulo
 forma optimista al instante y el backend ya no consulta portadas externas al actualizar capítulos.
 No se permiten animes repetidos en la lista del mismo usuario: al crear o renombrar con un nombre
 que ya existe (sin distinguir mayúsculas ni espacios al inicio/final) el backend responde `409`.
+
+## Búsqueda de animes
+
+La pestaña **Buscar** (en la barra de categorías del dashboard) consulta el catálogo de
+**AniList** (con **Jikan/MyAnimeList** como respaldo) y muestra resultados con portada,
+**puntuación** (escala 0–10), géneros, episodios, formato, año y sinopsis. Cada resultado
+se puede **Agregar** a la lista (entra en estado `viendo`); si el anime ya está en tu lista
+el botón muestra **En tu lista**.
+
+- Endpoint: `GET /api/animes/search?q=<término>` (autenticado, término ≤100 caracteres).
+- Los resultados se **cachean 5 minutos** por término y el endpoint tiene su propio
+  **rate limit** (60 peticiones cada 15 min) para no saturar las APIs externas.
 
 ## Calificaciones y streaming
 
@@ -144,9 +156,12 @@ defecto es **Mercado Pago Suscripciones** (`preapproval` sin plan asociado):
    - `PREMIUM_PRICE_CENTAVOS` y `PREMIUM_CURRENCY=ARS` (por ejemplo `499900` = ARS 4.999)
    - Opcional: `MERCADOPAGO_SANDBOX=true` para forzar `sandbox_init_point`; también se
      detecta automáticamente si el token empieza con `TEST-`.
-3. Registrar el webhook `https://TU-BACKEND/api/billing/webhook` con los eventos
-   `subscription_preapproval` y `subscription_authorized_payment`. El backend valida
-   `x-signature` / `x-request-id` contra `data.id` y deduplica eventos en `billing_events`.
+3. Registrar el webhook `https://TU-BACKEND/api/billing/webhook/mercadopago` con los eventos de
+   **suscripciones** (`subscription_preapproval` y `subscription_authorized_payment`) y de
+   **pagos** (`payment`). El backend valida `x-signature` / `x-request-id` contra `data.id` y
+   deduplica eventos en `billing_events`. Los eventos `payment`/`merchant_order` se resuelven
+   a su suscripción (`/v1/payments`, `/merchant_orders` o `/preapproval/search` por
+   `external_reference`) para que el cobro también active Premium.
 4. Reiniciar el backend para que `initDatabase.js` actualice el precio/moneda del plan
    Premium en la tabla `plans`; el checkout crea una suscripción `pending` y redirige al
    `init_point` de Mercado Pago. Al autorizar el pago, el webhook actualiza `subscriptions`

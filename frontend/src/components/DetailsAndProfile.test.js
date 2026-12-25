@@ -4,6 +4,10 @@ import AnimeDetailsModal from './AnimeDetailsModal';
 import ProfileModal from './ProfileModal';
 import { ratingAPI, streamingAPI, profileAPI, animeAPI, notificationAPI } from '../services/api';
 
+jest.mock('../hooks/useTheme', () => ({
+  useTheme: () => ({ theme: 'light', setTheme: jest.fn(), toggleTheme: jest.fn() })
+}));
+
 jest.mock('../services/api', () => ({
   authAPI: {
     changeUsername: jest.fn(),
