@@ -36,6 +36,8 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [clubs, setClubs] = useState([]);
+  const [clubsHasMore, setClubsHasMore] = useState(false);
+  const [loadingMoreClubs, setLoadingMoreClubs] = useState(false);
   const [clubQuery, setClubQuery] = useState('');
   const [newClub, setNewClub] = useState({ name: '', description: '' });
   const [creatingClub, setCreatingClub] = useState(false);
@@ -53,6 +55,9 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
   const chatEndRef = useRef(null);
   const clubDetailRef = useRef(null);
   const messageTimerRef = useRef(null);
+  const clubRequestRef = useRef(0);
+  const pendingMessagesRef = useRef(new Map());
+  const firstSearchRef = useRef(true);
 
   const flash = (text) => {
     setMessage(text);
@@ -62,22 +67,46 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
 
   useEffect(() => () => window.clearTimeout(messageTimerRef.current), []);
 
-  const loadClubFeed = async (clubId) => {
+  // Combina la lista del servidor con los mensajes enviados localmente que
+  // todavía no aparecen en la respuesta (POST vs. GET en vuelo), para no
+  // perder mensajes optimistas ni duplicarlos.
+  const applyMessages = (incoming) => {
+    const serverMessages = incoming || [];
+    const serverIds = new Set(serverMessages.map((item) => item.id));
+    pendingMessagesRef.current.forEach((_value, id) => {
+      if (serverIds.has(id)) pendingMessagesRef.current.delete(id);
+    });
+    const pending = Array.from(pendingMessagesRef.current.values())
+      .filter((item) => !serverIds.has(item.id));
+    setClubMessages(
+      [...serverMessages, ...pending]
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+        .slice(-100)
+    );
+  };
+
+  const loadClubFeed = async (clubId, requestId = clubRequestRef.current) => {
     setLoadingFeed(true);
     try {
       const [postsData, messagesData] = await Promise.all([
         clubAPI.getPosts(clubId),
         clubAPI.getMessages(clubId)
       ]);
+      if (requestId !== clubRequestRef.current) return;
       setClubPosts(postsData?.posts || []);
-      setClubMessages(messagesData?.messages || []);
+      applyMessages(messagesData?.messages || []);
     } finally {
-      setLoadingFeed(false);
+      if (requestId === clubRequestRef.current) setLoadingFeed(false);
     }
+  };
+
+  const resetPendingMessages = () => {
+    pendingMessagesRef.current.clear();
   };
 
   useEffect(() => {
     let cancelled = false;
+    const requestId = ++clubRequestRef.current;
 
     const load = async () => {
       setLoading(true);
@@ -86,10 +115,11 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
         const clubData = await clubAPI.getAll();
         if (cancelled) return;
         setClubs(clubData.clubs || []);
+        setClubsHasMore(Boolean(clubData.hasMore));
 
         if (initialClubId) {
           const detail = await clubAPI.get(initialClubId);
-          if (cancelled) return;
+          if (cancelled || requestId !== clubRequestRef.current) return;
           setSelectedClub(detail);
           setClubTab('posts');
           if (detail.joined) {
@@ -99,14 +129,14 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                 clubAPI.getPosts(detail.id),
                 clubAPI.getMessages(detail.id)
               ]);
-              if (!cancelled) {
+              if (!cancelled && requestId === clubRequestRef.current) {
                 setClubPosts(postsData?.posts || []);
-                setClubMessages(messagesData?.messages || []);
+                applyMessages(messagesData?.messages || []);
               }
             } catch (feedError) {
               if (!cancelled) setError(feedError.message || 'No se pudo cargar la actividad del club');
             } finally {
-              if (!cancelled) setLoadingFeed(false);
+              if (!cancelled && requestId === clubRequestRef.current) setLoadingFeed(false);
             }
           }
         }
@@ -119,7 +149,33 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
 
     load();
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialClubId]);
+
+  // Búsqueda server-side con debounce. Se salta el primer render porque la
+  // carga inicial ya la hace el efecto de montaje.
+  useEffect(() => {
+    if (firstSearchRef.current) {
+      firstSearchRef.current = false;
+      return undefined;
+    }
+    let cancelled = false;
+    const handle = window.setTimeout(async () => {
+      try {
+        const data = await clubAPI.getAll(clubQuery.trim());
+        if (!cancelled) {
+          setClubs(data.clubs || []);
+          setClubsHasMore(Boolean(data.hasMore));
+        }
+      } catch (err) {
+        if (!cancelled) setError(err.message || 'No se pudieron cargar los clubes');
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [clubQuery]);
 
   useEffect(() => {
     if (!selectedClub?.joined || !selectedClub?.id || clubTab !== 'chat') return undefined;
@@ -127,7 +183,7 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
     const refreshMessages = async () => {
       try {
         const data = await clubAPI.getMessages(selectedClub.id);
-        if (!cancelled) setClubMessages(data.messages || []);
+        if (!cancelled) applyMessages(data.messages || []);
       } catch {
         return undefined;
       }
@@ -175,6 +231,8 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
   };
 
   const handleViewClub = async (club) => {
+    const requestId = ++clubRequestRef.current;
+    resetPendingMessages();
     setError('');
     setSelectedClub(club);
     setClubTab('posts');
@@ -184,16 +242,21 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
     setChatContent('');
     try {
       const detail = await clubAPI.get(club.id);
+      if (requestId !== clubRequestRef.current) return;
       setSelectedClub(detail);
       if (detail.joined) {
         try {
-          await loadClubFeed(detail.id);
+          await loadClubFeed(detail.id, requestId);
         } catch (feedError) {
-          setError(feedError.message || 'No se pudo cargar la actividad del club');
+          if (requestId === clubRequestRef.current) {
+            setError(feedError.message || 'No se pudo cargar la actividad del club');
+          }
         }
       }
     } catch (err) {
-      setError(err.message || 'No se pudo cargar el club');
+      if (requestId === clubRequestRef.current) {
+        setError(err.message || 'No se pudo cargar el club');
+      }
     }
   };
 
@@ -212,6 +275,7 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
         setClubTab('posts');
         setPostContent('');
         setChatContent('');
+        resetPendingMessages();
         try {
           await loadClubFeed(club.id);
         } catch (feedError) {
@@ -248,6 +312,7 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
         setClubMessages([]);
         setPostContent('');
         setChatContent('');
+        resetPendingMessages();
       }
       flash(`Saliste de ${club.name}`);
     } catch (err) {
@@ -271,6 +336,7 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
         setClubMessages([]);
         setPostContent('');
         setChatContent('');
+        resetPendingMessages();
       }
       flash('Club eliminado');
     } catch (err) {
@@ -336,9 +402,14 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
     }
     setError('');
     setSendingMessage(true);
+    const requestId = clubRequestRef.current;
+    const clubId = selectedClub.id;
     try {
-      const created = await clubAPI.createMessage(selectedClub.id, content);
-      setClubMessages((previous) => [...previous, created].slice(-100));
+      const created = await clubAPI.createMessage(clubId, content);
+      if (requestId === clubRequestRef.current) {
+        pendingMessagesRef.current.set(created.id, created);
+        setClubMessages((previous) => [...previous, created].slice(-100));
+      }
       setChatContent('');
     } catch (err) {
       setError(err.message || 'No se pudo enviar el mensaje');
@@ -364,6 +435,7 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
   };
 
   const handleCloseClub = () => {
+    resetPendingMessages();
     setSelectedClub(null);
     setClubTab('posts');
     setClubPosts([]);
@@ -372,12 +444,25 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
     setChatContent('');
   };
 
-  const filteredClubs = clubs.filter((club) => {
-    const query = clubQuery.trim().toLowerCase();
-    if (!query) return true;
-    return (club.name || '').toLowerCase().includes(query)
-      || (club.description || '').toLowerCase().includes(query);
-  });
+  // La búsqueda ahora la resuelve el backend (`GET /api/clubs?q=`).
+  const filteredClubs = clubs;
+
+  const loadMoreClubs = async () => {
+    if (loadingMoreClubs || !clubsHasMore) return;
+    setLoadingMoreClubs(true);
+    try {
+      const data = await clubAPI.getAll(clubQuery.trim(), { offset: clubs.length });
+      setClubs((previous) => {
+        const seen = new Set(previous.map((item) => item.id));
+        return [...previous, ...(data.clubs || []).filter((item) => !seen.has(item.id))];
+      });
+      setClubsHasMore(Boolean(data.hasMore));
+    } catch (err) {
+      setError(err.message || 'No se pudieron cargar más clubes');
+    } finally {
+      setLoadingMoreClubs(false);
+    }
+  };
 
   const isOwner = (club) => club?.owner_username === user?.username;
   const selectedIsOwner = isOwner(selectedClub);
@@ -482,46 +567,59 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                 No hay clubes todavía. Creá el primero.
               </div>
             ) : (
-              <ul className="clubs-twitter-club-list">
-                {filteredClubs.map((club) => {
-                  const owner = isOwner(club);
-                  const selected = selectedClub?.id === club.id;
-                  const initial = (club.name || '?').trim().charAt(0).toUpperCase();
-                  return (
-                    <li
-                      key={club.id}
-                      className={`clubs-twitter-club-row ${selected ? 'is-selected' : ''}`}
-                    >
-                      <button
-                        type="button"
-                        className="clubs-twitter-club-main"
-                        onClick={() => handleViewClub(club)}
+              <>
+                <ul className="clubs-twitter-club-list">
+                  {filteredClubs.map((club) => {
+                    const owner = isOwner(club);
+                    const selected = selectedClub?.id === club.id;
+                    const initial = (club.name || '?').trim().charAt(0).toUpperCase();
+                    return (
+                      <li
+                        key={club.id}
+                        className={`clubs-twitter-club-row ${selected ? 'is-selected' : ''}`}
                       >
-                        <span className="clubs-twitter-avatar">{initial}</span>
-                        <span className="clubs-twitter-club-text">
-                          <strong>{club.name}</strong>
-                          <small>
-                            {club.member_count} {club.member_count === 1 ? 'miembro' : 'miembros'}
-                            {club.description ? ` · ${club.description}` : ''}
-                          </small>
-                        </span>
-                      </button>
-                      {!club.joined ? (
                         <button
                           type="button"
-                          className="clubs-twitter-join-mini"
-                          onClick={() => handleJoinClub(club)}
-                          disabled={busyKey === `club-${club.id}`}
+                          className="clubs-twitter-club-main"
+                          onClick={() => handleViewClub(club)}
                         >
-                          Unirme
+                          <span className="clubs-twitter-avatar">{initial}</span>
+                          <span className="clubs-twitter-club-text">
+                            <strong>{club.name}</strong>
+                            <small>
+                              {club.member_count} {club.member_count === 1 ? 'miembro' : 'miembros'}
+                              {club.description ? ` · ${club.description}` : ''}
+                            </small>
+                          </span>
                         </button>
-                      ) : (
-                        <span className="clubs-twitter-joined-badge">{owner ? 'Dueño' : 'Unido'}</span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+                        {!club.joined ? (
+                          <button
+                            type="button"
+                            className="clubs-twitter-join-mini"
+                            onClick={() => handleJoinClub(club)}
+                            disabled={busyKey === `club-${club.id}`}
+                          >
+                            Unirme
+                          </button>
+                        ) : (
+                          <span className="clubs-twitter-joined-badge">{owner ? 'Dueño' : 'Unido'}</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {clubsHasMore && (
+                  <button
+                    type="button"
+                    className="clubs-twitter-join-mini"
+                    style={{ width: '100%', marginTop: '0.5rem' }}
+                    onClick={loadMoreClubs}
+                    disabled={loadingMoreClubs}
+                  >
+                    {loadingMoreClubs ? 'Cargando...' : 'Cargar más clubes'}
+                  </button>
+                )}
+              </>
             )}
           </aside>
 

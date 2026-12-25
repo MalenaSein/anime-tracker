@@ -18,8 +18,21 @@ test('normaliza un anime completo', () => {
     estado: 'completado',
     calificacion: 5,
     capitulos_vistos: 12,
-    imagen_url: null
+    imagen_url: null,
+    generos: null
   });
+});
+
+test('acepta y limpia géneros', () => {
+  const withGenres = normalizeAnimeImport({ nombre: 'Erased', generos: '  Action, Drama  ' });
+  assert.equal(withGenres.ok, true);
+  assert.equal(withGenres.value.generos, 'Action, Drama');
+
+  const emptyGenres = normalizeAnimeImport({ nombre: 'Erased', generos: '   ' });
+  assert.equal(emptyGenres.ok, true);
+  assert.equal(emptyGenres.value.generos, null);
+
+  assert.equal(normalizeAnimeImport({ nombre: 'X', generos: 123 }).ok, false);
 });
 
 test('mapea estados en español y usa valores por defecto', () => {

@@ -193,3 +193,27 @@ test('ClubsPage abre directamente el club indicado por la URL', async () => {
   expect(container.textContent).toContain('Otakus');
   expect(container.textContent).toContain('Publicación de bienvenida');
 });
+
+test('ClubsPage busca clubes en el servidor con debounce', async () => {
+  mount(<ClubsPage user={{ username: 'ana', dbId: 1 }} onBack={jest.fn()} />);
+  await flush();
+  clubAPI.getAll.mockClear();
+
+  const input = container.querySelector('input[aria-label="Filtrar clubes"]');
+  const valueSetter = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    'value'
+  ).set;
+  await act(async () => {
+    valueSetter.call(input, 'ota');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await Promise.resolve();
+  });
+
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+  });
+  await flush();
+
+  expect(clubAPI.getAll).toHaveBeenCalledWith('ota');
+});

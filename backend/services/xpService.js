@@ -98,14 +98,91 @@ async function evaluateAchievements(userId, type) {
       const code = await unlockAchievement(userId, 'five_completed');
       if (code) unlocked.push(code);
     }
+    if (completed >= 10) {
+      const code = await unlockAchievement(userId, 'ten_completed');
+      if (code) unlocked.push(code);
+    }
   } else if (type === 'anime_rated') {
     const code = await unlockAchievement(userId, 'first_rating');
     if (code) unlocked.push(code);
+
+    const [rows] = await db.query(
+      "SELECT COUNT(DISTINCT ref_id) AS count FROM xp_events WHERE user_id = ? AND type = 'anime_rated'",
+      [userId]
+    );
+    if (Number(rows[0]?.count || 0) >= 25) {
+      const ratingsCode = await unlockAchievement(userId, 'ratings_25');
+      if (ratingsCode) unlocked.push(ratingsCode);
+    }
   } else if (type === 'episode_rated') {
     const code = await unlockAchievement(userId, 'first_episode_rating');
     if (code) unlocked.push(code);
   } else if (type === 'streaming_set') {
     const code = await unlockAchievement(userId, 'first_streaming');
+    if (code) unlocked.push(code);
+  }
+
+  return unlocked;
+}
+
+async function touchStreak(userId) {
+  await db.query(
+    `UPDATE user_stats
+     SET current_streak = CASE
+           WHEN last_activity_date = CURDATE() THEN current_streak
+           WHEN last_activity_date = CURDATE() - INTERVAL 1 DAY THEN current_streak + 1
+           ELSE 1
+         END,
+         longest_streak = GREATEST(longest_streak, CASE
+           WHEN last_activity_date = CURDATE() THEN current_streak
+           WHEN last_activity_date = CURDATE() - INTERVAL 1 DAY THEN current_streak + 1
+           ELSE 1
+         END),
+         last_activity_date = CURDATE(),
+         updated_at = CURRENT_TIMESTAMP
+     WHERE user_id = ?`,
+    [userId]
+  );
+}
+
+// Recalcula los contadores derivados de la lista de animes del usuario.
+async function refreshDerivedStats(userId) {
+  await db.query(
+    `UPDATE user_stats us
+     SET episodes_watched = COALESCE((SELECT SUM(capitulos_vistos) FROM animes WHERE user_id = ?), 0),
+         animes_completed = COALESCE((SELECT COUNT(*) FROM animes WHERE user_id = ? AND estado = 'completado'), 0),
+         updated_at = CURRENT_TIMESTAMP
+     WHERE us.user_id = ?`,
+    [userId, userId, userId]
+  );
+}
+
+// Logros que dependen de contadores acumulados o del perfil completo.
+async function evaluateStatAchievements(userId) {
+  const unlocked = [];
+
+  const [stats] = await db.query(
+    'SELECT episodes_watched, longest_streak FROM user_stats WHERE user_id = ?',
+    [userId]
+  );
+  const stat = stats[0] || {};
+
+  if (Number(stat.episodes_watched) >= 100) {
+    const code = await unlockAchievement(userId, 'episodes_100');
+    if (code) unlocked.push(code);
+  }
+  if (Number(stat.longest_streak) >= 30) {
+    const code = await unlockAchievement(userId, 'streak_30');
+    if (code) unlocked.push(code);
+  }
+
+  const [profiles] = await db.query(
+    'SELECT bio, avatar_url, favorite_anime_id FROM user_profiles WHERE user_id = ?',
+    [userId]
+  );
+  const profile = profiles[0];
+  if (profile && profile.bio && profile.avatar_url && profile.favorite_anime_id) {
+    const code = await unlockAchievement(userId, 'profile_complete');
     if (code) unlocked.push(code);
   }
 
@@ -125,6 +202,23 @@ async function awardXp(userId, type, refId) {
     } catch (error) {
       console.warn('⚠️ Error evaluando logros:', error.message);
     }
+    if (result.awarded > 0) {
+      try {
+        await touchStreak(userId);
+      } catch (error) {
+        console.warn('⚠️ Error actualizando la racha:', error.message);
+      }
+      try {
+        await refreshDerivedStats(userId);
+      } catch (error) {
+        console.warn('⚠️ Error recalculando estadísticas:', error.message);
+      }
+    }
+    try {
+      unlocked = unlocked.concat(await evaluateStatAchievements(userId));
+    } catch (error) {
+      console.warn('⚠️ Error evaluando logros de estadísticas:', error.message);
+    }
     return { ...result, unlocked };
   } catch (error) {
     console.error('⚠️ Error otorgando XP:', error.message);
@@ -133,8 +227,19 @@ async function awardXp(userId, type, refId) {
 }
 
 async function getProgress(userId) {
-  const [rows] = await db.query('SELECT total_xp FROM user_stats WHERE user_id = ?', [userId]);
-  return calculateProgress(rows[0]?.total_xp || 0);
+  const [rows] = await db.query(
+    `SELECT total_xp, episodes_watched, animes_completed, current_streak, longest_streak
+     FROM user_stats WHERE user_id = ?`,
+    [userId]
+  );
+  const row = rows[0] || {};
+  return {
+    ...calculateProgress(row.total_xp || 0),
+    episodesWatched: Number(row.episodes_watched || 0),
+    animesCompleted: Number(row.animes_completed || 0),
+    currentStreak: Number(row.current_streak || 0),
+    longestStreak: Number(row.longest_streak || 0)
+  };
 }
 
 module.exports = {
@@ -143,5 +248,8 @@ module.exports = {
   calculateProgress,
   awardXp,
   ensureUserStats,
-  getProgress
+  getProgress,
+  touchStreak,
+  refreshDerivedStats,
+  evaluateStatAchievements
 };

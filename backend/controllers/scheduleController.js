@@ -104,25 +104,83 @@ exports.updateSchedule = async (req, res) => {
   try {
     const { id } = req.params;
     const userId = req.user.id;
-    const { notification_enabled } = req.body;
+    const { anime_id, day, hour, minute, notification_enabled } = req.body || {};
 
     const scheduleId = toInteger(id);
     if (scheduleId === null) {
       return res.status(400).json({ error: 'ID de horario inválido' });
     }
-    if (typeof notification_enabled !== 'boolean') {
-      return res.status(400).json({ error: 'notification_enabled debe ser booleano' });
+
+    const [currentRows] = await db.query(
+      'SELECT * FROM schedules WHERE id = ? AND user_id = ?',
+      [scheduleId, userId]
+    );
+    if (currentRows.length === 0) {
+      return res.status(404).json({ error: 'Horario no encontrado' });
+    }
+    const current = currentRows[0];
+
+    let animeId = current.anime_id;
+    if (anime_id !== undefined) {
+      animeId = toInteger(anime_id);
+      if (animeId === null || animeId <= 0) {
+        return res.status(400).json({ error: 'Anime inválido' });
+      }
+      const [animeCheck] = await db.query(
+        'SELECT id FROM animes WHERE id = ? AND user_id = ?',
+        [animeId, userId]
+      );
+      if (animeCheck.length === 0) {
+        return res.status(404).json({ error: 'Anime no encontrado' });
+      }
     }
 
-    const [result] = await db.query(
-      `UPDATE schedules
-       SET notification_enabled = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ? AND user_id = ?`,
-      [notification_enabled, scheduleId, userId]
-    );
+    let dayNumber = current.day;
+    if (day !== undefined) {
+      dayNumber = toInteger(day);
+      if (dayNumber === null || dayNumber < 0 || dayNumber > 6) {
+        return res.status(400).json({ error: 'El día debe estar entre 0 (lunes) y 6 (domingo)' });
+      }
+    }
 
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Horario no encontrado' });
+    let hourNumber = current.hour;
+    if (hour !== undefined) {
+      hourNumber = toInteger(hour);
+      if (hourNumber === null || hourNumber < 0 || hourNumber > 23) {
+        return res.status(400).json({ error: 'La hora debe estar entre 0 y 23' });
+      }
+    }
+
+    let minuteNumber = current.minute;
+    if (minute !== undefined) {
+      minuteNumber = toInteger(minute);
+      if (minuteNumber === null || !isValidMinute(minuteNumber)) {
+        return res.status(400).json({ error: 'Los minutos deben ser 0, 15, 30 o 45' });
+      }
+    }
+
+    let notificationEnabled = current.notification_enabled;
+    if (notification_enabled !== undefined) {
+      if (typeof notification_enabled !== 'boolean') {
+        return res.status(400).json({ error: 'notification_enabled debe ser booleano' });
+      }
+      notificationEnabled = notification_enabled;
+    }
+
+    try {
+      await db.query(
+        `UPDATE schedules
+         SET anime_id = ?, day = ?, hour = ?, minute = ?, notification_enabled = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND user_id = ?`,
+        [animeId, dayNumber, hourNumber, minuteNumber, notificationEnabled, scheduleId, userId]
+      );
+    } catch (error) {
+      if (error.code === 'ER_DUP_ENTRY') {
+        return res.status(400).json({
+          error: 'Ya existe un horario para este anime en este momento'
+        });
+      }
+      throw error;
     }
 
     const [updatedSchedule] = await db.query(

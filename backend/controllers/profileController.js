@@ -1,7 +1,7 @@
 const db = require('../config/database');
 const { toInteger, isNonEmptyString, isValidHttpsUrl } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
-const { getProgress, ensureUserStats } = require('../services/xpService');
+const { getProgress, ensureUserStats, evaluateStatAchievements } = require('../services/xpService');
 
 const ACCENT_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -134,6 +134,12 @@ exports.updateMyProfile = async (req, res) => {
        WHERE user_id = ?`,
       [bio, avatarUrl, accentColor, favoriteAnimeId, isPublic, userId]
     );
+
+    try {
+      await evaluateStatAchievements(userId);
+    } catch (error) {
+      console.warn('⚠️ No se pudieron evaluar los logros del perfil:', error.message);
+    }
 
     res.json(await buildFullProfile(userId));
   } catch (error) {

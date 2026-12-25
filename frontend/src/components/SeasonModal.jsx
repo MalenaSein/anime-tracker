@@ -109,7 +109,7 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
           onClick={onClose}
           style={styles.closeButton}
           onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
-          onMouseOut={(e) => e.target.style.background = 'var(--text)'}
+          onMouseOut={(e) => e.target.style.background = 'var(--surface-2)'}
         >
           Cancelar
         </button>

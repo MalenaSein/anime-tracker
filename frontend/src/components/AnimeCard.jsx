@@ -18,7 +18,8 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     nombre: anime.nombre,
     tipo: anime.tipo,
     capitulos_vistos: anime.capitulos_vistos,
-    calificacion: anime.calificacion ?? null
+    calificacion: anime.calificacion ?? null,
+    generos: anime.generos || ''
   });
 
   // FIX: sincronizar si el anime cambia externamente
@@ -28,10 +29,11 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         nombre: anime.nombre,
         tipo: anime.tipo,
         capitulos_vistos: anime.capitulos_vistos,
-        calificacion: anime.calificacion ?? null
+        calificacion: anime.calificacion ?? null,
+        generos: anime.generos || ''
       });
     }
-  }, [anime.nombre, anime.tipo, anime.capitulos_vistos, anime.calificacion, isEditing]);
+  }, [anime.nombre, anime.tipo, anime.capitulos_vistos, anime.calificacion, anime.generos, isEditing]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -94,7 +96,8 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         tipo: editedData.tipo,   // ← aquí está el fix del tipo
         capitulos_vistos: editedData.capitulos_vistos,
         estado: anime.estado,
-        calificacion: editedData.calificacion ?? anime.calificacion
+        calificacion: editedData.calificacion ?? anime.calificacion,
+        generos: editedData.generos.trim() || null
       });
       setIsEditing(false);
     }
@@ -106,7 +109,8 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
       nombre: anime.nombre,
       tipo: anime.tipo,
       capitulos_vistos: anime.capitulos_vistos,
-      calificacion: anime.calificacion ?? null
+      calificacion: anime.calificacion ?? null,
+      generos: anime.generos || ''
     });
   };
 
@@ -164,8 +168,8 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     };
   };
 
-  // ✨ NUEVO: puede editar si está viendo, completado O abandonado
-  const canEdit = ['viendo', 'completado', 'abandonado'].includes(anime.estado);
+  // ✨ NUEVO: puede editar si está viendo, completado, abandonado O por ver
+  const canEdit = ['viendo', 'completado', 'abandonado', 'por_ver'].includes(anime.estado);
 
   // ========================================
   // VERSIÓN MÓVIL — fila compacta estilo desktop
@@ -289,6 +293,14 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                   style={ms.editInput}
                   min="0"
                   placeholder="Capítulos vistos"
+                />
+                <input
+                  type="text"
+                  value={editedData.generos}
+                  onChange={(e) => setEditedData({ ...editedData, generos: e.target.value })}
+                  style={ms.editInput}
+                  maxLength={255}
+                  placeholder="Géneros (opcional)"
                 />
                 <div style={ms.editActions}>
                   <button
@@ -437,7 +449,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
               </div>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <button onClick={resetRatingModal} style={{ flex: 1, padding: '0.75rem', background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>Cancelar</button>
-                <button onClick={handleFinish} disabled={rating === 0} style={{ flex: 1, padding: '0.75rem', background: rating === 0 ? 'var(--border-strong)' : 'var(--primary)', color: 'var(--on-primary)', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: rating === 0 ? 'not-allowed' : 'pointer' }}>Finalizar</button>
+                <button onClick={handleFinish} style={{ flex: 1, padding: '0.75rem', background: 'var(--primary)', color: 'var(--on-primary)', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>{rating === 0 ? 'Finalizar sin calificar' : 'Finalizar'}</button>
               </div>
             </div>
           </div>
@@ -493,7 +505,17 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
 
         <div>
           {isEditing ? (
-            <input type="text" value={editedData.nombre} onChange={(e) => setEditedData({ ...editedData, nombre: e.target.value })} style={styles.input} autoFocus />
+            <>
+              <input type="text" value={editedData.nombre} onChange={(e) => setEditedData({ ...editedData, nombre: e.target.value })} style={styles.input} autoFocus />
+              <input
+                type="text"
+                value={editedData.generos}
+                onChange={(e) => setEditedData({ ...editedData, generos: e.target.value })}
+                style={{ ...styles.input, marginTop: '0.35rem' }}
+                maxLength={255}
+                placeholder="Géneros (opcional)"
+              />
+            </>
           ) : (
             <div style={styles.name}>{anime.nombre}</div>
           )}
@@ -637,7 +659,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
             </div>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <button onClick={resetRatingModal} style={{ flex: 1, padding: '0.75rem', background: 'var(--surface-2)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>Cancelar</button>
-              <button onClick={handleFinish} disabled={rating === 0} style={{ flex: 1, padding: '0.75rem', background: rating === 0 ? 'var(--border-strong)' : 'var(--primary)', color: 'var(--on-primary)', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: rating === 0 ? 'not-allowed' : 'pointer' }}>Finalizar</button>
+              <button onClick={handleFinish} style={{ flex: 1, padding: '0.75rem', background: 'var(--primary)', color: 'var(--on-primary)', border: 'none', borderRadius: '0.5rem', fontWeight: '500', cursor: 'pointer' }}>{rating === 0 ? 'Finalizar sin calificar' : 'Finalizar'}</button>
             </div>
           </div>
         </div>

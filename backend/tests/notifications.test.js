@@ -52,6 +52,30 @@ test('list devuelve notificaciones con estado read y contador de no leídas', as
   }
 });
 
+test('list devuelve nextCursor cuando hay más páginas', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM notifications n')) {
+      return [[
+        { id: 5, type: 'club_post', title: 'a', body: 'b', read_at: null },
+        { id: 4, type: 'club_post', title: 'a', body: 'b', read_at: null },
+        { id: 3, type: 'club_post', title: 'a', body: 'b', read_at: null }
+      ]];
+    }
+    return [[{ count: 3 }]];
+  });
+
+  try {
+    const res = createRes();
+    await notificationController.list({ user: { id: 1 }, query: { limit: '2' } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.notifications.length, 2);
+    assert.equal(res.body.notifications[1].id, 4);
+    assert.equal(res.body.nextCursor, 4);
+  } finally {
+    restoreDb();
+  }
+});
+
 test('markRead valida el id y actualiza solo la notificación del usuario', async () => {
   let updateParams;
   const restoreDb = mockQuery(async (sql, params) => {

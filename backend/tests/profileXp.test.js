@@ -116,7 +116,15 @@ test('getMyProfile devuelve perfil, nivel y logros', async () => {
         favorite_anime_nombre: 'Naruto'
       }]];
     }
-    if (sql.includes('SELECT total_xp FROM user_stats')) return [[{ total_xp: 120 }]];
+    if (sql.includes('FROM user_stats')) {
+      return [[{
+        total_xp: 120,
+        episodes_watched: 42,
+        animes_completed: 3,
+        current_streak: 2,
+        longest_streak: 5
+      }]];
+    }
     if (sql.includes('FROM achievements ac')) {
       return [[{
         code: 'first_completed',
@@ -183,6 +191,48 @@ test('getPublicProfile oculta perfiles privados o inexistentes', async () => {
     const res = createRes();
     await profileController.getPublicProfile({ params: { username: 'privado' } }, res);
     assert.equal(res.statusCode, 404);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('refreshDerivedStats recalcula episodios y completados del usuario', async () => {
+  let receivedParams;
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('UPDATE user_stats us')) {
+      receivedParams = params;
+      return [{}];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    await xpService.refreshDerivedStats(7);
+    assert.deepEqual(receivedParams, [7, 7, 7]);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('evaluateStatAchievements desbloquea logros por estadísticas y perfil', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('SELECT episodes_watched, longest_streak FROM user_stats')) {
+      return [[{ episodes_watched: 120, longest_streak: 35 }]];
+    }
+    if (sql.includes('FROM user_profiles WHERE user_id')) {
+      return [[{ bio: 'Fan', avatar_url: 'https://a.b/c.png', favorite_anime_id: 2 }]];
+    }
+    if (sql.includes('SELECT id, xp_reward FROM achievements')) return [[{ id: 1, xp_reward: 50 }]];
+    if (sql.startsWith('INSERT IGNORE INTO user_achievements')) return [{ affectedRows: 1 }];
+    if (sql.startsWith('SELECT id FROM xp_events')) return [[]];
+    if (sql.startsWith('INSERT INTO xp_events')) return [{ insertId: 1 }];
+    if (sql.startsWith('UPDATE user_stats SET total_xp')) return [{}];
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const unlocked = await xpService.evaluateStatAchievements(7);
+    assert.deepEqual(unlocked.sort(), ['episodes_100', 'profile_complete', 'streak_30']);
   } finally {
     restoreDb();
   }

@@ -276,7 +276,14 @@ export const socialAPI = {
 // API DE CLUBES
 // ============================================
 export const clubAPI = {
-  getAll: (q = '') => jsonRequest(`/clubs${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  getAll: (q = '', { limit, offset } = {}) => {
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (limit) params.set('limit', String(limit));
+    if (offset) params.set('offset', String(offset));
+    const query = params.toString();
+    return jsonRequest(`/clubs${query ? `?${query}` : ''}`);
+  },
 
   create: ({ name, description }) => jsonRequest('/clubs', {
     method: 'POST',
@@ -317,7 +324,13 @@ export const clubAPI = {
 // API DE NOTIFICACIONES
 // ============================================
 export const notificationAPI = {
-  getAll: () => jsonRequest('/notifications'),
+  getAll: ({ limit, before } = {}) => {
+    const params = new URLSearchParams();
+    if (limit) params.set('limit', String(limit));
+    if (before) params.set('before', String(before));
+    const query = params.toString();
+    return jsonRequest(`/notifications${query ? `?${query}` : ''}`);
+  },
 
   getSettings: () => jsonRequest('/notifications/settings'),
 

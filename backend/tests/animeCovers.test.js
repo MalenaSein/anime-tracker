@@ -4,10 +4,13 @@ const db = require('../config/database');
 const imageService = require('../services/imageService');
 
 const externalCalls = [];
-imageService.obtenerImagenAnime = async (nombre) => {
+imageService.obtenerDatosAnime = async (nombre) => {
   externalCalls.push(nombre);
   if (nombre.startsWith('Externa')) {
-    return `https://external.test/${encodeURIComponent(nombre)}.jpg`;
+    return {
+      imagen_url: `https://external.test/${encodeURIComponent(nombre)}.jpg`,
+      generos: 'Action, Drama'
+    };
   }
   return null;
 };
@@ -46,7 +49,7 @@ test.beforeEach(() => {
   externalCalls.length = 0;
 });
 
-test('createAnime usa la portada incluida sin buscar afuera', async () => {
+test('createAnime usa la portada incluida', async () => {
   let insertParams;
   const restoreDb = mockQuery(async (sql, params) => {
     if (sql.includes('LOWER(TRIM(nombre))')) {
@@ -71,7 +74,7 @@ test('createAnime usa la portada incluida sin buscar afuera', async () => {
 
     assert.equal(res.statusCode, 201);
     assert.equal(insertParams[2], BUNDLED_COVER);
-    assert.equal(externalCalls.includes(BUNDLED_NAME), false);
+    assert.equal(insertParams[6], null);
   } finally {
     restoreDb();
   }

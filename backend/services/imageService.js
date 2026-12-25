@@ -1,7 +1,7 @@
 const fetch = require('node-fetch');
 
 // ============================================
-// SERVICIO PARA OBTENER IMÁGENES DE ANIME
+// SERVICIO PARA OBTENER DATOS DE ANIME
 // ============================================
 // AniList es la fuente principal (búsqueda más confiable y sin rate limit
 // tan agresivo). Jikan/MyAnimeList queda como fallback.
@@ -17,7 +17,16 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
   }
 }
 
-async function obtenerImagenAniList(nombreAnime) {
+function joinGenres(genres) {
+  if (!Array.isArray(genres)) return null;
+  const clean = genres
+    .map((genre) => (typeof genre === 'string' ? genre.trim() : ''))
+    .filter(Boolean);
+  if (clean.length === 0) return null;
+  return clean.join(', ').slice(0, 255);
+}
+
+async function obtenerDatosAniList(nombreAnime) {
   try {
     const query = `
       query ($search: String) {
@@ -26,6 +35,7 @@ async function obtenerImagenAniList(nombreAnime) {
             extraLarge
             large
           }
+          genres
         }
       }
     `;
@@ -39,16 +49,20 @@ async function obtenerImagenAniList(nombreAnime) {
     if (!response.ok) return null;
 
     const data = await response.json();
-    return data.data?.Media?.coverImage?.extraLarge ||
-      data.data?.Media?.coverImage?.large ||
-      null;
+    const media = data.data?.Media;
+    if (!media) return null;
+
+    return {
+      imagen_url: media.coverImage?.extraLarge || media.coverImage?.large || null,
+      generos: joinGenres(media.genres)
+    };
   } catch (error) {
-    console.error('❌ Error obteniendo imagen de AniList:', error.message);
+    console.error('❌ Error obteniendo datos de AniList:', error.message);
     return null;
   }
 }
 
-async function obtenerImagenJikan(nombreAnime) {
+async function obtenerDatosJikan(nombreAnime) {
   try {
     const searchUrl = `https://api.jikan.moe/v4/anime?q=${encodeURIComponent(nombreAnime)}&limit=1`;
     const response = await fetchWithTimeout(searchUrl);
@@ -57,11 +71,40 @@ async function obtenerImagenJikan(nombreAnime) {
 
     const data = await response.json();
     const anime = data.data?.[0];
-    return anime?.images?.jpg?.large_image_url || anime?.images?.jpg?.image_url || null;
+    if (!anime) return null;
+
+    return {
+      imagen_url: anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url || null,
+      generos: joinGenres((anime.genres || []).map((genre) => genre?.name))
+    };
   } catch (error) {
-    console.error('❌ Error obteniendo imagen de Jikan:', error.message);
+    console.error('❌ Error obteniendo datos de Jikan:', error.message);
     return null;
   }
+}
+
+/**
+ * Busca un anime y retorna su portada y géneros.
+ * @param {string} nombreAnime - Nombre del anime a buscar
+ * @returns {Promise<{imagen_url: string|null, generos: string|null}|null>}
+ */
+async function obtenerDatosAnime(nombreAnime) {
+  console.log(`🔍 Buscando datos para: ${nombreAnime}`);
+
+  const aniListData = await obtenerDatosAniList(nombreAnime);
+  if (aniListData && (aniListData.imagen_url || aniListData.generos)) {
+    console.log(`✅ Datos encontrados (AniList): ${aniListData.imagen_url || 'sin portada'}`);
+    return aniListData;
+  }
+
+  const jikanData = await obtenerDatosJikan(nombreAnime);
+  if (jikanData && (jikanData.imagen_url || jikanData.generos)) {
+    console.log(`✅ Datos encontrados (Jikan): ${jikanData.imagen_url || 'sin portada'}`);
+    return jikanData;
+  }
+
+  console.log('⚠️ No se encontraron datos para este anime');
+  return null;
 }
 
 /**
@@ -70,22 +113,8 @@ async function obtenerImagenJikan(nombreAnime) {
  * @returns {Promise<string|null>} - URL de la imagen o null si no se encuentra
  */
 async function obtenerImagenAnime(nombreAnime) {
-  console.log(`🔍 Buscando imagen para: ${nombreAnime}`);
-
-  const aniListImage = await obtenerImagenAniList(nombreAnime);
-  if (aniListImage) {
-    console.log(`✅ Imagen encontrada (AniList): ${aniListImage}`);
-    return aniListImage;
-  }
-
-  const jikanImage = await obtenerImagenJikan(nombreAnime);
-  if (jikanImage) {
-    console.log(`✅ Imagen encontrada (Jikan): ${jikanImage}`);
-    return jikanImage;
-  }
-
-  console.log('⚠️ No se encontró imagen para este anime');
-  return null;
+  const data = await obtenerDatosAnime(nombreAnime);
+  return data?.imagen_url || null;
 }
 
 /**
@@ -96,6 +125,7 @@ function obtenerImagenPorDefecto() {
 }
 
 module.exports = {
+  obtenerDatosAnime,
   obtenerImagenAnime,
   obtenerImagenPorDefecto
 };

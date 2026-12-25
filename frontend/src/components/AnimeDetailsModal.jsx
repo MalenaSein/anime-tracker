@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Star, Tv, Trash2, ExternalLink, Loader2, Save } from 'lucide-react';
 import { ratingAPI, streamingAPI } from '../services/api';
 
@@ -48,6 +48,9 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
   const [savingRating, setSavingRating] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const flashTimerRef = useRef(null);
+
+  useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,7 +91,8 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
 
   const flashMessage = (text) => {
     setMessage(text);
-    setTimeout(() => setMessage(''), 2500);
+    window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => setMessage(''), 2500);
   };
 
   const handleSaveStreaming = async () => {

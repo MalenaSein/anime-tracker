@@ -23,15 +23,34 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs }) => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const wrapRef = useRef(null);
+  // Ids marcados como leídos localmente que el servidor todavía no reflejó.
+  // Evita que el polling de fondo revierta el estado optimista.
+  const pendingReadRef = useRef(new Set());
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
       const data = await notificationAPI.getAll();
-      setNotifications(data.notifications || []);
-      setUnreadCount(Number(data.unreadCount) || 0);
+      const incoming = data.notifications || [];
+      incoming.forEach((item) => {
+        if (item.read && pendingReadRef.current.has(item.id)) {
+          pendingReadRef.current.delete(item.id);
+        }
+      });
+      const merged = incoming.map((item) => (
+        pendingReadRef.current.has(item.id) ? { ...item, read: true } : item
+      ));
+      const serverUnread = Number(data.unreadCount) || 0;
+      const stillUnreadLocally = incoming.filter(
+        (item) => !item.read && pendingReadRef.current.has(item.id)
+      ).length;
+      setNotifications(merged);
+      setUnreadCount(Math.max(0, serverUnread - stillUnreadLocally));
+      setNextCursor(data.nextCursor || null);
       setError('');
     } catch (err) {
       if (!silent) setError(err.message || 'No se pudieron cargar las notificaciones');
@@ -79,11 +98,15 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs }) => {
 
   const handleNotificationClick = (notification) => {
     if (!notification.read) {
+      pendingReadRef.current.add(notification.id);
       setNotifications((previous) => previous.map((item) => (
         item.id === notification.id ? { ...item, read: true } : item
       )));
       setUnreadCount((count) => Math.max(0, count - 1));
-      notificationAPI.markRead(notification.id).catch(() => load(true));
+      notificationAPI.markRead(notification.id).catch(() => {
+        pendingReadRef.current.delete(notification.id);
+        load(true);
+      });
     }
 
     if (notification.type === 'friend_request' || notification.type === 'friend_accepted') {
@@ -115,14 +138,42 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs }) => {
     }
   };
 
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const data = await notificationAPI.getAll({ before: nextCursor, limit: 30 });
+      const incoming = data.notifications || [];
+      incoming.forEach((item) => {
+        if (item.read && pendingReadRef.current.has(item.id)) pendingReadRef.current.delete(item.id);
+      });
+      const merged = incoming.map((item) => (
+        pendingReadRef.current.has(item.id) ? { ...item, read: true } : item
+      ));
+      setNotifications((previous) => {
+        const seen = new Set(previous.map((item) => item.id));
+        return [...previous, ...merged.filter((item) => !seen.has(item.id))];
+      });
+      setNextCursor(data.nextCursor || null);
+      setError('');
+    } catch (err) {
+      setError(err.message || 'No se pudieron cargar más notificaciones');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   const handleMarkAllRead = async () => {
     if (unreadCount === 0 || markingAll) return;
     setMarkingAll(true);
+    const pendingIds = notifications.filter((item) => !item.read).map((item) => item.id);
+    pendingIds.forEach((id) => pendingReadRef.current.add(id));
     setNotifications((previous) => previous.map((item) => ({ ...item, read: true })));
     setUnreadCount(0);
     try {
       await notificationAPI.markAllRead();
     } catch (err) {
+      pendingIds.forEach((id) => pendingReadRef.current.delete(id));
       setError(err.message || 'No se pudieron marcar como leídas');
       load(true);
     } finally {
@@ -171,30 +222,44 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs }) => {
           ) : notifications.length === 0 ? (
             <div className="notification-empty">No tenés notificaciones.</div>
           ) : (
-            <ul className="notification-list">
-              {notifications.map((notification) => (
-                <li key={notification.id}>
+            <>
+              <ul className="notification-list">
+                {notifications.map((notification) => (
+                  <li key={notification.id}>
+                    <button
+                      type="button"
+                      className={`notification-item ${notification.read ? '' : 'is-unread'}`}
+                      onClick={() => handleNotificationClick(notification)}
+                      role="menuitem"
+                    >
+                      <span className="notification-icon" aria-hidden="true">
+                        {notification.type === 'friend_request' ? <UserPlus size={16} />
+                          : notification.type === 'club_post' ? <FileText size={16} />
+                            : notification.type === 'club_chat' ? <MessageSquare size={16} />
+                              : <Users size={16} />}
+                      </span>
+                      <span className="notification-content">
+                        <span className="notification-title">{notification.title}</span>
+                        <span className="notification-body">{notification.body}</span>
+                        <span className="notification-time">{formatRelativeTime(notification.created_at)}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {nextCursor && (
+                <div style={{ padding: '0.5rem 0.85rem 0.75rem', textAlign: 'center' }}>
                   <button
                     type="button"
-                    className={`notification-item ${notification.read ? '' : 'is-unread'}`}
-                    onClick={() => handleNotificationClick(notification)}
-                    role="menuitem"
+                    className="notification-mark-all"
+                    onClick={loadMore}
+                    disabled={loadingMore}
                   >
-                    <span className="notification-icon" aria-hidden="true">
-                      {notification.type === 'friend_request' ? <UserPlus size={16} />
-                        : notification.type === 'club_post' ? <FileText size={16} />
-                          : notification.type === 'club_chat' ? <MessageSquare size={16} />
-                            : <Users size={16} />}
-                    </span>
-                    <span className="notification-content">
-                      <span className="notification-title">{notification.title}</span>
-                      <span className="notification-body">{notification.body}</span>
-                      <span className="notification-time">{formatRelativeTime(notification.created_at)}</span>
-                    </span>
+                    {loadingMore ? <Loader2 size={13} className="spin" /> : null} Cargar más
                   </button>
-                </li>
-              ))}
-            </ul>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

@@ -383,7 +383,12 @@ exports.removeFriend = async (req, res) => {
 exports.getClubs = async (req, res) => {
   try {
     const userId = req.user.id;
-    const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const requestQuery = req.query || {};
+    const query = typeof requestQuery.q === 'string' ? requestQuery.q.trim() : '';
+    const limitRaw = toInteger(requestQuery.limit);
+    const limit = limitRaw !== null && limitRaw > 0 && limitRaw <= 100 ? limitRaw : 50;
+    const offsetRaw = toInteger(requestQuery.offset);
+    const offset = offsetRaw !== null && offsetRaw >= 0 ? offsetRaw : 0;
     const params = [userId];
 
     let sql = `SELECT c.id, c.name, c.description, c.owner_id, c.created_at,
@@ -395,21 +400,26 @@ exports.getClubs = async (req, res) => {
 
     if (query) {
       if (query.length > 80) {
-        return res.status(400).json({ error: 'Búsqueda demasiado larga' });
+        return res.status(400).json({ error: 'Búsqueda demasiada larga' });
       }
       sql += ' WHERE c.name LIKE ? OR c.description LIKE ?';
       params.push(`%${query}%`, `%${query}%`);
     }
 
-    sql += ' ORDER BY joined DESC, member_count DESC, c.created_at DESC LIMIT 100';
+    sql += ` ORDER BY joined DESC, member_count DESC, c.created_at DESC LIMIT ${limit + 1} OFFSET ${offset}`;
     const [rows] = await db.query(sql, params);
 
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+
     res.json({
-      clubs: rows.map((row) => ({
+      clubs: page.map((row) => ({
         ...row,
         member_count: Number(row.member_count),
         joined: Boolean(Number(row.joined))
-      }))
+      })),
+      hasMore,
+      nextOffset: offset + page.length
     });
   } catch (error) {
     console.error('❌ Error listando clubes:', error);

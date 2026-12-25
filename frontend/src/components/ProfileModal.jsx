@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Trash2, Edit2, Eye, EyeOff, X, Sparkles, Trophy, Star, Save, Crown, Bell, CalendarDays, UserPlus, FileText, MessageSquare } from 'lucide-react';
 import { authAPI, profileAPI, animeAPI, notificationAPI } from '../services/api';
 import PremiumModal from './PremiumModal';
@@ -56,6 +56,9 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
   const [isPublic, setIsPublic] = useState(false);
   const [notificationSettings, setNotificationSettings] = useState(DEFAULT_NOTIFICATION_SETTINGS);
   const [notificationSettingsLoading, setNotificationSettingsLoading] = useState(false);
+  const closeTimerRef = useRef(null);
+
+  useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
 
   useEffect(() => {
     if (!show || view !== 'notifications') return undefined;
@@ -141,7 +144,8 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
       localStorage.setItem('user', JSON.stringify({ ...user, username: data.user.username }));
       setSuccess('¡Nombre de usuario actualizado!');
       onUsernameChanged({ ...user, username: data.user.username });
-      setTimeout(() => { reset(); onClose(); }, 1500);
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = window.setTimeout(() => { reset(); onClose(); }, 1500);
     } catch (err) {
       setError(err.message || 'Error al conectar con el servidor');
     } finally {
@@ -422,6 +426,16 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-subtle)', marginTop: '0.35rem' }}>
                     {profileData.progress?.xpIntoLevel || 0} / {profileData.progress?.xpForNextLevel || 100} XP para el siguiente nivel
                   </div>
+                </div>
+
+                <div style={{
+                  display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.4rem 0.75rem',
+                  marginBottom: '1rem', fontSize: '0.78rem', color: 'var(--text-muted)'
+                }}>
+                  <span>Episodios: <strong style={{ color: 'var(--text-strong)' }}>{profileData.progress?.episodesWatched || 0}</strong></span>
+                  <span>Completados: <strong style={{ color: 'var(--text-strong)' }}>{profileData.progress?.animesCompleted || 0}</strong></span>
+                  <span>Racha actual: <strong style={{ color: 'var(--text-strong)' }}>{profileData.progress?.currentStreak || 0}</strong></span>
+                  <span>Racha máxima: <strong style={{ color: 'var(--text-strong)' }}>{profileData.progress?.longestStreak || 0}</strong></span>
                 </div>
 
                 <form onSubmit={handleSaveProfile}>

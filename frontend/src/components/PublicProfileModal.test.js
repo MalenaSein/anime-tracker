@@ -1,0 +1,85 @@
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import PublicProfileModal from './PublicProfileModal';
+import { profileAPI } from '../services/api';
+
+jest.mock('../services/api', () => ({
+  profileAPI: {
+    getPublic: jest.fn()
+  }
+}));
+
+global.IS_REACT_ACT_ENVIRONMENT = true;
+
+let container;
+let root;
+
+function mount(element) {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  act(() => {
+    root.render(element);
+  });
+}
+
+async function flush() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+beforeEach(() => {
+  profileAPI.getPublic.mockResolvedValue({
+    profile: {
+      user_id: 2,
+      username: 'beto',
+      bio: 'Fan del shonen',
+      avatar_url: null,
+      accent_color: '#123456',
+      favorite_anime_nombre: 'Naruto'
+    },
+    progress: {
+      totalXp: 240,
+      level: 3,
+      xpIntoLevel: 40,
+      xpForNextLevel: 100,
+      episodesWatched: 120,
+      animesCompleted: 4,
+      currentStreak: 2,
+      longestStreak: 7
+    },
+    achievements: [{
+      code: 'first_completed',
+      nombre: 'Primer final',
+      descripcion: 'Completaste tu primer anime',
+      xp_reward: 50
+    }]
+  });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  jest.clearAllMocks();
+});
+
+test('PublicProfileModal muestra el perfil público y sus estadísticas', async () => {
+  mount(<PublicProfileModal username="beto" onClose={jest.fn()} />);
+  await flush();
+
+  expect(profileAPI.getPublic).toHaveBeenCalledWith('beto');
+  expect(container.textContent).toContain('@beto');
+  expect(container.textContent).toContain('Fan del shonen');
+  expect(container.textContent).toContain('Nivel 3');
+  expect(container.textContent).toContain('Primer final');
+  expect(container.textContent).toContain('Episodios: 120');
+});
+
+test('PublicProfileModal muestra un error si el perfil no es público', async () => {
+  profileAPI.getPublic.mockRejectedValue(new Error('Perfil no encontrado'));
+  mount(<PublicProfileModal username="nadie" onClose={jest.fn()} />);
+  await flush();
+
+  expect(container.textContent).toContain('Perfil no encontrado');
+});

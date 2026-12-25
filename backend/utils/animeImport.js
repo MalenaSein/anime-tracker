@@ -19,7 +19,7 @@ function normalizeAnimeImport(item) {
     return { ok: false, error: 'Formato de anime inválido' };
   }
 
-  const { nombre, tipo, estado, calificacion, capitulos_vistos, imagen_url } = item;
+  const { nombre, tipo, estado, calificacion, capitulos_vistos, imagen_url, generos } = item;
 
   if (!isNonEmptyString(nombre)) {
     return { ok: false, error: 'El nombre es obligatorio' };
@@ -67,6 +67,14 @@ function normalizeAnimeImport(item) {
     imagen = imagen_url.trim();
   }
 
+  let generosLimpios = null;
+  if (generos !== undefined && generos !== null && generos !== '') {
+    if (typeof generos !== 'string') {
+      return { ok: false, error: 'generos debe ser texto' };
+    }
+    generosLimpios = generos.trim().slice(0, 255) || null;
+  }
+
   return {
     ok: true,
     value: {
@@ -75,7 +83,8 @@ function normalizeAnimeImport(item) {
       estado: estadoNormalizado,
       calificacion: rating,
       capitulos_vistos: capsRaw,
-      imagen_url: imagen
+      imagen_url: imagen,
+      generos: generosLimpios
     }
   };
 }

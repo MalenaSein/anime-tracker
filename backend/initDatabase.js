@@ -47,9 +47,6 @@ async function initDatabase() {
           email VARCHAR(100) NOT NULL UNIQUE,
           password VARCHAR(255) NOT NULL,
           firebase_uid VARCHAR(255) NULL,
-          recovery_pin VARCHAR(255),
-          reset_token VARCHAR(255),
-          reset_token_expiry DATETIME,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           UNIQUE KEY unique_firebase_uid (firebase_uid),
           INDEX idx_email (email),
@@ -58,7 +55,6 @@ async function initDatabase() {
       `);
       console.log('✅ Tabla "usuarios" creada');
     } else {
-      // Migración: agregar recovery_pin si no existe
       const [cols] = await db.query(`
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'usuarios'
@@ -66,17 +62,16 @@ async function initDatabase() {
       `);
       const colNames = cols.map(c => c.COLUMN_NAME);
 
-      if (!colNames.includes('recovery_pin')) {
-        await db.query(`ALTER TABLE usuarios ADD COLUMN recovery_pin VARCHAR(255) NULL`);
-        console.log('✅ Columna recovery_pin agregada a usuarios');
-      }
-      if (!colNames.includes('reset_token')) {
-        await db.query(`ALTER TABLE usuarios ADD COLUMN reset_token VARCHAR(255)`);
-        console.log('✅ Columna reset_token agregada a usuarios');
-      }
-      if (!colNames.includes('reset_token_expiry')) {
-        await db.query(`ALTER TABLE usuarios ADD COLUMN reset_token_expiry DATETIME`);
-        console.log('✅ Columna reset_token_expiry agregada a usuarios');
+      // Columnas legacy de recuperación de contraseña: ya no se usan
+      // (el reset va por Firebase). Se eliminan para evitar código muerto.
+      for (const legacyColumn of ['recovery_pin', 'reset_token', 'reset_token_expiry']) {
+        if (colNames.includes(legacyColumn)) {
+          await db.query(`ALTER TABLE usuarios DROP COLUMN ${legacyColumn}`)
+            .catch((error) => {
+              console.warn(`⚠️ No se pudo eliminar la columna legacy ${legacyColumn}:`, error.message);
+            });
+          console.log(`✅ Columna legacy ${legacyColumn} eliminada de usuarios`);
+        }
       }
 
       if (!colNames.includes('firebase_uid')) {
@@ -318,12 +313,36 @@ async function initDatabase() {
         CREATE TABLE user_stats (
           user_id INT PRIMARY KEY,
           total_xp INT NOT NULL DEFAULT 0,
+          episodes_watched INT NOT NULL DEFAULT 0,
+          animes_completed INT NOT NULL DEFAULT 0,
+          current_streak INT NOT NULL DEFAULT 0,
+          longest_streak INT NOT NULL DEFAULT 0,
+          last_activity_date DATE NULL,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
       console.log('✅ Tabla "user_stats" creada');
     } else {
+      const [statColumns] = await db.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_stats'
+          AND COLUMN_NAME IN ('episodes_watched', 'animes_completed', 'current_streak', 'longest_streak', 'last_activity_date')
+      `);
+      const statColumnNames = statColumns.map(c => c.COLUMN_NAME);
+      const statMigrations = [
+        ['episodes_watched', 'INT NOT NULL DEFAULT 0'],
+        ['animes_completed', 'INT NOT NULL DEFAULT 0'],
+        ['current_streak', 'INT NOT NULL DEFAULT 0'],
+        ['longest_streak', 'INT NOT NULL DEFAULT 0'],
+        ['last_activity_date', 'DATE NULL']
+      ];
+      for (const [column, definition] of statMigrations) {
+        if (!statColumnNames.includes(column)) {
+          await db.query(`ALTER TABLE user_stats ADD COLUMN ${column} ${definition}`);
+          console.log(`✅ Columna ${column} agregada a user_stats`);
+        }
+      }
       console.log('✅ Tabla "user_stats" verificada');
     }
 
@@ -366,9 +385,14 @@ async function initDatabase() {
       INSERT IGNORE INTO achievements (code, nombre, descripcion, xp_reward) VALUES
         ('first_completed', 'Primer final', 'Completaste tu primer anime', 50),
         ('five_completed', 'Maratón', 'Completaste 5 animes', 150),
+        ('ten_completed', 'Coleccionista', 'Completaste 10 animes', 300),
         ('first_rating', 'Crítico', 'Calificaste un anime', 20),
+        ('ratings_25', 'Juez', 'Calificaste 25 animes', 200),
         ('first_episode_rating', 'Detallista', 'Calificaste una temporada o episodio', 30),
-        ('first_streaming', 'Encontró su fuente', 'Guardaste dónde ves un anime', 20)
+        ('first_streaming', 'Encontró su fuente', 'Guardaste dónde ves un anime', 20),
+        ('episodes_100', 'Cien episodios', 'Viste 100 episodios', 200),
+        ('profile_complete', 'Perfil completo', 'Completaste tu perfil con avatar, bio y favorito', 100),
+        ('streak_30', 'Constancia', 'Mantuviste una racha de 30 días', 500)
     `);
 
     if (!tableExists('user_achievements')) {

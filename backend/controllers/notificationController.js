@@ -10,29 +10,43 @@ const {
 exports.list = async (req, res) => {
   try {
     const userId = req.user.id;
-    const [rows] = await db.query(
-      `SELECT n.id, n.type, n.title, n.body, n.link, n.actor_id,
+    const query = req.query || {};
+    const limitRaw = toInteger(query.limit);
+    const limit = limitRaw !== null && limitRaw > 0 && limitRaw <= 50 ? limitRaw : 30;
+    const before = toInteger(query.before);
+
+    const params = [userId];
+    let sql = `SELECT n.id, n.type, n.title, n.body, n.link, n.actor_id,
               n.read_at, n.created_at, u.username AS actor_username,
               p.avatar_url AS actor_avatar
        FROM notifications n
        LEFT JOIN usuarios u ON u.id = n.actor_id
        LEFT JOIN user_profiles p ON p.user_id = n.actor_id
-       WHERE n.user_id = ?
-       ORDER BY n.created_at DESC, n.id DESC
-       LIMIT 30`,
-      [userId]
-    );
+       WHERE n.user_id = ?`;
+
+    if (before !== null && before > 0) {
+      sql += ' AND n.id < ?';
+      params.push(before);
+    }
+
+    sql += ` ORDER BY n.created_at DESC, n.id DESC LIMIT ${limit + 1}`;
+    const [rows] = await db.query(sql, params);
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+
     const [counts] = await db.query(
       'SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL',
       [userId]
     );
 
     res.json({
-      notifications: rows.map((row) => ({
+      notifications: page.map((row) => ({
         ...row,
         read: Boolean(row.read_at)
       })),
-      unreadCount: Number(counts[0]?.count || 0)
+      unreadCount: Number(counts[0]?.count || 0),
+      nextCursor: hasMore ? page[page.length - 1].id : null
     });
   } catch (error) {
     console.error('❌ Error listando notificaciones:', error);
@@ -80,12 +94,15 @@ exports.markRead = async (req, res) => {
       return res.status(400).json({ error: 'Notificación inválida' });
     }
 
-    await db.query(
+    const [result] = await db.query(
       `UPDATE notifications
        SET read_at = COALESCE(read_at, NOW())
        WHERE id = ? AND user_id = ?`,
       [notificationId, req.user.id]
     );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Notificación no encontrada' });
+    }
     res.json({ ok: true });
   } catch (error) {
     console.error('❌ Error marcando notificación:', error);

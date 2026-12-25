@@ -183,7 +183,7 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
               onClick={onClose}
               style={styles.cancelButton}
               onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
-              onMouseOut={(e) => e.target.style.background = 'var(--text)'}
+              onMouseOut={(e) => e.target.style.background = 'var(--surface-2)'}
             >
               Cancelar
             </button>

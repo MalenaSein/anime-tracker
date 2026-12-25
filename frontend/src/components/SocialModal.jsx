@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X, Users, UserPlus, Check, Search, Trash2, Loader2, User
 } from 'lucide-react';
 import { socialAPI } from '../services/api';
+import PublicProfileModal from './PublicProfileModal';
 
 const EMPTY_FRIENDS = { friends: [], incoming: [], outgoing: [], friendsCount: 0 };
 
@@ -29,10 +30,15 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
   const [userResults, setUserResults] = useState([]);
   const [searchingUsers, setSearchingUsers] = useState(false);
   const [busyKey, setBusyKey] = useState('');
+  const [profileUsername, setProfileUsername] = useState('');
+  const flashTimerRef = useRef(null);
+
+  useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
 
   const flash = (text) => {
     setMessage(text);
-    window.setTimeout(() => setMessage(''), 3000);
+    window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => setMessage(''), 3000);
   };
 
   const refreshFriends = async () => {
@@ -142,6 +148,7 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
   };
 
   return (
+    <>
     <div className="social-overlay" onClick={onClose}>
       <div
         className="social-modal"
@@ -195,19 +202,28 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
                           <Avatar url={result.avatar_url} alt={result.username} />
                           <span>{result.username}</span>
                         </div>
-                        {result.friendship === 'none' && (
+                        <div className="social-actions">
                           <button
                             type="button"
-                            className="btn-details-primary"
-                            onClick={() => handleAddFriend(result)}
-                            disabled={busyKey === `user-${result.id}`}
+                            className="social-tab"
+                            onClick={() => setProfileUsername(result.username)}
                           >
-                            <UserPlus size={14} /> Agregar
+                            Perfil
                           </button>
-                        )}
-                        {result.friendship === 'outgoing' && <span className="social-note">Solicitud enviada</span>}
-                        {result.friendship === 'incoming' && <span className="social-note">Te envió solicitud</span>}
-                        {result.friendship === 'friends' && <span className="social-note">Ya son amigos</span>}
+                          {result.friendship === 'none' && (
+                            <button
+                              type="button"
+                              className="btn-details-primary"
+                              onClick={() => handleAddFriend(result)}
+                              disabled={busyKey === `user-${result.id}`}
+                            >
+                              <UserPlus size={14} /> Agregar
+                            </button>
+                          )}
+                          {result.friendship === 'outgoing' && <span className="social-note">Solicitud enviada</span>}
+                          {result.friendship === 'incoming' && <span className="social-note">Te envió solicitud</span>}
+                          {result.friendship === 'friends' && <span className="social-note">Ya son amigos</span>}
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -225,6 +241,13 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
                           <span>{request.username}</span>
                         </div>
                         <div className="social-actions">
+                          <button
+                            type="button"
+                            className="social-tab"
+                            onClick={() => setProfileUsername(request.username)}
+                          >
+                            Perfil
+                          </button>
                           <button
                             type="button"
                             className="btn-details-primary"
@@ -260,14 +283,23 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
                           <Avatar url={friend.avatar_url} alt={friend.username} />
                           <span>{friend.username}</span>
                         </div>
-                        <button
-                          type="button"
-                          className="btn-details-danger"
-                          onClick={() => handleRemoveFriend(friend)}
-                          disabled={busyKey === `friend-${friend.user_id}`}
-                        >
-                          <Trash2 size={14} /> Eliminar
-                        </button>
+                        <div className="social-actions">
+                          <button
+                            type="button"
+                            className="social-tab"
+                            onClick={() => setProfileUsername(friend.username)}
+                          >
+                            Perfil
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-details-danger"
+                            onClick={() => handleRemoveFriend(friend)}
+                            disabled={busyKey === `friend-${friend.user_id}`}
+                          >
+                            <Trash2 size={14} /> Eliminar
+                          </button>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -284,14 +316,23 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
                           <Avatar url={request.avatar_url} alt={request.username} />
                           <span>{request.username}</span>
                         </div>
-                        <button
-                          type="button"
-                          className="btn-details-secondary"
-                          onClick={() => handleRemoveFriend(request)}
-                          disabled={busyKey === `friend-${request.user_id}`}
-                        >
-                          Cancelar
-                        </button>
+                        <div className="social-actions">
+                          <button
+                            type="button"
+                            className="social-tab"
+                            onClick={() => setProfileUsername(request.username)}
+                          >
+                            Perfil
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-details-secondary"
+                            onClick={() => handleRemoveFriend(request)}
+                            disabled={busyKey === `friend-${request.user_id}`}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -302,6 +343,13 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
         </div>
       </div>
     </div>
+    {profileUsername && (
+      <PublicProfileModal
+        username={profileUsername}
+        onClose={() => setProfileUsername('')}
+      />
+    )}
+    </>
   );
 };
 
