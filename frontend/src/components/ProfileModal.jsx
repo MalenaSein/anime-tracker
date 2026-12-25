@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Trash2, Edit2, Eye, EyeOff, X, Sparkles, Trophy, Star, Save, Crown, Bell, CalendarDays, UserPlus, FileText, MessageSquare, Upload, Loader2, Sun, Moon } from 'lucide-react';
+import { Trash2, Edit2, Eye, EyeOff, X, Sparkles, Trophy, Star, Save, Crown, Bell, CalendarDays, UserPlus, FileText, MessageSquare, Upload, Loader2, Sun, Moon, MessageCircle, Clapperboard } from 'lucide-react';
 import { authAPI, profileAPI, animeAPI, notificationAPI } from '../services/api';
 import PremiumModal from './PremiumModal';
 import NotificationButton from './NotificationButton';
@@ -29,6 +29,18 @@ const NOTIFICATION_OPTIONS = [
     Icon: MessageSquare,
     title: 'Chat grupal',
     description: 'Cuando llegan mensajes nuevos en tus clubes.'
+  },
+  {
+    key: 'direct_messages_enabled',
+    Icon: MessageCircle,
+    title: 'Mensajes privados',
+    description: 'Cuando un amigo te escribe por chat privado.'
+  },
+  {
+    key: 'watch_parties_enabled',
+    Icon: Clapperboard,
+    title: 'Ver en conjunto',
+    description: 'Invitaciones y mensajes de sesiones para ver anime juntos.'
   }
 ];
 
@@ -36,7 +48,9 @@ const DEFAULT_NOTIFICATION_SETTINGS = {
   calendar_enabled: true,
   friend_requests_enabled: true,
   club_posts_enabled: true,
-  club_chat_enabled: true
+  club_chat_enabled: true,
+  direct_messages_enabled: true,
+  watch_parties_enabled: true
 };
 
 const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated, onAccountDeleted }) => {

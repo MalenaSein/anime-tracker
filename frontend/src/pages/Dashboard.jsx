@@ -62,7 +62,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
       setClubsInitialId(Number.isInteger(clubId) && clubId > 0 ? clubId : null);
       setShowClubs(true);
       setShowSocial(false);
-    } else if (social === 'friends') {
+    } else if (social === 'friends' || social === 'watch-party') {
       setShowSocial(true);
     }
     if (billing === 'success') {

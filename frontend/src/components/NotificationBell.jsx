@@ -109,7 +109,9 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs }) => {
       });
     }
 
-    if (notification.type === 'friend_request' || notification.type === 'friend_accepted') {
+    if (notification.type === 'friend_request' || notification.type === 'friend_accepted'
+        || notification.type === 'direct_message' || notification.type === 'watch_party_invite'
+        || notification.type === 'watch_party_message') {
       setOpen(false);
       if (onOpenSocial) onOpenSocial('friends');
       return;

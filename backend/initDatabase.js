@@ -48,7 +48,8 @@ async function initDatabase() {
           'plans', 'subscriptions', 'billing_events',
           'friendships', 'clubs', 'club_members', 'notifications',
           'club_posts', 'club_messages', 'notification_settings',
-          'schedule_notifications', 'ad_campaigns', 'ad_impressions'
+          'schedule_notifications', 'ad_campaigns', 'ad_impressions',
+          'direct_messages', 'watch_parties', 'watch_party_messages'
         )
     `);
 
@@ -68,6 +69,9 @@ async function initDatabase() {
     const clubPostsExists = existingTables.includes('club_posts');
     const clubMessagesExists = existingTables.includes('club_messages');
     const scheduleNotificationsExists = existingTables.includes('schedule_notifications');
+    const directMessagesExists = existingTables.includes('direct_messages');
+    const watchPartiesExists = existingTables.includes('watch_parties');
+    const watchPartyMessagesExists = existingTables.includes('watch_party_messages');
 
     const tableExists = (name) => existingTables.includes(name);
 
@@ -789,13 +793,93 @@ async function initDatabase() {
           friend_requests_enabled BOOLEAN NOT NULL DEFAULT TRUE,
           club_posts_enabled BOOLEAN NOT NULL DEFAULT TRUE,
           club_chat_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          direct_messages_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          watch_parties_enabled BOOLEAN NOT NULL DEFAULT TRUE,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
       console.log('✅ Tabla "notification_settings" creada');
     } else {
+      const [notifCols] = await db.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notification_settings'
+        AND COLUMN_NAME IN ('direct_messages_enabled', 'watch_parties_enabled')
+      `);
+      const notifColNames = notifCols.map((c) => c.COLUMN_NAME);
+      if (!notifColNames.includes('direct_messages_enabled')) {
+        await db.query(
+          `ALTER TABLE notification_settings ADD COLUMN direct_messages_enabled BOOLEAN NOT NULL DEFAULT TRUE AFTER club_chat_enabled`
+        ).catch((error) => console.warn('⚠️ No se pudo agregar direct_messages_enabled:', error.message));
+      }
+      if (!notifColNames.includes('watch_parties_enabled')) {
+        await db.query(
+          `ALTER TABLE notification_settings ADD COLUMN watch_parties_enabled BOOLEAN NOT NULL DEFAULT TRUE AFTER direct_messages_enabled`
+        ).catch((error) => console.warn('⚠️ No se pudo agregar watch_parties_enabled:', error.message));
+      }
       console.log('✅ Tabla "notification_settings" verificada');
+    }
+
+    if (!directMessagesExists) {
+      await db.query(`
+        CREATE TABLE direct_messages (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          sender_id INT NOT NULL,
+          recipient_id INT NOT NULL,
+          content VARCHAR(1000) NOT NULL,
+          read_at DATETIME NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (sender_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          FOREIGN KEY (recipient_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          INDEX idx_direct_messages_pair (sender_id, recipient_id, id),
+          INDEX idx_direct_messages_recipient (recipient_id, read_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "direct_messages" creada');
+    } else {
+      console.log('✅ Tabla "direct_messages" verificada');
+    }
+
+    if (!watchPartiesExists) {
+      await db.query(`
+        CREATE TABLE watch_parties (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          host_id INT NOT NULL,
+          guest_id INT NOT NULL,
+          anime_id INT NOT NULL,
+          episode INT NOT NULL DEFAULT 1,
+          position INT NOT NULL DEFAULT 0,
+          status ENUM('active', 'ended') NOT NULL DEFAULT 'active',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (host_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          FOREIGN KEY (guest_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          FOREIGN KEY (anime_id) REFERENCES animes(id) ON DELETE CASCADE,
+          INDEX idx_watch_parties_host (host_id, status),
+          INDEX idx_watch_parties_guest (guest_id, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "watch_parties" creada');
+    } else {
+      console.log('✅ Tabla "watch_parties" verificada');
+    }
+
+    if (!watchPartyMessagesExists) {
+      await db.query(`
+        CREATE TABLE watch_party_messages (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          party_id INT NOT NULL,
+          user_id INT NOT NULL,
+          content VARCHAR(500) NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (party_id) REFERENCES watch_parties(id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          INDEX idx_watch_party_messages_party (party_id, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "watch_party_messages" creada');
+    } else {
+      console.log('✅ Tabla "watch_party_messages" verificada');
     }
 
     const [userCount] = await db.query('SELECT COUNT(*) as count FROM usuarios');

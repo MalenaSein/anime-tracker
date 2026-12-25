@@ -217,7 +217,29 @@ Endpoints: `/api/social/users`, `/api/social/friends` (y `/request`, `/respond`,
 `/api/notifications` (`GET/PUT /settings`, `/:id/read`, `/read-all`).
 Las tablas `friendships`, `clubs`, `club_members`, `club_posts`, `club_messages`, `notifications` y `notification_settings` se crean automáticamente al iniciar el backend.
 
-En **móvil**, la barra inferior tiene **Animes**, **Social**, **Calendario** y **Menú**: **Animes** abre directamente la lista por defecto en **Viendo**; **Social** abre una hoja con accesos a **Amigos** y **Clubes**; **Calendario** queda solo en la barra inferior. La barra superior desplazable muestra las categorías (**Viendo**, **Por Ver**, **Completados**, **Abandonados**) y **Estadísticas** (sin duplicar **Calendario**).
+## Chat privado entre amigos
+
+En **Amigos** cada amigo tiene un botón **Mensaje** que abre un chat 1‑a‑1; también hay una sección
+**Mensajes** con las conversaciones y contador de no leídos. El chat solo funciona entre **amigos
+aceptados**, se actualiza cada 5 s y marca los mensajes como leídos al abrirlos.
+
+- Endpoints: `GET /api/social/messages/threads` y `GET/POST /api/social/messages/:friendId`
+  (el `GET` acepta `before`/`limit` para paginar). Tabla `direct_messages`.
+- Notificaciones: categoría **Mensajes privados** (activá/desactivá en Configuración → Notificaciones).
+
+## Ver en conjunto (watch party)
+
+Con un amigo podés iniciar una **sesión para ver un anime juntos**: en **Amigos** → **Ver juntos**
+elegís un anime de tu lista; el amigo recibe la invitación. Dentro de la sala se sincronizan el
+**episodio** y el **minuto** (se actualizan solos cada 4 s) y hay un **chat** en vivo. Las sesiones
+activas aparecen en **Amigos → Sesiones activas**.
+
+- Endpoints: `GET/POST /api/social/watch-parties`, `GET/PUT/DELETE /api/social/watch-parties/:id`
+  y `GET/POST /api/social/watch-parties/:id/messages`. Tablas `watch_parties` y `watch_party_messages`.
+- La v1 sincroniza **progreso + chat**, no reproduce video embebido.
+- Notificaciones: categoría **Ver en conjunto**.
+
+En **móvil**, la barra inferior tiene **Animes**, **Social**, **Calendario** y **Menú**: **Animes** abre directamente la lista por defecto en **Viendo**; **Social** abre una hoja con accesos a **Amigos** y **Clubes**; **Calendario** queda solo en la barra inferior. La barra superior desplazable muestra las categorías (**Viendo**, **Por Ver**, **Completados**, **Abandonados**), **Buscar** y **Estadísticas** (sin duplicar **Calendario**).
 
 ## Cuentas legacy
 

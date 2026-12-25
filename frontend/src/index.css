@@ -3575,3 +3575,285 @@ button, a {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================
+   CHAT PRIVADO Y VER EN CONJUNTO
+   ============================================ */
+.social-unread {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 0.4rem;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--on-primary);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.direct-chat-modal,
+.watch-party-modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  width: 100%;
+  max-width: 30rem;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+
+.watch-party-modal {
+  max-width: 36rem;
+}
+
+.direct-chat-messages {
+  flex: 1;
+  min-height: 14rem;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: var(--sunken);
+}
+
+.direct-chat-bubble {
+  align-self: flex-start;
+  max-width: 82%;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.8rem 0.8rem 0.8rem 0.2rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.direct-chat-bubble.is-mine {
+  align-self: flex-end;
+  border-radius: 0.8rem 0.8rem 0.2rem 0.8rem;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.direct-chat-author {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 0.15rem;
+}
+
+.direct-chat-text {
+  font-size: 0.9rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.direct-chat-time {
+  font-size: 0.65rem;
+  opacity: 0.7;
+  margin-top: 0.2rem;
+  text-align: right;
+}
+
+.direct-chat-form {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.direct-chat-form .btn-details-primary {
+  flex-shrink: 0;
+}
+
+.watch-party-body {
+  padding: 0.9rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.watch-party-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.watch-party-animes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.5rem;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.watch-party-anime {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  cursor: pointer;
+  color: var(--text);
+  text-align: left;
+  font-size: 0.85rem;
+}
+
+.watch-party-anime img,
+.watch-party-anime-fallback {
+  width: 40px;
+  height: 56px;
+  border-radius: 0.35rem;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.watch-party-anime-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--border);
+  color: var(--text-subtle);
+}
+
+.watch-party-room {
+  display: flex;
+  gap: 0.9rem;
+}
+
+.watch-party-cover {
+  width: 84px;
+  height: 118px;
+  flex-shrink: 0;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: var(--sunken);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.watch-party-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.watch-party-cover-fallback {
+  color: var(--text-subtle);
+}
+
+.watch-party-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.watch-party-title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text-strong);
+}
+
+.watch-party-participants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.watch-party-participant {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.watch-party-participant img {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.watch-party-controls {
+  display: flex;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+
+.watch-party-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+  color: var(--text-subtle);
+}
+
+.watch-party-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.watch-party-stepper button {
+  width: 26px;
+  height: 26px;
+  border-radius: 0.4rem;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.watch-party-stepper button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.watch-party-stepper strong {
+  min-width: 2.5rem;
+  text-align: center;
+  color: var(--text-strong);
+}
+
+.watch-party-ended {
+  font-size: 0.85rem;
+  color: var(--danger-text);
+}
+
+.watch-party-chat {
+  max-height: 34vh;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.watch-party-end {
+  align-self: flex-start;
+}
+
+@media (max-width: 640px) {
+  .watch-party-animes {
+    grid-template-columns: 1fr;
+  }
+}

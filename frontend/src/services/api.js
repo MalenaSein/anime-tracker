@@ -294,6 +294,48 @@ export const socialAPI = {
 
   removeFriend: (friendId) => jsonRequest(`/social/friends/${friendId}`, {
     method: 'DELETE'
+  }),
+
+  getDirectThreads: () => jsonRequest('/social/messages/threads'),
+
+  getDirectMessages: (friendId, { before, limit } = {}) => {
+    const params = new URLSearchParams();
+    if (before) params.set('before', String(before));
+    if (limit) params.set('limit', String(limit));
+    const query = params.toString();
+    return jsonRequest(`/social/messages/${friendId}${query ? `?${query}` : ''}`);
+  },
+
+  sendDirectMessage: (friendId, content) => jsonRequest(`/social/messages/${friendId}`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ content })
+  }),
+
+  getWatchParties: () => jsonRequest('/social/watch-parties'),
+
+  createWatchParty: (friendId, animeId) => jsonRequest('/social/watch-parties', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ friend_id: friendId, anime_id: animeId })
+  }),
+
+  getWatchParty: (id) => jsonRequest(`/social/watch-parties/${id}`),
+
+  updateWatchParty: (id, data) => jsonRequest(`/social/watch-parties/${id}`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(data)
+  }),
+
+  leaveWatchParty: (id) => jsonRequest(`/social/watch-parties/${id}`, { method: 'DELETE' }),
+
+  getWatchPartyMessages: (id) => jsonRequest(`/social/watch-parties/${id}/messages`),
+
+  sendWatchPartyMessage: (id, content) => jsonRequest(`/social/watch-parties/${id}/messages`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ content })
   })
 };
 

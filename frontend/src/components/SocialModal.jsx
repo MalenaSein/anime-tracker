@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  X, Users, UserPlus, Check, Search, Trash2, Loader2, User
+  X, Users, UserPlus, Check, Search, Trash2, Loader2, User, MessageCircle, Clapperboard
 } from 'lucide-react';
 import { socialAPI } from '../services/api';
 import PublicProfileModal from './PublicProfileModal';
+import DirectChatModal from './DirectChatModal';
+import WatchPartyModal from './WatchPartyModal';
 
 const EMPTY_FRIENDS = { friends: [], incoming: [], outgoing: [], friendsCount: 0 };
 
@@ -31,6 +33,11 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
   const [searchingUsers, setSearchingUsers] = useState(false);
   const [busyKey, setBusyKey] = useState('');
   const [profileUsername, setProfileUsername] = useState('');
+  const [threads, setThreads] = useState([]);
+  const [parties, setParties] = useState([]);
+  const [chatFriend, setChatFriend] = useState(null);
+  const [inviteFriend, setInviteFriend] = useState(null);
+  const [openPartyId, setOpenPartyId] = useState(null);
   const flashTimerRef = useRef(null);
 
   useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
@@ -57,8 +64,15 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
     const load = async () => {
       setLoading(true);
       try {
-        const friends = await socialAPI.getFriends();
-        if (!cancelled) setFriendsData(friends);
+        const [friends, threadsData, partiesData] = await Promise.all([
+          socialAPI.getFriends(),
+          socialAPI.getDirectThreads().catch(() => ({ threads: [] })),
+          socialAPI.getWatchParties().catch(() => ({ parties: [] }))
+        ]);
+        if (cancelled) return;
+        setFriendsData(friends);
+        setThreads(threadsData.threads || []);
+        setParties(partiesData.parties || []);
       } catch (err) {
         if (!cancelled) setError(err.message || 'No se pudo cargar la comunidad');
       } finally {
@@ -230,6 +244,59 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
                 )}
               </section>
 
+              {parties.length > 0 && (
+                <section className="social-section">
+                  <h4><Clapperboard size={16} /> Sesiones activas</h4>
+                  <ul className="social-list">
+                    {parties.map((party) => (
+                      <li key={party.id} className="social-item">
+                        <div className="social-user">
+                          <span className="social-avatar"><Clapperboard size={16} /></span>
+                          <span>{party.anime?.nombre} · Ep. {party.episode}</span>
+                        </div>
+                        <div className="social-actions">
+                          <button type="button" className="btn-details-primary" onClick={() => setOpenPartyId(party.id)}>
+                            Entrar
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {threads.length > 0 && (
+                <section className="social-section">
+                  <h4><MessageCircle size={16} /> Mensajes</h4>
+                  <ul className="social-list">
+                    {threads.map((thread) => (
+                      <li key={thread.friend_id} className="social-item">
+                        <div className="social-user">
+                          <Avatar url={thread.avatar_url} alt={thread.username} />
+                          <span>
+                            {thread.username}
+                            {thread.unread > 0 && <span className="social-unread">{thread.unread}</span>}
+                          </span>
+                        </div>
+                        <div className="social-actions">
+                          <button
+                            type="button"
+                            className="btn-details-primary"
+                            onClick={() => setChatFriend({
+                              user_id: thread.friend_id,
+                              username: thread.username,
+                              avatar_url: thread.avatar_url
+                            })}
+                          >
+                            <MessageCircle size={14} /> Abrir
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               {friendsData.incoming.length > 0 && (
                 <section className="social-section">
                   <h4><UserPlus size={16} /> Solicitudes recibidas</h4>
@@ -293,6 +360,20 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
                           </button>
                           <button
                             type="button"
+                            className="social-tab"
+                            onClick={() => setChatFriend(friend)}
+                          >
+                            <MessageCircle size={14} /> Mensaje
+                          </button>
+                          <button
+                            type="button"
+                            className="social-tab"
+                            onClick={() => setInviteFriend(friend)}
+                          >
+                            <Clapperboard size={14} /> Ver juntos
+                          </button>
+                          <button
+                            type="button"
                             className="btn-details-danger"
                             onClick={() => handleRemoveFriend(friend)}
                             disabled={busyKey === `friend-${friend.user_id}`}
@@ -347,6 +428,22 @@ const SocialModal = ({ show, onClose, onOpenClubs }) => {
       <PublicProfileModal
         username={profileUsername}
         onClose={() => setProfileUsername('')}
+      />
+    )}
+    {chatFriend && (
+      <DirectChatModal friend={chatFriend} onClose={() => setChatFriend(null)} />
+    )}
+    {(inviteFriend || openPartyId) && (
+      <WatchPartyModal
+        friend={inviteFriend || undefined}
+        partyId={openPartyId || undefined}
+        onClose={() => {
+          setInviteFriend(null);
+          setOpenPartyId(null);
+          refreshFriends();
+          socialAPI.getWatchParties().then((data) => setParties(data.parties || [])).catch(() => {});
+          socialAPI.getDirectThreads().then((data) => setThreads(data.threads || [])).catch(() => {});
+        }}
       />
     )}
     </>

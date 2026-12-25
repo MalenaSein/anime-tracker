@@ -228,7 +228,7 @@ test('ProfileModal carga y guarda las preferencias de notificaciones', async () 
   expect(container.textContent).toContain('Chat grupal');
 
   const checkboxes = container.querySelectorAll('.notif-setting-row input');
-  expect(checkboxes.length).toBe(4);
+  expect(checkboxes.length).toBe(6);
 
   act(() => {
     checkboxes[0].click();
@@ -246,7 +246,9 @@ test('ProfileModal carga y guarda las preferencias de notificaciones', async () 
     calendar_enabled: false,
     friend_requests_enabled: true,
     club_posts_enabled: true,
-    club_chat_enabled: false
+    club_chat_enabled: false,
+    direct_messages_enabled: true,
+    watch_parties_enabled: true
   });
   expect(container.textContent).toContain('Preferencias de notificaciones guardadas');
 });

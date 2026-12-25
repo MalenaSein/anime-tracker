@@ -11,9 +11,9 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 | Ítem | Estado |
 | --- | --- |
-| Tests backend | **142/142 pasan** (`npm --prefix backend test`) |
-| Tests frontend | **27/27 pasan**, 10 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
-| Build local | OK — `main.40cbbcfd.js` + `main.262e878f.css` |
+| Tests backend | **148/148 pasan** (`npm --prefix backend test`) |
+| Tests frontend | **29/29 pasan**, 11 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
+| Build local | OK — `main.88e0a9c8.js` + `main.5af5e76e.css` |
 | Build en CI | OK — `main.e6545d2e.js` + `main.46c47b98.css` |
 | GitHub Pages | Sirve `main.e6545d2e.js` del commit `bf49a1af` |
 | Render `/health` | **200**, `db.ready: true`, commit `5d8e0a19` |
@@ -369,8 +369,8 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 4. Revisar logs de Render durante las pruebas.
 
 ### Fase F — Backlog de producto (larga)
-- ⏳ **Chat privado entre amigos** (§12.1).
-- ⏳ **Ver anime en conjunto con un amigo** (watch party, §12.2).
+- ✅ **Chat privado entre amigos** (§12.1).
+- ✅ **Ver anime en conjunto con un amigo** (watch party, §12.2).
 - ✅ **Sección de búsqueda de animes** con puntuaciones (§12.3).
 - ✅ **Reorganización del menú móvil** y **Configuración como página completa** (§12.4, §12.5).
 - ✅ Subida de avatares con borrado de archivos (§1.4); falta storage **persistente** en producción (`UPLOAD_DIR` en disco de Render).
@@ -417,17 +417,22 @@ Solicitadas el 2026-12-25. Son requerimientos de producto nuevos, además del ro
 
 ### 12.1 Chat privado entre amigos
 
-- Hoy el chat solo existe **grupal dentro de un club** (`club_messages`, polling 5 s, `frontend/src/pages/ClubsPage.jsx`). No hay conversación directa amigo-a-amigo.
-- Se debe agregar **chat privado 1-a-1** entre usuarios que **sean amigos**.
-- Backend previsto: tabla `direct_messages` (`sender_id`, `recipient_id`, `body`, `created_at`, `read_at`) con `UNIQUE`/índices por par ordenado; endpoints `GET /api/social/messages/:friendId` (paginado por cursor) y `POST /api/social/messages/:friendId`; validar que exista una amistad aceptada entre ambos (reusar la verificación de `socialController`).
-- Frontend previsto: hilo de conversación accesible desde la lista de amigos y/o el perfil público; reutilizar el patrón de polling + merge optimista ya usado en el chat de clubes (`pendingMessagesRef`/`applyMessages`), sin repetir la carrera ya corregida en la Fase A.
+**Estado:** ✅ **Hecho** el 2026-12-25.
+
+- Backend: tabla `direct_messages` (`sender_id`, `recipient_id`, `content`, `read_at`) y endpoints `GET /api/social/messages/threads`, `GET/POST /api/social/messages/:friendId` (paginado por cursor `before`, marca leído al abrir). Solo se permite chatear entre **amigos aceptados**.
+- Frontend: `DirectChatModal.jsx` (hilo con polling cada 5 s, envío optimista y merge) + sección **Mensajes** y botón **Mensaje** por amigo en `SocialModal`.
+- Notificaciones: nueva categoría `direct_messages` (tipo `direct_message`), configurable en Configuración.
+
 
 ### 12.2 Ver anime en conjunto con un amigo (watch party)
 
-- Poder **ver un anime en simultáneo con un amigo** dentro de la app.
-- Alcance mínimo a definir: sala/sesión compartida con el anime y el episodio actual, progreso sincronizado y chat durante la reproducción (reutilizando 12.1 o el chat del club).
-- Backend previsto: tabla de sesiones (`watch_parties` / `watch_party_members` con el `user_id` del anfitrión, anime/episodio y estado), endpoints para crear/unirse/actualizar posición y consultar el estado; push/notificación al invitado.
-- Decisión de producto pendiente: **qué se reproduce** (solo sincronizar el contador de episodios/progreso, o incrustar el reproductor). El streaming actual solo guarda una **fuente preferida** por anime, sin reproductor embebido, así que la v1 realista es sincronizar progreso + chat, no video compartido.
+**Estado:** ✅ **Hecho** el 2026-12-25 (v1: progreso sincronizado + chat).
+
+- Backend: tablas `watch_parties` (`host_id`, `guest_id`, `anime_id`, `episode`, `position`, `status`) y `watch_party_messages`. Endpoints `GET/POST /api/social/watch-parties`, `GET/PUT/DELETE /api/social/watch-parties/:id` y `GET/POST /api/social/watch-parties/:id/messages`. Solo con **amigos**; el anime debe estar en la lista del anfitrión; hay una sesión activa por par+anime.
+- Frontend: `WatchPartyModal.jsx` — elegir un anime para invitar, sala con portada, participantes, **episodio** y **minuto** que se sincronizan entre los dos (polling 4 s) y chat en vivo. Se entra desde **Ver juntos** en la lista de amigos o desde **Sesiones activas** en `SocialModal`.
+- Notificaciones: nueva categoría `watch_parties` (invitaciones y mensajes).
+- Alcance v1: sincroniza el **progreso/episodio + chat**, no reproduce video embebido (la app solo guarda la fuente preferida de streaming).
+
 
 ### 12.3 Sección de búsqueda
 

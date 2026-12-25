@@ -9,7 +9,9 @@ jest.mock('../services/api', () => ({
     searchUsers: jest.fn(),
     sendFriendRequest: jest.fn(),
     respondFriendRequest: jest.fn(),
-    removeFriend: jest.fn()
+    removeFriend: jest.fn(),
+    getDirectThreads: jest.fn(),
+    getWatchParties: jest.fn()
   }
 }));
 
@@ -52,6 +54,8 @@ beforeEach(() => {
     friendsCount: 1
   });
   socialAPI.respondFriendRequest.mockResolvedValue({ status: 'accepted' });
+  socialAPI.getDirectThreads.mockResolvedValue({ threads: [] });
+  socialAPI.getWatchParties.mockResolvedValue({ parties: [] });
 });
 
 test('SocialModal lista amigos y acepta solicitudes', async () => {

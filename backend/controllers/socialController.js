@@ -786,3 +786,467 @@ exports.deleteClubMessage = async (req, res) => {
     return sendDbErrorOr500(res, error);
   }
 };
+
+// ============================================
+// CHAT PRIVADO ENTRE AMIGOS (mensajes directos)
+// ============================================
+
+async function areFriends(userId, otherId) {
+  const [rows] = await db.query(
+    `SELECT id FROM friendships
+     WHERE status = 'accepted'
+       AND ((requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?))
+     LIMIT 1`,
+    [userId, otherId, otherId, userId]
+  );
+  return rows.length > 0;
+}
+
+function mapDirectMessage(row, userId) {
+  return {
+    id: Number(row.id),
+    sender_id: Number(row.sender_id),
+    recipient_id: Number(row.recipient_id),
+    content: row.content,
+    read_at: row.read_at || null,
+    created_at: row.created_at,
+    mine: Number(row.sender_id) === Number(userId)
+  };
+}
+
+exports.getDirectThreads = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const [rows] = await db.query(
+      `SELECT t.friend_id, u.username, p.avatar_url,
+              m.content AS last_content, m.created_at AS last_created_at, m.sender_id AS last_sender_id,
+              (SELECT COUNT(*) FROM direct_messages dm
+                WHERE dm.sender_id = t.friend_id AND dm.recipient_id = ? AND dm.read_at IS NULL) AS unread
+       FROM (
+         SELECT IF(sender_id = ?, recipient_id, sender_id) AS friend_id, MAX(id) AS max_id
+         FROM direct_messages
+         WHERE sender_id = ? OR recipient_id = ?
+         GROUP BY friend_id
+       ) t
+       JOIN usuarios u ON u.id = t.friend_id
+       LEFT JOIN user_profiles p ON p.user_id = t.friend_id
+       JOIN direct_messages m ON m.id = t.max_id
+       ORDER BY m.id DESC
+       LIMIT 50`,
+      [userId, userId, userId, userId]
+    );
+
+    res.json({
+      threads: rows.map((row) => ({
+        friend_id: Number(row.friend_id),
+        username: row.username,
+        avatar_url: row.avatar_url,
+        last_content: row.last_content,
+        last_created_at: row.last_created_at,
+        last_from_me: Number(row.last_sender_id) === Number(userId),
+        unread: Number(row.unread)
+      }))
+    });
+  } catch (error) {
+    console.error('❌ Error obteniendo conversaciones:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getDirectMessages = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const friendId = parseId(req.params.friendId);
+    if (friendId === null || friendId === userId) {
+      return res.status(400).json({ error: 'Usuario inválido' });
+    }
+    if (!(await areFriends(userId, friendId))) {
+      return res.status(403).json({ error: 'Solo podés chatear con tus amigos' });
+    }
+
+    const beforeRaw = toInteger(req.query.before);
+    const before = beforeRaw !== null && beforeRaw > 0 ? beforeRaw : null;
+    const limitRaw = toInteger(req.query.limit);
+    const limit = limitRaw !== null && limitRaw > 0 && limitRaw <= 100 ? limitRaw : 50;
+
+    const params = [userId, friendId, friendId, userId];
+    let sql = `SELECT id, sender_id, recipient_id, content, read_at, created_at
+               FROM direct_messages
+               WHERE ((sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?))`;
+    if (before) {
+      sql += ' AND id < ?';
+      params.push(before);
+    }
+    sql += ` ORDER BY id DESC LIMIT ${limit + 1}`;
+
+    const [rows] = await db.query(sql, params);
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const nextCursor = hasMore ? Number(page[page.length - 1].id) : null;
+
+    // Al abrir la conversación, marcar como leídos los mensajes recibidos.
+    await db.query(
+      `UPDATE direct_messages SET read_at = CURRENT_TIMESTAMP
+       WHERE sender_id = ? AND recipient_id = ? AND read_at IS NULL`,
+      [friendId, userId]
+    );
+
+    res.json({
+      messages: page.reverse().map((row) => mapDirectMessage(row, userId)),
+      hasMore,
+      nextCursor
+    });
+  } catch (error) {
+    console.error('❌ Error obteniendo mensajes directos:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.createDirectMessage = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const friendId = parseId(req.params.friendId);
+    if (friendId === null || friendId === userId) {
+      return res.status(400).json({ error: 'Usuario inválido' });
+    }
+    if (!(await areFriends(userId, friendId))) {
+      return res.status(403).json({ error: 'Solo podés chatear con tus amigos' });
+    }
+
+    const validation = normalizeClubText(req.body?.content, 1000);
+    if (validation.error) return res.status(400).json({ error: validation.error });
+
+    const [result] = await db.query(
+      'INSERT INTO direct_messages (sender_id, recipient_id, content) VALUES (?, ?, ?)',
+      [userId, friendId, validation.content]
+    );
+    const [rows] = await db.query(
+      `SELECT id, sender_id, recipient_id, content, read_at, created_at
+       FROM direct_messages WHERE id = ? LIMIT 1`,
+      [result.insertId]
+    );
+
+    await notifySafely({
+      userId: friendId,
+      actorId: userId,
+      type: 'direct_message',
+      title: `Mensaje de ${actorUsername(req)}`,
+      body: validation.content.slice(0, 180),
+      link: `?social=friends&chat=${userId}`
+    }, 'mensaje directo');
+
+    res.status(201).json(mapDirectMessage(rows[0], userId));
+  } catch (error) {
+    console.error('❌ Error enviando mensaje directo:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+// ============================================
+// VER EN CONJUNTO (watch party)
+// ============================================
+
+const WATCH_PARTY_SELECT = `
+  SELECT wp.id, wp.host_id, wp.guest_id, wp.anime_id, wp.episode, wp.position, wp.status,
+         wp.created_at, wp.updated_at,
+         a.nombre AS anime_nombre, a.imagen_url AS anime_imagen,
+         hu.username AS host_username, gu.username AS guest_username,
+         hp.avatar_url AS host_avatar, gp.avatar_url AS guest_avatar
+  FROM watch_parties wp
+  JOIN animes a ON a.id = wp.anime_id
+  JOIN usuarios hu ON hu.id = wp.host_id
+  JOIN usuarios gu ON gu.id = wp.guest_id
+  LEFT JOIN user_profiles hp ON hp.user_id = wp.host_id
+  LEFT JOIN user_profiles gp ON gp.user_id = wp.guest_id`;
+
+async function fetchWatchPartyRow(partyId) {
+  const [rows] = await db.query(`${WATCH_PARTY_SELECT} WHERE wp.id = ? LIMIT 1`, [partyId]);
+  return rows[0] || null;
+}
+
+function userInParty(row, userId) {
+  return Number(row.host_id) === Number(userId) || Number(row.guest_id) === Number(userId);
+}
+
+function mapWatchParty(row, userId) {
+  const hostId = Number(row.host_id);
+  return {
+    id: Number(row.id),
+    host_id: hostId,
+    guest_id: Number(row.guest_id),
+    anime_id: Number(row.anime_id),
+    anime: { id: Number(row.anime_id), nombre: row.anime_nombre, imagen_url: row.anime_imagen },
+    episode: Number(row.episode),
+    position: Number(row.position),
+    status: row.status,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    is_host: hostId === Number(userId),
+    participants: [
+      { id: hostId, username: row.host_username, avatar_url: row.host_avatar, role: 'host' },
+      { id: Number(row.guest_id), username: row.guest_username, avatar_url: row.guest_avatar, role: 'guest' }
+    ]
+  };
+}
+
+exports.getWatchParties = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const [rows] = await db.query(
+      `${WATCH_PARTY_SELECT}
+       WHERE wp.status = 'active' AND (wp.host_id = ? OR wp.guest_id = ?)
+       ORDER BY wp.updated_at DESC
+       LIMIT 50`,
+      [userId, userId]
+    );
+    res.json({ parties: rows.map((row) => mapWatchParty(row, userId)) });
+  } catch (error) {
+    console.error('❌ Error listando watch parties:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.createWatchParty = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const friendId = parseId(req.body?.friend_id);
+    const animeId = parseId(req.body?.anime_id);
+
+    if (friendId === null || friendId === userId) {
+      return res.status(400).json({ error: 'Amigo inválido' });
+    }
+    if (animeId === null) {
+      return res.status(400).json({ error: 'Anime inválido' });
+    }
+    if (!(await areFriends(userId, friendId))) {
+      return res.status(403).json({ error: 'Solo podés ver en conjunto con tus amigos' });
+    }
+
+    const [animeRows] = await db.query(
+      'SELECT id, nombre FROM animes WHERE id = ? AND user_id = ? LIMIT 1',
+      [animeId, userId]
+    );
+    if (animeRows.length === 0) {
+      return res.status(404).json({ error: 'Ese anime no está en tu lista' });
+    }
+
+    // Reutiliza una sesión activa con el mismo amigo y anime.
+    const [existing] = await db.query(
+      `SELECT id FROM watch_parties
+       WHERE status = 'active' AND anime_id = ?
+         AND ((host_id = ? AND guest_id = ?) OR (host_id = ? AND guest_id = ?))
+       LIMIT 1`,
+      [animeId, userId, friendId, friendId, userId]
+    );
+
+    let partyId;
+    if (existing.length > 0) {
+      partyId = existing[0].id;
+    } else {
+      const [result] = await db.query(
+        `INSERT INTO watch_parties (host_id, guest_id, anime_id, episode) VALUES (?, ?, ?, 1)`,
+        [userId, friendId, animeId]
+      );
+      partyId = result.insertId;
+      await notifySafely({
+        userId: friendId,
+        actorId: userId,
+        type: 'watch_party_invite',
+        title: `${actorUsername(req)} te invitó a ver "${animeRows[0].nombre}"`,
+        body: 'Entrá a la sesión y miren juntos, con chat incluido.',
+        link: `?social=watch-party&party=${partyId}`
+      }, 'invitar a watch party');
+    }
+
+    const row = await fetchWatchPartyRow(partyId);
+    res.status(201).json(mapWatchParty(row, userId));
+  } catch (error) {
+    console.error('❌ Error creando watch party:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getWatchParty = async (req, res) => {
+  try {
+    const partyId = parseId(req.params.id);
+    if (partyId === null) return res.status(400).json({ error: 'Sesión inválida' });
+
+    const row = await fetchWatchPartyRow(partyId);
+    if (!row) return res.status(404).json({ error: 'Sesión no encontrada' });
+    if (!userInParty(row, req.user.id)) {
+      return res.status(403).json({ error: 'No participás de esta sesión' });
+    }
+    res.json(mapWatchParty(row, req.user.id));
+  } catch (error) {
+    console.error('❌ Error obteniendo watch party:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.updateWatchParty = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const partyId = parseId(req.params.id);
+    if (partyId === null) return res.status(400).json({ error: 'Sesión inválida' });
+
+    const row = await fetchWatchPartyRow(partyId);
+    if (!row) return res.status(404).json({ error: 'Sesión no encontrada' });
+    if (!userInParty(row, userId)) {
+      return res.status(403).json({ error: 'No participás de esta sesión' });
+    }
+    if (row.status !== 'active') {
+      return res.status(409).json({ error: 'La sesión ya terminó' });
+    }
+
+    const updates = {};
+    if (req.body?.episode !== undefined) {
+      const episode = toInteger(req.body.episode);
+      if (episode === null || episode < 1) {
+        return res.status(400).json({ error: 'Episodio inválido' });
+      }
+      updates.episode = episode;
+    }
+    if (req.body?.position !== undefined) {
+      const position = toInteger(req.body.position);
+      if (position === null || position < 0) {
+        return res.status(400).json({ error: 'Posición inválida' });
+      }
+      updates.position = position;
+    }
+    if (req.body?.status !== undefined) {
+      if (req.body.status !== 'active' && req.body.status !== 'ended') {
+        return res.status(400).json({ error: 'Estado inválido' });
+      }
+      updates.status = req.body.status;
+    }
+
+    const columns = Object.keys(updates);
+    if (columns.length === 0) {
+      return res.status(400).json({ error: 'No hay cambios para aplicar' });
+    }
+
+    const setClauses = columns.map((column) => `${column} = ?`);
+    setClauses.push('updated_at = CURRENT_TIMESTAMP');
+    await db.query(
+      `UPDATE watch_parties SET ${setClauses.join(', ')} WHERE id = ?`,
+      [...columns.map((column) => updates[column]), partyId]
+    );
+
+    const updated = await fetchWatchPartyRow(partyId);
+    res.json(mapWatchParty(updated, userId));
+  } catch (error) {
+    console.error('❌ Error actualizando watch party:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.leaveWatchParty = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const partyId = parseId(req.params.id);
+    if (partyId === null) return res.status(400).json({ error: 'Sesión inválida' });
+
+    const row = await fetchWatchPartyRow(partyId);
+    if (!row) return res.status(404).json({ error: 'Sesión no encontrada' });
+    if (!userInParty(row, userId)) {
+      return res.status(403).json({ error: 'No participás de esta sesión' });
+    }
+
+    await db.query(
+      `UPDATE watch_parties SET status = 'ended', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      [partyId]
+    );
+    res.json({ message: 'Sesión finalizada', status: 'ended' });
+  } catch (error) {
+    console.error('❌ Error saliendo de la watch party:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getWatchPartyMessages = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const partyId = parseId(req.params.id);
+    if (partyId === null) return res.status(400).json({ error: 'Sesión inválida' });
+
+    const row = await fetchWatchPartyRow(partyId);
+    if (!row) return res.status(404).json({ error: 'Sesión no encontrada' });
+    if (!userInParty(row, userId)) {
+      return res.status(403).json({ error: 'No participás de esta sesión' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT m.id, m.party_id, m.user_id, m.content, m.created_at, u.username, pr.avatar_url
+       FROM watch_party_messages m
+       JOIN usuarios u ON u.id = m.user_id
+       LEFT JOIN user_profiles pr ON pr.user_id = m.user_id
+       WHERE m.party_id = ?
+       ORDER BY m.id DESC
+       LIMIT 100`,
+      [partyId]
+    );
+
+    res.json({
+      messages: rows.reverse().map((message) => ({
+        ...message,
+        user_id: Number(message.user_id),
+        mine: Number(message.user_id) === Number(userId)
+      }))
+    });
+  } catch (error) {
+    console.error('❌ Error obteniendo chat de la watch party:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.createWatchPartyMessage = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const partyId = parseId(req.params.id);
+    if (partyId === null) return res.status(400).json({ error: 'Sesión inválida' });
+
+    const validation = normalizeClubText(req.body?.content, 500);
+    if (validation.error) return res.status(400).json({ error: validation.error });
+
+    const row = await fetchWatchPartyRow(partyId);
+    if (!row) return res.status(404).json({ error: 'Sesión no encontrada' });
+    if (!userInParty(row, userId)) {
+      return res.status(403).json({ error: 'No participás de esta sesión' });
+    }
+    if (row.status !== 'active') {
+      return res.status(409).json({ error: 'La sesión ya terminó' });
+    }
+
+    const [result] = await db.query(
+      'INSERT INTO watch_party_messages (party_id, user_id, content) VALUES (?, ?, ?)',
+      [partyId, userId, validation.content]
+    );
+    const [created] = await db.query(
+      `SELECT m.id, m.party_id, m.user_id, m.content, m.created_at, u.username, pr.avatar_url
+       FROM watch_party_messages m
+       JOIN usuarios u ON u.id = m.user_id
+       LEFT JOIN user_profiles pr ON pr.user_id = m.user_id
+       WHERE m.id = ? LIMIT 1`,
+      [result.insertId]
+    );
+
+    const otherId = Number(row.host_id) === Number(userId) ? Number(row.guest_id) : Number(row.host_id);
+    await notifySafely({
+      userId: otherId,
+      actorId: userId,
+      type: 'watch_party_message',
+      title: `Mensaje en la sesión de "${row.anime_nombre}"`,
+      body: `${actorUsername(req)}: ${validation.content.slice(0, 180)}`,
+      link: `?social=watch-party&party=${partyId}`
+    }, 'mensaje de watch party');
+
+    res.status(201).json({
+      ...created[0],
+      user_id: Number(created[0].user_id),
+      mine: true
+    });
+  } catch (error) {
+    console.error('❌ Error enviando mensaje de la watch party:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
