@@ -22,3 +22,5 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+# Uploads locales (avatares) — en producción usar un disco persistente (UPLOAD_DIR)
+uploads/

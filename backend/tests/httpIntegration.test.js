@@ -1,0 +1,150 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const jwt = require('jsonwebtoken');
+
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = 'test-secret-http';
+
+const db = require('../config/database');
+const { app } = require('../app');
+const { startTestServer, request } = require('./httpTestClient');
+
+let server;
+
+before(async () => {
+  server = await startTestServer(app);
+});
+
+after(() => {
+  server?.close();
+});
+
+// Reemplaza db.query con rutas declarativas [matcher, resultado].
+function mockDb(routes = []) {
+  const original = db.query;
+  db.query = async (sql, params) => {
+    for (const [matcher, result] of routes) {
+      const matches = matcher instanceof RegExp ? matcher.test(sql) : sql.includes(matcher);
+      if (matches) return typeof result === 'function' ? result(sql, params) : result;
+    }
+    return [[]];
+  };
+  return () => { db.query = original; };
+}
+
+function legacyToken(payload = { id: 1, username: 'tester' }, options = {}) {
+  return jwt.sign(payload, process.env.JWT_SECRET, options);
+}
+
+test('/health no filtra datos internos y devuelve solo el estado público', async () => {
+  const res = await request(server, 'GET', '/health');
+  assert.equal(res.status, 503);
+  assert.deepEqual(Object.keys(res.body).sort(), ['commit', 'db', 'status', 'uptime']);
+  assert.equal(typeof res.body.db.ready, 'boolean');
+  assert.equal(typeof res.body.db.initializing, 'boolean');
+
+  const raw = JSON.stringify(res.body);
+  for (const leak of ['missingEnv', 'lastError', 'DB_HOST', 'attempts', 'lastAttemptAt']) {
+    assert.equal(raw.includes(leak), false, `No debe filtrar ${leak}`);
+  }
+});
+
+test('CORS bloquea orígenes no permitidos y acepta los permitidos', async () => {
+  const blocked = await request(server, 'GET', '/ping', { headers: { Origin: 'https://evil.example' } });
+  assert.equal(blocked.status, 403);
+
+  const allowed = await request(server, 'GET', '/ping', { headers: { Origin: 'http://localhost:3000' } });
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.headers.get('access-control-allow-origin'), 'http://localhost:3000');
+});
+
+test('responde 404 en rutas desconocidas y 400 con JSON inválido', async () => {
+  const notFound = await request(server, 'GET', '/api/inexistente');
+  assert.equal(notFound.status, 404);
+
+  const badJson = await request(server, 'POST', '/api/animes', { body: '{esto no es json' });
+  assert.equal(badJson.status, 400);
+  assert.match(badJson.body.error, /JSON inválido/);
+});
+
+test('protege las rutas: falta token, formato inválido y token corrupto', async () => {
+  const missing = await request(server, 'GET', '/api/animes');
+  assert.equal(missing.status, 401);
+  assert.match(missing.body.error, /token/i);
+
+  const malformed = await request(server, 'GET', '/api/animes', { headers: { authorization: 'abc' } });
+  assert.equal(malformed.status, 401);
+
+  const invalid = await request(server, 'GET', '/api/animes', { token: 'no-es-un-jwt' });
+  assert.equal(invalid.status, 401);
+  assert.match(invalid.body.error, /inválido/i);
+});
+
+test('rechaza JWT expirado con código TOKEN_EXPIRED', async () => {
+  const expired = legacyToken({ id: 1, username: 'tester' }, { expiresIn: -10 });
+  const res = await request(server, 'GET', '/api/animes', { token: expired });
+  assert.equal(res.status, 401);
+  assert.equal(res.body.code, 'TOKEN_EXPIRED');
+});
+
+test('acepta un JWT legacy válido y devuelve los animes del usuario', async () => {
+  const restore = mockDb([
+    ['SELECT email FROM usuarios', [[{ email: 'tester@example.com' }]]],
+    [/SELECT \* FROM animes/, [[{ id: 7, nombre: 'Bleach', estado: 'viendo' }]]]
+  ]);
+
+  try {
+    const res = await request(server, 'GET', '/api/animes', { token: legacyToken() });
+    assert.equal(res.status, 200);
+    assert.equal(Array.isArray(res.body), true);
+    assert.equal(res.body[0].nombre, 'Bleach');
+  } finally {
+    restore();
+  }
+});
+
+test('IDOR: actualizar un anime ajeno devuelve 404', async () => {
+  const restore = mockDb([
+    // La comprobación de pertenencia (id + user_id) no encuentra filas.
+    [/SELECT \* FROM animes WHERE id = \? AND user_id = \?/, [[]]]
+  ]);
+
+  try {
+    const res = await request(server, 'PUT', '/api/animes/999', {
+      token: legacyToken(),
+      body: { nombre: 'Hackeado' }
+    });
+    assert.equal(res.status, 404);
+  } finally {
+    restore();
+  }
+});
+
+test('IDOR: calificaciones de un anime ajeno devuelven 404', async () => {
+  const restore = mockDb([
+    [/SELECT id FROM animes WHERE id = \? AND user_id = \?/, [[]]]
+  ]);
+
+  try {
+    const res = await request(server, 'GET', '/api/animes/999/ratings', { token: legacyToken() });
+    assert.equal(res.status, 404);
+  } finally {
+    restore();
+  }
+});
+
+test('IDOR: actualizar un horario ajeno devuelve 404', async () => {
+  const restore = mockDb([
+    [/SELECT \* FROM schedules WHERE id = \? AND user_id = \?/, [[]]]
+  ]);
+
+  try {
+    const res = await request(server, 'PUT', '/api/schedules/999', {
+      token: legacyToken(),
+      body: { hour: 10 }
+    });
+    assert.equal(res.status, 404);
+  } finally {
+    restore();
+  }
+});

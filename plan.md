@@ -11,7 +11,7 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 | Ítem | Estado |
 | --- | --- |
-| Tests backend | **114/114 pasan** (`npm --prefix backend test`) |
+| Tests backend | **134/134 pasan** (`npm --prefix backend test`) |
 | Tests frontend | **24/24 pasan**, 9 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
 | Build local | OK — `main.ba070fae.js` + `main.46c47b98.css` |
 | Build en CI | OK — `main.e6545d2e.js` + `main.46c47b98.css` |
@@ -115,6 +115,36 @@ Se cerraron los ítems abiertos ⏳ de §5 (bugs y deuda menor) **sin tocar las 
 
 ---
 
+## 1.4 Fase F (parcial): avatares, publicidad y tests HTTP de integración
+
+Se adelantaron piezas de la Fase F y se cerró parte de la brecha de tests de §7.
+
+### Arquitectura de testabilidad
+
+- **`backend/app.js`** — la app Express se extrajo de `server.js` y se exporta (`app`, `dbState`, `missingEnv`) sin arrancar el listener ni inicializar la DB. `backend/server.js` queda solo como arranque.
+
+### Tests HTTP de integración (`backend/tests/httpIntegration.test.js`)
+
+Levantan el `app` en un puerto efímero (`tests/httpTestClient.js`) y cubren: forma endurecida de `/health` (sin fugas), CORS (permitido/bloqueado), `404`, JSON inválido (`400`), `authMiddleware` (sin token, formato inválido, token corrupto, JWT expirado con `TOKEN_EXPIRED`, JWT legacy válido) e **IDOR** en animes, ratings y schedules.
+
+### Subida de avatares (almacenamiento + borrado)
+
+- `backend/config/storage.js` + `backend/utils/avatarStorage.js`: valida data URL (PNG/JPEG/WebP por **bytes mágicos**, ≤1 MB), guarda en `UPLOAD_DIR/avatars`, sirve en `/uploads` (`Cross-Origin-Resource-Policy`) y **borra el archivo anterior** al reemplazar el avatar o eliminar la cuenta.
+- `POST /api/profile/avatar` (`profileController.uploadAvatar`).
+- Frontend: `profileAPI.uploadAvatar` y botón "Subir imagen" en `ProfileModal`.
+
+### Publicidad
+
+- Tablas `ad_campaigns` y `ad_impressions`, columna `user_profiles.ads_consent`, y campaña "de la casa" opcional por env (`ADS_HOUSE_*`).
+- `adsService` (consentimiento, tope `ADS_MAX_IMPRESSIONS_PER_DAY` por 24 h, selección ponderada) + `GET /api/ads/:slot`, `GET/PUT /api/ads/consent`.
+- Frontend: `adsAPI` y `AdSlot` que pide consentimiento y renderiza creatividades reales (imagen + enlace `nofollow sponsored`). Se apaga para Premium o si `ADS_ENABLED=false`.
+
+**Tests añadidos:** `adsService.test.js`, `avatarStorage.test.js` y `httpIntegration.test.js`.
+
+**Verificación:** backend `134/134`, frontend `24/24`, build local OK (`main.bef52b33.js`).
+
+---
+
 ## 2. Resumen ejecutivo por prioridad
 
 | Prioridad | Área | Estado |
@@ -169,8 +199,8 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 5. **Búsqueda de clubes server-side sin usar** — El backend implementa `?q=` (`backend/controllers/socialController.js:396-402`) y `clubAPI.getAll(q)` (`frontend/src/services/api.js:279`), pero `ClubsPage` filtra en el cliente (`frontend/src/pages/ClubsPage.jsx:375-380`).
 6. **Estadísticas de usuario parciales** — `user_stats` solo guarda `total_xp` (`backend/initDatabase.js:316-328`). El diseño original pedía `episodes_watched`, `animes_completed`, `current_streak`, `longest_streak`.
 7. **Logros escasos** — Solo 5 logros seed (`backend/initDatabase.js:365-372`) y el evaluador solo cubre esos (`backend/services/xpService.js:84-113`). Faltan: 100 episodios vistos, 10 completados, 25 calificaciones, perfil completo, racha de 30 días.
-8. **Avatares sin subida de archivos** — Solo URL `https` validada; no hay Firebase Storage ni storage de objetos ni borrado de archivos.
-9. **Anuncios sin implementar** — `AdSlot` solo renderiza el texto "Espacio publicitario" (`frontend/src/components/AdSlot.jsx:6-11`); no hay campañas, consentimiento, límites de frecuencia ni red publicitaria.
+8. **Avatares sin subida de archivos** — ✅ (parcial, §1.4) hay subida a disco con borrado; falta apuntar `UPLOAD_DIR` a storage persistente en producción (Render disco).
+9. **Anuncios sin implementar** — ✅ (parcial, §1.4) hay campañas, consentimiento y límite de frecuencia; falta red publicitaria real y revisión legal.
 10. **Pagos sin validar en sandbox** — MP y Stripe implementados, pero `BILLING_ENABLED=false`, `PREMIUM_PRICE_CENTAVOS=0` por defecto (`backend/.env.example:47`), sin prueba E2E, sin precios/trial/reembolsos definidos ni términos legales.
 11. **Editar animes en `por_ver` bloqueado (bug de UX)** — `canEdit` excluye `'por_ver'` (`frontend/src/components/AnimeCard.jsx:168`), así que no se puede cambiar nombre ni tipo de un anime por ver.
 12. **No se puede finalizar sin calificar** — El botón "Finalizar" queda deshabilitado con `rating === 0` en móvil y desktop (`frontend/src/components/AnimeCard.jsx:440,640`). Decidir si es intencional o permitir completar sin estrellas.
@@ -259,8 +289,8 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 **Frontend (9 suites):** `DetailsAndProfile`, `MobileNav`, `NotificationBell`, `SocialModal`, `ClubsPage`, `importParser`, entre otras.
 
 **Falta cubrir (prioridad):**
-- Backend: tests HTTP de integración (que ejerzan `authMiddleware`, ownership/IDOR, CORS, rate limit, `/health` endurecido); `stripeProvider` dedicado y ramas `checkout.session.completed` / `invoice.payment_failed`; `animeController` CRUD/ownership; `notificationController`.
-- Frontend: `AnimeCard` (contador optimista de capítulos), `ScheduleCalendar` (crear/editar horarios), `Dashboard` (update optimista con rollback), `NotificationButton` (suscripción push), `Filters`, `Statistics`, `AddAnimeModal`, `ImportAnimeModal`, `SeasonModal`, `PremiumModal`, `MusicPlayer`, `Navbar`.
+- Backend: ✅ tests HTTP de integración (auth, IDOR, CORS, `404`, `/health`) y `adsService`/avatar. Falta: `stripeProvider` dedicado y ramas `checkout.session.completed` / `invoice.payment_failed`; `animeController` CRUD/ownership; `notificationController`; rate limit.
+- Frontend: `AnimeCard` (contador optimista de capítulos), `ScheduleCalendar` (crear/editar horarios), `Dashboard` (update optimista con rollback), `NotificationButton` (suscripción push), `Filters`, `Statistics`, `AddAnimeModal`, `ImportAnimeModal`, `SeasonModal`, `PremiumModal`, `MusicPlayer`, `Navbar`, `AdSlot`.
 
 ---
 
@@ -316,8 +346,8 @@ No se detectaron caídas deterministas ni endpoints rotos. La mayoría de los ha
 4. Revisar logs de Render durante las pruebas.
 
 ### Fase F — Backlog de producto (larga)
-- Subida de avatares con storage persistente y borrado de archivos.
-- Anuncios con consentimiento, límites y revisión legal.
+- ✅ Subida de avatares con borrado de archivos (§1.4); falta storage **persistente** en producción (`UPLOAD_DIR` en disco de Render).
+- ✅ (parcial) Publicidad con consentimiento y límites (§1.4); falta red publicitaria real y revisión legal.
 - Offline real de datos (no solo shell).
 - Deep links nativos (app links), reseñas/notas, listas personalizadas, recomendaciones.
 

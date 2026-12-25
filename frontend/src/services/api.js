@@ -203,7 +203,28 @@ export const profileAPI = {
     body: JSON.stringify(data)
   }),
 
+  uploadAvatar: (image) => jsonRequest('/profile/avatar', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ image })
+  }),
+
   getPublic: (username) => jsonRequest(`/profile/${encodeURIComponent(username)}`)
+};
+
+// ============================================
+// API DE PUBLICIDAD
+// ============================================
+export const adsAPI = {
+  getForSlot: (slot) => jsonRequest(`/ads/${encodeURIComponent(slot)}`),
+
+  getConsent: () => jsonRequest('/ads/consent'),
+
+  setConsent: (consent) => jsonRequest('/ads/consent', {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ consent })
+  })
 };
 
 // ============================================

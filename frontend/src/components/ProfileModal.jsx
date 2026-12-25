@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Trash2, Edit2, Eye, EyeOff, X, Sparkles, Trophy, Star, Save, Crown, Bell, CalendarDays, UserPlus, FileText, MessageSquare } from 'lucide-react';
+import { Trash2, Edit2, Eye, EyeOff, X, Sparkles, Trophy, Star, Save, Crown, Bell, CalendarDays, UserPlus, FileText, MessageSquare, Upload, Loader2 } from 'lucide-react';
 import { authAPI, profileAPI, animeAPI, notificationAPI } from '../services/api';
 import PremiumModal from './PremiumModal';
 
@@ -56,7 +56,9 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
   const [isPublic, setIsPublic] = useState(false);
   const [notificationSettings, setNotificationSettings] = useState(DEFAULT_NOTIFICATION_SETTINGS);
   const [notificationSettingsLoading, setNotificationSettingsLoading] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const closeTimerRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
 
@@ -191,8 +193,51 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
     }
   };
 
-  const handleSaveProfile = async (e) => {
-    e.preventDefault();
+  const handleAvatarFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setError('');
+    setSuccess('');
+
+    if (!/^image\/(png|jpe?g|webp)$/i.test(file.type)) {
+      setError('Formato no soportado. Usá PNG, JPG o WebP.');
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setError('La imagen no puede superar 1 MB.');
+      return;
+    }
+
+    setUploadingAvatar(true);
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+        reader.readAsDataURL(file);
+      });
+
+      const data = await profileAPI.uploadAvatar(dataUrl);
+      setProfileData(data);
+      const newUrl = data.profile?.avatar_url || '';
+      setAvatarUrl(newUrl);
+
+      const updatedUser = { ...user, avatarUrl: newUrl };
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      if (onProfileUpdated) onProfileUpdated(updatedUser);
+      else if (onUsernameChanged) onUsernameChanged(updatedUser);
+
+      setSuccess('Avatar actualizado');
+    } catch (err) {
+      setError(err.message || 'No se pudo subir el avatar');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleSaveProfile = async (e) => {    e.preventDefault();
     setError('');
     setSuccess('');
     setLoading(true);
@@ -450,7 +495,7 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
 
                 <form onSubmit={handleSaveProfile}>
                   <div style={inputGroup}>
-                    <label style={label}>Avatar (URL https)</label>
+                    <label style={label}>Avatar (URL https o subida)</label>
                     <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
                       <div style={{
                         width: '48px', height: '48px', borderRadius: '999px', overflow: 'hidden',
@@ -476,6 +521,26 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
                         placeholder="https://..."
                       />
                     </div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleAvatarFile}
+                      style={{ display: 'none' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadingAvatar}
+                      style={{
+                        ...ghostBtn,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem',
+                        marginTop: '0.4rem', marginBottom: 0
+                      }}
+                    >
+                      {uploadingAvatar ? <Loader2 size={15} /> : <Upload size={15} />}
+                      {uploadingAvatar ? 'Subiendo...' : 'Subir imagen'}
+                    </button>
                   </div>
 
                   <div style={inputGroup}>

@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { toInteger, isNonEmptyString, isValidHttpsUrl } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { getProgress, ensureUserStats, evaluateStatAchievements } = require('../services/xpService');
+const { parseImageDataUrl, saveAvatar, deleteLocalAvatarUrl } = require('../utils/avatarStorage');
 
 const ACCENT_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -135,6 +136,12 @@ exports.updateMyProfile = async (req, res) => {
       [bio, avatarUrl, accentColor, favoriteAnimeId, isPublic, userId]
     );
 
+    // Si cambió el avatar, borramos el archivo local anterior.
+    const previousAvatar = current?.avatar_url ?? null;
+    if (previousAvatar && previousAvatar !== avatarUrl) {
+      deleteLocalAvatarUrl(previousAvatar);
+    }
+
     try {
       await evaluateStatAchievements(userId);
     } catch (error) {
@@ -187,6 +194,38 @@ exports.getPublicProfile = async (req, res) => {
     res.json({ profile, progress, achievements });
   } catch (error) {
     console.error('❌ Error obteniendo perfil público:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.uploadAvatar = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    await ensureProfile(userId);
+
+    const parsed = parseImageDataUrl(req.body?.image);
+    if (!parsed) {
+      return res.status(400).json({
+        error: 'Imagen inválida. Usá PNG, JPG o WebP (base64) de hasta 1 MB'
+      });
+    }
+
+    const current = await fetchProfile(userId);
+    const avatarUrl = saveAvatar(userId, parsed.buffer, parsed.ext);
+
+    await db.query(
+      `UPDATE user_profiles SET avatar_url = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`,
+      [avatarUrl, userId]
+    );
+
+    const previousAvatar = current?.avatar_url ?? null;
+    if (previousAvatar && previousAvatar !== avatarUrl) {
+      deleteLocalAvatarUrl(previousAvatar);
+    }
+
+    res.json(await buildFullProfile(userId));
+  } catch (error) {
+    console.error('❌ Error subiendo avatar:', error);
     return sendDbErrorOr500(res, error);
   }
 };

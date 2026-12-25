@@ -1,5 +1,38 @@
 const db = require('./config/database');
 
+// Campaña "de la casa" opcional. Se configura por variables de entorno y
+// sirve para mostrar publicidad propia sin contratar una red externa.
+// Ej.: ADS_HOUSE_LINK_URL=https://..., ADS_HOUSE_TITLE=..., ADS_HOUSE_IMAGE_URL=...
+async function seedHouseAdCampaign() {
+  const clickUrl = process.env.ADS_HOUSE_LINK_URL;
+  if (!clickUrl || !/^https:\/\//i.test(clickUrl)) return;
+
+  const title = (process.env.ADS_HOUSE_TITLE || 'Anime Tracker Premium').slice(0, 120);
+  const body = process.env.ADS_HOUSE_BODY ? process.env.ADS_HOUSE_BODY.slice(0, 255) : null;
+  const imageUrl = process.env.ADS_HOUSE_IMAGE_URL || null;
+
+  try {
+    const [rows] = await db.query('SELECT id FROM ad_campaigns WHERE click_url = ? LIMIT 1', [clickUrl]);
+    if (rows.length > 0) {
+      await db.query(
+        `UPDATE ad_campaigns
+         SET slot = 'all', title = ?, body = ?, image_url = ?, click_url = ?, active = TRUE
+         WHERE id = ?`,
+        [title, body, imageUrl, clickUrl, rows[0].id]
+      );
+    } else {
+      await db.query(
+        `INSERT INTO ad_campaigns (slot, title, body, image_url, click_url, weight)
+         VALUES ('all', ?, ?, ?, ?, 1)`,
+        [title, body, imageUrl, clickUrl]
+      );
+    }
+    console.log('✅ Campaña de publicidad de la casa sincronizada');
+  } catch (error) {
+    console.warn('⚠️ No se pudo sincronizar la campaña de publicidad:', error.message);
+  }
+}
+
 async function initDatabase() {
   try {
     console.log('🔧 Inicializando base de datos...');
@@ -15,7 +48,7 @@ async function initDatabase() {
           'plans', 'subscriptions', 'billing_events',
           'friendships', 'clubs', 'club_members', 'notifications',
           'club_posts', 'club_messages', 'notification_settings',
-          'schedule_notifications'
+          'schedule_notifications', 'ad_campaigns', 'ad_impressions'
         )
     `);
 
@@ -352,6 +385,7 @@ async function initDatabase() {
           accent_color CHAR(7) NOT NULL DEFAULT '#8e3a4b',
           favorite_anime_id INT NULL,
           is_public BOOLEAN NOT NULL DEFAULT FALSE,
+          ads_consent BOOLEAN NOT NULL DEFAULT FALSE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -360,6 +394,15 @@ async function initDatabase() {
       `);
       console.log('✅ Tabla "user_profiles" creada');
     } else {
+      const [profileColumns] = await db.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_profiles'
+          AND COLUMN_NAME = 'ads_consent'
+      `);
+      if (profileColumns.length === 0) {
+        await db.query(`ALTER TABLE user_profiles ADD COLUMN ads_consent BOOLEAN NOT NULL DEFAULT FALSE`);
+        console.log('✅ Columna ads_consent agregada a user_profiles');
+      }
       console.log('✅ Tabla "user_profiles" verificada');
     }
 
@@ -572,6 +615,50 @@ async function initDatabase() {
     } else {
       console.log('✅ Tabla "billing_events" verificada');
     }
+
+    // ============================================
+    // TABLAS DE PUBLICIDAD
+    // ============================================
+    if (!tableExists('ad_campaigns')) {
+      await db.query(`
+        CREATE TABLE ad_campaigns (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          slot VARCHAR(40) NOT NULL DEFAULT 'all',
+          title VARCHAR(120) NOT NULL,
+          body VARCHAR(255) NULL,
+          image_url VARCHAR(500) NULL,
+          click_url VARCHAR(500) NOT NULL,
+          weight INT NOT NULL DEFAULT 1,
+          active BOOLEAN NOT NULL DEFAULT TRUE,
+          starts_at TIMESTAMP NULL,
+          ends_at TIMESTAMP NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          INDEX idx_ad_campaigns_slot (slot, active)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "ad_campaigns" creada');
+    } else {
+      console.log('✅ Tabla "ad_campaigns" verificada');
+    }
+
+    if (!tableExists('ad_impressions')) {
+      await db.query(`
+        CREATE TABLE ad_impressions (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          campaign_id INT NOT NULL,
+          user_id INT NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (campaign_id) REFERENCES ad_campaigns(id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          INDEX idx_ad_impressions_user (user_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "ad_impressions" creada');
+    } else {
+      console.log('✅ Tabla "ad_impressions" verificada');
+    }
+
+    await seedHouseAdCampaign();
 
     // ============================================
     // TABLAS SOCIALES: AMIGOS Y CLUBES
