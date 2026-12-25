@@ -9,8 +9,8 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 - Tests backend: 88/88 pasan (`npm --prefix backend test`).
 - Tests frontend: 13/13 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
 - Build frontend local actual: `main.1402c629.js` y `main.aa8c4d46.css`.
-- Frontend en GitHub Pages: al último chequeo sirve `main.484f3e0d.js` (eliminación de `pausado`); el push de estas mejoras debe desplegar el build `main.1402c629.js`.
-- Backend en Render: `/health` respondió 200 con `db.ready: true` en el commit `5d8e0a19` (chat/publicaciones de clubes). Quedan pendientes de deploy `1734356f` (eliminación de `pausado`) y el commit de preferencias de notificaciones, página de clubes y animes únicos. Los cobros siguen apagados hasta configurar `BILLING_ENABLED=true` y credenciales de Mercado Pago (o Stripe con entidad no argentina).
+- Frontend en GitHub Pages: sirve `main.490c0325.js` del commit `565594f8` (preferencias de notificaciones, página de clubes y animes únicos).
+- Backend en Render: `/health` respondió 200 con `db.ready: true` en el commit `5d8e0a19` (chat/publicaciones de clubes). Quedan pendientes de deploy `1734356f` (eliminación de `pausado`) y `565594f8` (preferencias de notificaciones, página de clubes y animes únicos). Los cobros siguen apagados hasta configurar `BILLING_ENABLED=true` y credenciales de Mercado Pago (o Stripe con entidad no argentina).
 - P0-4 (cuentas legacy): implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
 - Servidor backend: arranca aunque la DB falle, con reintentos cada 15 s (`DB_RETRY_MS`), `/ping` y `/health`.
 
@@ -70,7 +70,7 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 | Nueva | Entitlements Premium/ads con flags apagados | Hecho (`86fea93a`) |
 | Nueva | Integración Stripe (checkout, portal, webhook firmado, UI Premium) | Hecho (2026-12-24; Stripe opcional, no usable por empresas argentinas locales) |
 | Nueva | Integración Mercado Pago para Argentina (preapproval, webhook firmado, cancelación, UI) | Hecho (2026-12-25; flags apagados; falta configurar credenciales y prueba sandbox) |
-| Deploy | Backend Render actualizado y E2E de producción | Render en `5d8e0a19` al último chequeo; Pages en `main.484f3e0d.js`; falta deploy backend de `1734356f` y de las novedades, configurar credenciales de pago y E2E completo |
+| Deploy | Backend Render actualizado y E2E de producción | Render en `5d8e0a19` al último chequeo; Pages en `main.490c0325.js` (`565594f8`); falta deploy backend de `1734356f` y `565594f8`, configurar credenciales de pago y E2E completo |
 | Nueva | Amigos, solicitudes y clubes (crear/unirse/miembros) | Hecho (funciones sociales) |
 | Nueva | Notificaciones de solicitud/aceptación (campanita + push) | Hecho (`cbada9ee`; verificar deploy) |
 | Nueva | Chat grupal y publicaciones de miembros en clubes (solo miembros, borrado autor/dueño) | Hecho y desplegado (`5d8e0a19`; tablas verificadas en producción) |
