@@ -161,29 +161,27 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   return (
     <div className="friends-page">
       <div className="friends-head">
-        <div className="friends-head-left">
-          <span className="friends-head-title"><Users size={18} /> Amigos</span>
-          <div className="social-tabs">
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === 'amigos' ? 'nav-tab-active' : ''}`}
-              aria-pressed={activeTab === 'amigos'}
-              onClick={() => setActiveTab('amigos')}
-            >
-              Amigos
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === 'clubes' ? 'nav-tab-active' : ''}`}
-              aria-pressed={activeTab === 'clubes'}
-              onClick={() => {
-                setActiveTab('clubes');
-                onOpenClubs();
-              }}
-            >
-              Clubes
-            </button>
-          </div>
+        <span className="friends-head-title"><Users size={18} /> Amigos</span>
+        <div className="tabs">
+          <button
+            type="button"
+            className={`nav-tab ${activeTab === 'amigos' ? 'nav-tab-active' : ''}`}
+            aria-pressed={activeTab === 'amigos'}
+            onClick={() => setActiveTab('amigos')}
+          >
+            Amigos
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeTab === 'clubes' ? 'nav-tab-active' : ''}`}
+            aria-pressed={activeTab === 'clubes'}
+            onClick={() => {
+              setActiveTab('clubes');
+              onOpenClubs();
+            }}
+          >
+            Clubes
+          </button>
         </div>
       </div>
 

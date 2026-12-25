@@ -2115,12 +2115,6 @@ button, a {
   z-index: 5;
 }
 
-.friends-head-left {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
 .friends-head-title {
   display: inline-flex;
   align-items: center;
