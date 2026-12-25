@@ -92,6 +92,75 @@ async function fetchClubMembers(clubId) {
   return members;
 }
 
+function normalizeClubText(value, maxLength) {
+  if (typeof value !== 'string') return { error: 'El contenido es obligatorio' };
+  const content = value.trim();
+  if (!content) return { error: 'El contenido no puede estar vacío' };
+  if (content.length > maxLength) {
+    return { error: `El contenido no puede superar los ${maxLength} caracteres` };
+  }
+  return { content };
+}
+
+async function fetchClubAccess(clubId, userId) {
+  const [rows] = await db.query(
+    `SELECT c.id, c.owner_id, cm.role
+     FROM clubs c
+     LEFT JOIN club_members cm ON cm.club_id = c.id AND cm.user_id = ?
+     WHERE c.id = ?`,
+    [userId, clubId]
+  );
+  if (rows.length === 0) return null;
+
+  const row = rows[0];
+  const ownerId = Number(row.owner_id);
+  const isOwner = ownerId === Number(userId);
+  return {
+    isOwner,
+    isMember: isOwner || Boolean(row.role)
+  };
+}
+
+function canDeleteClubContent(row, userId, access) {
+  return Number(row.user_id) === Number(userId) || access.isOwner;
+}
+
+function mapClubContent(row, userId, access) {
+  return {
+    ...row,
+    user_id: Number(row.user_id),
+    can_delete: canDeleteClubContent(row, userId, access)
+  };
+}
+
+async function fetchClubPostRow(postId, clubId) {
+  const [rows] = await db.query(
+    `SELECT p.id, p.club_id, p.user_id, p.content, p.created_at,
+            u.username, pr.avatar_url
+     FROM club_posts p
+     JOIN usuarios u ON u.id = p.user_id
+     LEFT JOIN user_profiles pr ON pr.user_id = p.user_id
+     WHERE p.id = ? AND p.club_id = ?
+     LIMIT 1`,
+    [postId, clubId]
+  );
+  return rows[0] || null;
+}
+
+async function fetchClubMessageRow(messageId, clubId) {
+  const [rows] = await db.query(
+    `SELECT m.id, m.club_id, m.user_id, m.content, m.created_at,
+            u.username, pr.avatar_url
+     FROM club_messages m
+     JOIN usuarios u ON u.id = m.user_id
+     LEFT JOIN user_profiles pr ON pr.user_id = m.user_id
+     WHERE m.id = ? AND m.club_id = ?
+     LIMIT 1`,
+    [messageId, clubId]
+  );
+  return rows[0] || null;
+}
+
 exports.searchUsers = async (req, res) => {
   try {
     const userId = req.user.id;
@@ -465,6 +534,200 @@ exports.deleteClub = async (req, res) => {
     res.json({ message: 'Club eliminado' });
   } catch (error) {
     console.error('❌ Error eliminando club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getClubPosts = async (req, res) => {
+  try {
+    const clubId = parseId(req.params.id);
+    if (clubId === null) {
+      return res.status(400).json({ error: 'Club inválido' });
+    }
+
+    const access = await fetchClubAccess(clubId, req.user.id);
+    if (!access) return res.status(404).json({ error: 'Club no encontrado' });
+    if (!access.isMember) {
+      return res.status(403).json({ error: 'Tenés que unirte al club para ver las publicaciones' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT p.id, p.club_id, p.user_id, p.content, p.created_at,
+              u.username, pr.avatar_url
+       FROM club_posts p
+       JOIN usuarios u ON u.id = p.user_id
+       LEFT JOIN user_profiles pr ON pr.user_id = p.user_id
+       WHERE p.club_id = ?
+       ORDER BY p.id DESC
+       LIMIT 100`,
+      [clubId]
+    );
+
+    res.json({ posts: rows.map((row) => mapClubContent(row, req.user.id, access)) });
+  } catch (error) {
+    console.error('❌ Error obteniendo publicaciones del club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.createClubPost = async (req, res) => {
+  try {
+    const clubId = parseId(req.params.id);
+    if (clubId === null) {
+      return res.status(400).json({ error: 'Club inválido' });
+    }
+
+    const validation = normalizeClubText(req.body?.content, 1000);
+    if (validation.error) return res.status(400).json({ error: validation.error });
+
+    const access = await fetchClubAccess(clubId, req.user.id);
+    if (!access) return res.status(404).json({ error: 'Club no encontrado' });
+    if (!access.isMember) {
+      return res.status(403).json({ error: 'Tenés que unirte al club para publicar' });
+    }
+
+    const [result] = await db.query(
+      'INSERT INTO club_posts (club_id, user_id, content) VALUES (?, ?, ?)',
+      [clubId, req.user.id, validation.content]
+    );
+    const created = await fetchClubPostRow(result.insertId, clubId);
+    if (!created) {
+      return res.status(500).json({ error: 'No se pudo obtener la publicación creada' });
+    }
+    res.status(201).json(mapClubContent(created, req.user.id, access));
+  } catch (error) {
+    console.error('❌ Error creando publicación del club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.deleteClubPost = async (req, res) => {
+  try {
+    const clubId = parseId(req.params.id);
+    const postId = parseId(req.params.postId);
+    if (clubId === null || postId === null) {
+      return res.status(400).json({ error: 'Publicación inválida' });
+    }
+
+    const access = await fetchClubAccess(clubId, req.user.id);
+    if (!access) return res.status(404).json({ error: 'Club no encontrado' });
+    if (!access.isMember) {
+      return res.status(403).json({ error: 'Tenés que ser miembro del club' });
+    }
+
+    const [rows] = await db.query(
+      'SELECT id, user_id FROM club_posts WHERE id = ? AND club_id = ? LIMIT 1',
+      [postId, clubId]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Publicación no encontrada' });
+    }
+    if (!canDeleteClubContent(rows[0], req.user.id, access)) {
+      return res.status(403).json({ error: 'Solo el autor o el dueño pueden eliminar la publicación' });
+    }
+
+    await db.query('DELETE FROM club_posts WHERE id = ? AND club_id = ?', [postId, clubId]);
+    res.json({ message: 'Publicación eliminada' });
+  } catch (error) {
+    console.error('❌ Error eliminando publicación del club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getClubMessages = async (req, res) => {
+  try {
+    const clubId = parseId(req.params.id);
+    if (clubId === null) {
+      return res.status(400).json({ error: 'Club inválido' });
+    }
+
+    const access = await fetchClubAccess(clubId, req.user.id);
+    if (!access) return res.status(404).json({ error: 'Club no encontrado' });
+    if (!access.isMember) {
+      return res.status(403).json({ error: 'Tenés que unirte al club para ver el chat' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT m.id, m.club_id, m.user_id, m.content, m.created_at,
+              u.username, pr.avatar_url
+       FROM club_messages m
+       JOIN usuarios u ON u.id = m.user_id
+       LEFT JOIN user_profiles pr ON pr.user_id = m.user_id
+       WHERE m.club_id = ?
+       ORDER BY m.id DESC
+       LIMIT 100`,
+      [clubId]
+    );
+
+    res.json({
+      messages: rows.reverse().map((row) => mapClubContent(row, req.user.id, access))
+    });
+  } catch (error) {
+    console.error('❌ Error obteniendo chat del club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.createClubMessage = async (req, res) => {
+  try {
+    const clubId = parseId(req.params.id);
+    if (clubId === null) {
+      return res.status(400).json({ error: 'Club inválido' });
+    }
+
+    const validation = normalizeClubText(req.body?.content, 500);
+    if (validation.error) return res.status(400).json({ error: validation.error });
+
+    const access = await fetchClubAccess(clubId, req.user.id);
+    if (!access) return res.status(404).json({ error: 'Club no encontrado' });
+    if (!access.isMember) {
+      return res.status(403).json({ error: 'Tenés que unirte al club para participar del chat' });
+    }
+
+    const [result] = await db.query(
+      'INSERT INTO club_messages (club_id, user_id, content) VALUES (?, ?, ?)',
+      [clubId, req.user.id, validation.content]
+    );
+    const created = await fetchClubMessageRow(result.insertId, clubId);
+    if (!created) {
+      return res.status(500).json({ error: 'No se pudo obtener el mensaje creado' });
+    }
+    res.status(201).json(mapClubContent(created, req.user.id, access));
+  } catch (error) {
+    console.error('❌ Error enviando mensaje del club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.deleteClubMessage = async (req, res) => {
+  try {
+    const clubId = parseId(req.params.id);
+    const messageId = parseId(req.params.messageId);
+    if (clubId === null || messageId === null) {
+      return res.status(400).json({ error: 'Mensaje inválido' });
+    }
+
+    const access = await fetchClubAccess(clubId, req.user.id);
+    if (!access) return res.status(404).json({ error: 'Club no encontrado' });
+    if (!access.isMember) {
+      return res.status(403).json({ error: 'Tenés que ser miembro del club' });
+    }
+
+    const [rows] = await db.query(
+      'SELECT id, user_id FROM club_messages WHERE id = ? AND club_id = ? LIMIT 1',
+      [messageId, clubId]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Mensaje no encontrado' });
+    }
+    if (!canDeleteClubContent(rows[0], req.user.id, access)) {
+      return res.status(403).json({ error: 'Solo el autor o el dueño pueden eliminar el mensaje' });
+    }
+
+    await db.query('DELETE FROM club_messages WHERE id = ? AND club_id = ?', [messageId, clubId]);
+    res.json({ message: 'Mensaje eliminado' });
+  } catch (error) {
+    console.error('❌ Error eliminando mensaje del club:', error);
     return sendDbErrorOr500(res, error);
   }
 };

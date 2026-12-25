@@ -290,7 +290,27 @@ export const clubAPI = {
 
   leave: (id) => jsonRequest(`/clubs/${id}/leave`, { method: 'DELETE' }),
 
-  remove: (id) => jsonRequest(`/clubs/${id}`, { method: 'DELETE' })
+  remove: (id) => jsonRequest(`/clubs/${id}`, { method: 'DELETE' }),
+
+  getPosts: (id) => jsonRequest(`/clubs/${id}/posts`),
+
+  createPost: (id, content) => jsonRequest(`/clubs/${id}/posts`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ content })
+  }),
+
+  deletePost: (id, postId) => jsonRequest(`/clubs/${id}/posts/${postId}`, { method: 'DELETE' }),
+
+  getMessages: (id) => jsonRequest(`/clubs/${id}/messages`),
+
+  createMessage: (id, content) => jsonRequest(`/clubs/${id}/messages`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ content })
+  }),
+
+  deleteMessage: (id, messageId) => jsonRequest(`/clubs/${id}/messages/${messageId}`, { method: 'DELETE' })
 };
 
 // ============================================

@@ -180,11 +180,12 @@ En **Amigos y clubes** (ícono de comunidad en la barra superior o desde el men�
 
 - Buscar usuarios por nombre, enviar solicitudes de amistad, aceptar/rechazar solicitudes y eliminar amigos.
 - Crear clubes con nombre y descripción, buscar clubes, unirse, salir y ver sus miembros; el dueño puede eliminar el club.
+- Dentro de cada club unido hay pestañas de **Publicaciones** (texto de hasta 1000 caracteres), **Chat grupal** (mensajes de hasta 500 caracteres, con actualización automática cada 5 s) y **Miembros**. Solo los miembros pueden leer y publicar; el autor de cada publicación/mensaje o el dueño del club pueden eliminarla.
 - Recibir notificaciones: al enviar una solicitud, la otra persona recibe una notificación (push si activó notificaciones y también en la campanita de la app); al aceptarla, quien la envió recibe “<usuario> aceptó tu solicitud de amistad”. Al tocarla se abre **Amigos y clubes**.
 
 Endpoints: `/api/social/users`, `/api/social/friends` (y `/request`, `/respond`, `/:friendId`),
-`/api/clubs` (`/:id/join`, `/:id/leave`, `/:id`) y `/api/notifications` (`/:id/read`, `/read-all`).
-Las tablas `friendships`, `clubs`, `club_members` y `notifications` se crean automáticamente al iniciar el backend.
+`/api/clubs` (`/:id/join`, `/:id/leave`, `/:id`, `/:id/posts`, `/:id/posts/:postId`, `/:id/messages`, `/:id/messages/:messageId`) y `/api/notifications` (`/:id/read`, `/read-all`).
+Las tablas `friendships`, `clubs`, `club_members`, `club_posts`, `club_messages` y `notifications` se crean automáticamente al iniciar el backend.
 
 ## Cuentas legacy
 

@@ -13,7 +13,8 @@ async function initDatabase() {
           'anime_ratings', 'streaming_services', 'anime_streaming',
           'user_profiles', 'user_stats', 'xp_events', 'achievements', 'user_achievements',
           'plans', 'subscriptions', 'billing_events',
-          'friendships', 'clubs', 'club_members', 'notifications'
+          'friendships', 'clubs', 'club_members', 'notifications',
+          'club_posts', 'club_messages'
         )
     `);
 
@@ -29,6 +30,8 @@ async function initDatabase() {
     const clubsExists = existingTables.includes('clubs');
     const clubMembersExists = existingTables.includes('club_members');
     const notificationsExists = existingTables.includes('notifications');
+    const clubPostsExists = existingTables.includes('club_posts');
+    const clubMessagesExists = existingTables.includes('club_messages');
 
     const tableExists = (name) => existingTables.includes(name);
 
@@ -527,6 +530,43 @@ async function initDatabase() {
       console.log('✅ Tabla "club_members" creada');
     } else {
       console.log('✅ Tabla "club_members" verificada');
+    }
+
+    if (!clubPostsExists) {
+      await db.query(`
+        CREATE TABLE club_posts (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          club_id INT NOT NULL,
+          user_id INT NOT NULL,
+          content VARCHAR(1000) NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          INDEX idx_club_posts_club_created (club_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "club_posts" creada');
+    } else {
+      console.log('✅ Tabla "club_posts" verificada');
+    }
+
+    if (!clubMessagesExists) {
+      await db.query(`
+        CREATE TABLE club_messages (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          club_id INT NOT NULL,
+          user_id INT NOT NULL,
+          content VARCHAR(500) NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          INDEX idx_club_messages_club_id (club_id, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "club_messages" creada');
+    } else {
+      console.log('✅ Tabla "club_messages" verificada');
     }
 
     if (!notificationsExists) {

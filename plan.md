@@ -1,15 +1,16 @@
 # Plan de auditoría y corrección - Anime Tracker
 
-Fecha: 2026-12-25 (actualizado con Mercado Pago, Stripe opcional, funciones sociales y notificaciones)
+Fecha: 2026-12-25 (actualizado con Mercado Pago, Stripe opcional, funciones sociales, chat/publicaciones de clubes y notificaciones)
 Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests unitarios backend y tests de componentes frontend. No se realizaron pruebas contra la base de datos de producción, Firebase ni Web Push reales.
 
 ## Estado actual
 
 - Build frontend: compila correctamente con `CI=false node node_modules/react-scripts/bin/react-scripts.js build`.
-- Tests backend: 72/72 pasan (`npm --prefix backend test`).
-- Tests frontend: 9/9 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
-- Frontend en GitHub Pages: al último chequeo servía `main.f2e77d0b.js`; verificar que el workflow publique el build de `cbada9ee` y el de Mercado Pago.
-- Backend en Render: `/ping` y `/health` respondieron 200 con `db.ready: true`; el auto-deploy había tomado `e57030fc`. Verificar el deploy de `cbada9ee` y del commit de Mercado Pago. Los cobros siguen apagados hasta configurar `BILLING_ENABLED=true` y credenciales de Mercado Pago (o Stripe con entidad no argentina).
+- Tests backend: 81/81 pasan (`npm --prefix backend test`).
+- Tests frontend: 10/10 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
+- Build frontend local actual: `main.c21914d8.js` y `main.6978c7df.css`.
+- Frontend en GitHub Pages: al último chequeo servía `main.b0412233.js` (build con Mercado Pago); verificar que el workflow publique el build con chat/publicaciones de clubes.
+- Backend en Render: `/ping` y `/health` respondieron 200 con `db.ready: true`; el auto-deploy había tomado `e57030fc`. Verificar el deploy de `cbada9ee`, Mercado Pago y chat/publicaciones de clubes. Los cobros siguen apagados hasta configurar `BILLING_ENABLED=true` y credenciales de Mercado Pago (o Stripe con entidad no argentina).
 - P0-4 (cuentas legacy): implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
 - Servidor backend: arranca aunque la DB falle, con reintentos cada 15 s (`DB_RETRY_MS`), `/ping` y `/health`.
 
@@ -31,13 +32,14 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 - **Integración real de pagos con Stripe (2026-12-24)**: `billingProvider.js` crea Checkout Sessions y sesiones del Customer Portal, valida la firma `stripe-signature` del webhook con raw body y procesa eventos de forma idempotente (`billing_events`), actualizando `subscriptions` con `provider_customer_id` y `current_period_end`; `billingController.js` expone checkout con validación de plan/Premium previo, `POST /api/billing/portal` e informa `billingConfigured`; `initDatabase.js` agrega `provider_customer_id` y precio/moneda Premium configurables; `PremiumModal.jsx` permite seleccionar Premium, iniciar checkout/portal y muestra si falta configuración del servidor, y `useEntitlements` tiene refresh; Dashboard procesa el retorno `?billing=success|cancel|portal`. Flags siguen apagados por defecto (`BILLING_ENABLED=false`, `ADS_ENABLED=false`). Tests backend 58/58 en ese commit (luego 62/62 con notificaciones); frontend 8/8 en ese commit (luego 9/9) y build OK.
 - **Notificaciones sociales (2026-12-24)**: tabla `notifications`; servicio `notificationService.js` persiste notificaciones y dispara Web Push genérico (`sendPushToUser`, con fallback sin VAPID); al enviar solicitud se notifica al destinatario (`friend_request`) y al aceptarla se notifica al solicitante (`friend_accepted`, incluso en aceptación automática de solicitud inversa); endpoints `GET /api/notifications`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`; `NotificationBell` en Navbar con contador, polling, marcar todas y click que abre Amigos; `?social=friends` abre la sección social. Tests backend 62/62 y frontend 9/9; build OK.
 - **Mercado Pago para Argentina (2026-12-25)**: `billingProvider.js` ahora es un facade que elige proveedor (`BILLING_PROVIDER`, por defecto `mercadopago`) y conserva Stripe en `stripeProvider.js`; `mercadoPagoProvider.js` crea suscripciones `preapproval` pendientes (`POST /preapproval`), devuelve `init_point` (quitando `activation` por incidencia MLA), valida webhooks con `x-signature`/`x-request-id`/`data.id`, deduplica en `billing_events`, consulta el preapproval y actualiza `subscriptions` (`pending/paused` → `past_due`, `authorized` → `active`, `cancelled` → `canceled`); `POST /api/billing/portal` cancela la suscripción MP activa; `/api/billing/plans` expone `billingProvider`; `PremiumModal.jsx` muestra textos de Mercado Pago, pide confirmación para cancelar y muestra aviso de cancelación. Tests backend 72/72 y frontend 9/9; build y docs actualizados.
+- **Chat grupal y publicaciones de clubes (2026-12-25)**: tablas `club_posts` (hasta 1000 caracteres) y `club_messages` (hasta 500 caracteres); endpoints `GET/POST/DELETE /api/clubs/:id/posts` y `/api/clubs/:id/messages` solo para miembros, con borrado permitido al autor o dueño del club; `SocialModal.jsx` suma pestañas **Publicaciones**, **Chat grupal** (polling cada 5 s) y **Miembros**, con formularios, contadores y borrado; `clubAPI` amplía sus métodos; tests backend 81/81 y frontend 10/10; build OK.
 
 ### Pendiente
 
 - **Fase 6 (deploy y prueba E2E en producción)**:
   - ~~Hacer redeploy manual en Render~~ (hecho: el backend pasó a `1263804a`; verificar el próximo deploy con funciones sociales).
-  - Verificar en `/health` el commit nuevo y que la DB creó las tablas nuevas (`anime_ratings`, `streaming_services`, `anime_streaming`, `user_profiles`, `user_stats`, `xp_events`, `achievements`, `user_achievements`, `plans`, `subscriptions`, `billing_events`, `friendships`, `clubs`, `club_members`, `notifications`).
-  - Probar en producción: registro/login/logout/Google/reset/verificación de email; CRUD de animes, **Mover a Por Ver**, **Ver detalle del anime**; importar JSON/TSV; calendario y push real; ratings de temporada/episodio y streaming con deep links; perfil/XP/logros/privacidad; amigos y clubes con notificaciones de solicitud/aceptación; Premium deshabilitado/checkout 503 o checkout real de Mercado Pago si se configura sandbox; PWA/offline shell/aviso de actualización; música; contador de capítulos en móvil.
+  - Verificar en `/health` el commit nuevo y que la DB creó las tablas nuevas (`anime_ratings`, `streaming_services`, `anime_streaming`, `user_profiles`, `user_stats`, `xp_events`, `achievements`, `user_achievements`, `plans`, `subscriptions`, `billing_events`, `friendships`, `clubs`, `club_members`, `club_posts`, `club_messages`, `notifications`).
+  - Probar en producción: registro/login/logout/Google/reset/verificación de email; CRUD de animes, **Mover a Por Ver**, **Ver detalle del anime**; importar JSON/TSV; calendario y push real; ratings de temporada/episodio y streaming con deep links; perfil/XP/logros/privacidad; amigos y clubes con notificaciones de solicitud/aceptación, publicaciones y chat grupal; Premium deshabilitado/checkout 503 o checkout real de Mercado Pago si se configura sandbox; PWA/offline shell/aviso de actualización; música; contador de capítulos en móvil.
   - Revisar logs de Render durante las pruebas.
 - **Pendientes opcionales / fuera de alcance actual**:
   - Tests de integración con MySQL/TiDB de prueba (no hay DB local en el entorno).
@@ -66,9 +68,10 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 | Nueva | Entitlements Premium/ads con flags apagados | Hecho (`86fea93a`) |
 | Nueva | Integración Stripe (checkout, portal, webhook firmado, UI Premium) | Hecho (2026-12-24; Stripe opcional, no usable por empresas argentinas locales) |
 | Nueva | Integración Mercado Pago para Argentina (preapproval, webhook firmado, cancelación, UI) | Hecho (2026-12-25; flags apagados; falta configurar credenciales y prueba sandbox) |
-| Deploy | Backend Render actualizado y E2E de producción | Render en `e57030fc` al último chequeo; falta deploy de `cbada9ee` y Mercado Pago, configurar credenciales y E2E |
+| Deploy | Backend Render actualizado y E2E de producción | Render en `e57030fc` al último chequeo; falta deploy de `cbada9ee`, Mercado Pago y chat/publicaciones, configurar credenciales y E2E |
 | Nueva | Amigos, solicitudes y clubes (crear/unirse/miembros) | Hecho (funciones sociales) |
 | Nueva | Notificaciones de solicitud/aceptación (campanita + push) | Hecho (`cbada9ee`; verificar deploy) |
+| Nueva | Chat grupal y publicaciones de miembros en clubes (solo miembros, borrado autor/dueño) | Hecho (2026-12-25; verificar deploy y tablas en producción) |
 
 ## Inventario de funcionalidades
 

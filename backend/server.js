@@ -146,7 +146,7 @@ app.get('/', (req, res) => {
     version: '2.0.0',
     commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'unknown',
     db: dbState.ready ? 'ready' : 'unavailable',
-    features: ['auth', 'animes', 'import', 'refresh-covers', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs', 'notifications'],
+    features: ['auth', 'animes', 'import', 'refresh-covers', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs', 'club-posts', 'club-chat', 'notifications'],
     endpoints: {
       auth: '/api/auth',
       animes: '/api/animes',
@@ -156,6 +156,8 @@ app.get('/', (req, res) => {
       push: '/api/push',
       social: '/api/social',
       clubs: '/api/clubs',
+      clubPosts: '/api/clubs/:id/posts',
+      clubChat: '/api/clubs/:id/messages',
       notifications: '/api/notifications'
     }
   });
