@@ -6,11 +6,11 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 ## Estado actual
 
 - Build frontend: compila correctamente con `CI=false node node_modules/react-scripts/bin/react-scripts.js build`.
-- Tests backend: 82/82 pasan (`npm --prefix backend test`).
-- Tests frontend: 10/10 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
-- Build frontend local actual: `main.c1fca7aa.js` y `main.6978c7df.css`.
-- Frontend en GitHub Pages: sirve `main.484f3e0d.js`, build que incluye la eliminación de `pausado`.
-- Backend en Render: `/health` respondió 200 con `db.ready: true` en el commit `5d8e0a19` (chat/publicaciones de clubes). Falta desplegar `1734356f` (eliminación de `pausado` y migración a `abandonado`). Los cobros siguen apagados hasta configurar `BILLING_ENABLED=true` y credenciales de Mercado Pago (o Stripe con entidad no argentina).
+- Tests backend: 88/88 pasan (`npm --prefix backend test`).
+- Tests frontend: 13/13 pasan (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`).
+- Build frontend local actual: `main.1402c629.js` y `main.aa8c4d46.css`.
+- Frontend en GitHub Pages: al último chequeo sirve `main.484f3e0d.js` (eliminación de `pausado`); el push de estas mejoras debe desplegar el build `main.1402c629.js`.
+- Backend en Render: `/health` respondió 200 con `db.ready: true` en el commit `5d8e0a19` (chat/publicaciones de clubes). Quedan pendientes de deploy `1734356f` (eliminación de `pausado`) y el commit de preferencias de notificaciones, página de clubes y animes únicos. Los cobros siguen apagados hasta configurar `BILLING_ENABLED=true` y credenciales de Mercado Pago (o Stripe con entidad no argentina).
 - P0-4 (cuentas legacy): implementada la **Opción A** (verificación de email en Firebase, pantalla de reenvío/bloqueo y vínculo legacy solo con email verificado o Google).
 - Servidor backend: arranca aunque la DB falle, con reintentos cada 15 s (`DB_RETRY_MS`), `/ping` y `/health`.
 
@@ -34,13 +34,14 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 - **Mercado Pago para Argentina (2026-12-25)**: `billingProvider.js` ahora es un facade que elige proveedor (`BILLING_PROVIDER`, por defecto `mercadopago`) y conserva Stripe en `stripeProvider.js`; `mercadoPagoProvider.js` crea suscripciones `preapproval` pendientes (`POST /preapproval`), devuelve `init_point` (quitando `activation` por incidencia MLA), valida webhooks con `x-signature`/`x-request-id`/`data.id`, deduplica en `billing_events`, consulta el preapproval y actualiza `subscriptions` (`pending/paused` → `past_due`, `authorized` → `active`, `cancelled` → `canceled`); `POST /api/billing/portal` cancela la suscripción MP activa; `/api/billing/plans` expone `billingProvider`; `PremiumModal.jsx` muestra textos de Mercado Pago, pide confirmación para cancelar y muestra aviso de cancelación. Tests backend 72/72 y frontend 9/9; build y docs actualizados.
 - **Chat grupal y publicaciones de clubes (2026-12-25)**: tablas `club_posts` (hasta 1000 caracteres) y `club_messages` (hasta 500 caracteres); endpoints `GET/POST/DELETE /api/clubs/:id/posts` y `/api/clubs/:id/messages` solo para miembros, con borrado permitido al autor o dueño del club; `SocialModal.jsx` suma pestañas **Publicaciones**, **Chat grupal** (polling cada 5 s) y **Miembros**, con formularios, contadores, borrado y desplazamiento automático al detalle al tocar **Ver**; `clubAPI` amplía sus métodos; tests backend 81/81 y frontend 10/10; build OK.
 - **Eliminación del estado `pausado` (2026-12-25)**: se quitó de `ESTADOS_ANIME`, del ENUM de `animes`, de las importaciones, del menú/etiquetas de `AnimeCard`, de las pestañas del dashboard y de `AnimeDetailsModal`; la migración de `initDatabase.js` actualiza los animes `pausado` a `abandonado` antes de modificar el ENUM, y las importaciones legacy con `Pausado` se normalizan a `abandonado`; tests backend 82/82, frontend 10/10 y build OK (`main.c1fca7aa.js`).
+- **Preferencias de notificaciones, página de clubes y animes únicos (2026-12-25)**: tabla `notification_settings` y endpoints `GET/PUT /api/notifications/settings`; `notificationService.notifyUser` filtra las categorías `calendar`, `friend_requests`, `club_posts` y `club_chat` antes de persistir/enviar push y el scheduler de calendario respeta `calendar_enabled`; `ProfileModal` suma **Notificaciones** con toggles; `SocialModal` queda solo para amigos y los clubes se movieron a la página `ClubsPage` con acceso desde Navbar, menú de usuario, MobileNav y botón **Ir a Clubes**, además de deep link `?view=clubs&club=<id>` y notificaciones de publicaciones/chat con link directo al club; crear o renombrar un anime a un nombre ya existente del mismo usuario devuelve `409` (`LOWER(TRIM(nombre))`); tests backend 88/88, frontend 13/13 y build OK (`main.1402c629.js`).
 
 ### Pendiente
 
 - **Fase 6 (deploy y prueba E2E en producción)**:
   - ~~Hacer redeploy manual en Render~~ (hecho: el backend pasó a `1263804a`; verificar el próximo deploy con funciones sociales).
-  - Verificar en `/health` el commit nuevo y que la DB creó las tablas nuevas (`anime_ratings`, `streaming_services`, `anime_streaming`, `user_profiles`, `user_stats`, `xp_events`, `achievements`, `user_achievements`, `plans`, `subscriptions`, `billing_events`, `friendships`, `clubs`, `club_members`, `club_posts`, `club_messages`, `notifications`).
-  - Probar en producción: registro/login/logout/Google/reset/verificación de email; CRUD de animes, **Mover a Por Ver**, **Ver detalle del anime**; importar JSON/TSV; calendario y push real; ratings de temporada/episodio y streaming con deep links; perfil/XP/logros/privacidad; amigos y clubes con notificaciones de solicitud/aceptación, publicaciones y chat grupal; Premium deshabilitado/checkout 503 o checkout real de Mercado Pago si se configura sandbox; PWA/offline shell/aviso de actualización; música; contador de capítulos en móvil.
+  - Verificar en `/health` el commit nuevo y que la DB creó las tablas nuevas (`anime_ratings`, `streaming_services`, `anime_streaming`, `user_profiles`, `user_stats`, `xp_events`, `achievements`, `user_achievements`, `plans`, `subscriptions`, `billing_events`, `friendships`, `clubs`, `club_members`, `club_posts`, `club_messages`, `notifications`, `notification_settings`).
+  - Probar en producción: registro/login/logout/Google/reset/verificación de email; CRUD de animes, **Mover a Por Ver**, **Ver detalle del anime** y rechazo de duplicados; importar JSON/TSV; calendario y push real; ratings de temporada/episodio y streaming con deep links; perfil/XP/logros/privacidad y preferencias de notificaciones; amigos y página separada de clubes con notificaciones de solicitud/aceptación, publicaciones y chat grupal abriendo el club desde la notificación; Premium deshabilitado/checkout 503 o checkout real de Mercado Pago si se configura sandbox; PWA/offline shell/aviso de actualización; música; contador de capítulos en móvil.
   - Revisar logs de Render durante las pruebas.
 - **Pendientes opcionales / fuera de alcance actual**:
   - Tests de integración con MySQL/TiDB de prueba (no hay DB local en el entorno).
@@ -69,18 +70,21 @@ Alcance: revisión de `backend/` y `frontend/src/`, build del frontend, tests un
 | Nueva | Entitlements Premium/ads con flags apagados | Hecho (`86fea93a`) |
 | Nueva | Integración Stripe (checkout, portal, webhook firmado, UI Premium) | Hecho (2026-12-24; Stripe opcional, no usable por empresas argentinas locales) |
 | Nueva | Integración Mercado Pago para Argentina (preapproval, webhook firmado, cancelación, UI) | Hecho (2026-12-25; flags apagados; falta configurar credenciales y prueba sandbox) |
-| Deploy | Backend Render actualizado y E2E de producción | Render en `5d8e0a19` al último chequeo; Pages en `main.484f3e0d.js`; falta deploy backend de `1734356f`, configurar credenciales de pago y E2E completo |
+| Deploy | Backend Render actualizado y E2E de producción | Render en `5d8e0a19` al último chequeo; Pages en `main.484f3e0d.js`; falta deploy backend de `1734356f` y de las novedades, configurar credenciales de pago y E2E completo |
 | Nueva | Amigos, solicitudes y clubes (crear/unirse/miembros) | Hecho (funciones sociales) |
 | Nueva | Notificaciones de solicitud/aceptación (campanita + push) | Hecho (`cbada9ee`; verificar deploy) |
 | Nueva | Chat grupal y publicaciones de miembros en clubes (solo miembros, borrado autor/dueño) | Hecho y desplegado (`5d8e0a19`; tablas verificadas en producción) |
 | Nueva | Eliminar estado `pausado` (unificado con `abandonado`) | Hecho (2026-12-25; migración de DB, importación legacy y UI; Pages desplegado, backend pendiente) |
+| Nueva | Preferencias de notificaciones por categoría (calendario, amigos, clubes, chat) | Hecho (2026-12-25; tabla y endpoints nuevos; backend pendiente de deploy) |
+| Nueva | Página separada de Clubes y deep link a un club | Hecho (2026-12-25; `ClubsPage`, accesos en Navbar/MobileNav/menú y link desde notificaciones) |
+| Nueva | Evitar animes duplicados por usuario | Hecho (2026-12-25; creación y renombrado rechazan duplicados con 409) |
 
 ## Inventario de funcionalidades
 
 ### Completas (según código)
 
 - Autenticación Firebase: registro email/contraseña, login, Google, logout, recuperación de contraseña, verificación de email y persistencia/refresco de token.
-- CRUD de animes: crear, listar, editar nombre/tipo/capítulos, eliminar con confirmación, búsqueda en Google, **Mover a Por Ver** y portadas automáticas.
+- CRUD de animes: crear, listar, editar nombre/tipo/capítulos, eliminar con confirmación, búsqueda en Google, **Mover a Por Ver**, portadas automáticas y rechazo de nombres duplicados por usuario.
 - Estados: `viendo`, `por_ver`, `completado`, `abandonado`; controles de capítulos; finalizar con rating; abandonar, retomar, nueva temporada. Los animes con el antiguo estado `pausado` se migran a `abandonado` y las importaciones legacy de `pausado` se normalizan a `abandonado`.
 - Filtros y orden: tipo, rating, nombre, episodios, rating y recientes.
 - Estadísticas: episodios totales, completados, rating promedio, top de tipos.

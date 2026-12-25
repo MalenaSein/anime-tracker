@@ -88,6 +88,9 @@ test('sendFriendRequest crea una solicitud pendiente y notifica al destinatario'
       inserted = params;
       return [{ insertId: 1 }];
     }
+    if (sql.includes('FROM notification_settings')) {
+      return [[{ enabled: 1 }]];
+    }
     if (sql.startsWith('INSERT INTO notifications')) {
       notification = params;
       return [{ insertId: 12 }];
@@ -127,6 +130,9 @@ test('sendFriendRequest acepta automáticamente una solicitud inversa pendiente 
       updatedId = params[0];
       return [{}];
     }
+    if (sql.includes('FROM notification_settings')) {
+      return [[{ enabled: 1 }]];
+    }
     if (sql.startsWith('INSERT INTO notifications')) {
       notification = params;
       return [{ insertId: 13 }];
@@ -159,6 +165,9 @@ test('respondFriendRequest acepta la solicitud y notifica al solicitante', async
       return [[{ id: 11, status: 'pending', requester_id: 8 }]];
     }
     if (sql.startsWith('UPDATE friendships')) return [{}];
+    if (sql.includes('FROM notification_settings')) {
+      return [[{ enabled: 1 }]];
+    }
     if (sql.startsWith('INSERT INTO notifications')) {
       notification = params;
       return [{ insertId: 14 }];

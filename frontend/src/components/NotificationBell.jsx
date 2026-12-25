@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, CheckCheck, Loader2, UserPlus, Users } from 'lucide-react';
+import { Bell, CheckCheck, Loader2, UserPlus, Users, MessageSquare, FileText } from 'lucide-react';
 import { notificationAPI } from '../services/api';
 
 function formatRelativeTime(value) {
@@ -17,7 +17,7 @@ function formatRelativeTime(value) {
   return date.toLocaleDateString('es-AR');
 }
 
-const NotificationBell = ({ onOpenSocial }) => {
+const NotificationBell = ({ onOpenSocial, onOpenClubs }) => {
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -89,6 +89,29 @@ const NotificationBell = ({ onOpenSocial }) => {
     if (notification.type === 'friend_request' || notification.type === 'friend_accepted') {
       setOpen(false);
       if (onOpenSocial) onOpenSocial('friends');
+      return;
+    }
+
+    if (notification.type === 'club_post' || notification.type === 'club_chat') {
+      setOpen(false);
+      if (onOpenClubs) {
+        let clubId = null;
+        try {
+          const url = new URL(notification.link || '', window.location.origin);
+          const raw = url.searchParams.get('club');
+          const parsed = Number(raw);
+          if (Number.isInteger(parsed) && parsed > 0) clubId = parsed;
+        } catch {
+          clubId = null;
+        }
+        onOpenClubs(clubId);
+      }
+      return;
+    }
+
+    if (notification.link) {
+      setOpen(false);
+      window.location.assign(notification.link);
     }
   };
 
@@ -158,7 +181,10 @@ const NotificationBell = ({ onOpenSocial }) => {
                     role="menuitem"
                   >
                     <span className="notification-icon" aria-hidden="true">
-                      {notification.type === 'friend_request' ? <UserPlus size={16} /> : <Users size={16} />}
+                      {notification.type === 'friend_request' ? <UserPlus size={16} />
+                        : notification.type === 'club_post' ? <FileText size={16} />
+                          : notification.type === 'club_chat' ? <MessageSquare size={16} />
+                            : <Users size={16} />}
                     </span>
                     <span className="notification-content">
                       <span className="notification-title">{notification.title}</span>

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../config/database');
 const notificationController = require('../controllers/notificationController');
+const notificationService = require('../services/notificationService');
 
 function createRes() {
   return {
@@ -84,6 +85,118 @@ test('markAllRead marca como leídas solo las del usuario autenticado', async ()
     await notificationController.markAllRead({ user: { id: 7 } }, res);
     assert.equal(res.statusCode, 200);
     assert.deepEqual(updateParams, [7]);
+  } finally {
+    restoreDb();
+  }
+});
+
+
+test('getSettings devuelve valores por defecto si el usuario no tiene fila', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM notification_settings')) return [[]];
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await notificationController.getSettings({ user: { id: 1 } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body.settings, {
+      calendar_enabled: true,
+      friend_requests_enabled: true,
+      club_posts_enabled: true,
+      club_chat_enabled: true
+    });
+  } finally {
+    restoreDb();
+  }
+});
+
+test('updateSettings valida booleanos y guarda las preferencias', async () => {
+  const queries = [];
+  const restoreDb = mockQuery(async (sql, params) => {
+    queries.push({ sql, params });
+    if (sql.includes('SELECT calendar_enabled')) {
+      return [[{
+        calendar_enabled: 1,
+        friend_requests_enabled: 1,
+        club_posts_enabled: 1,
+        club_chat_enabled: 1
+      }]];
+    }
+    if (sql.startsWith('INSERT INTO notification_settings')) return [{}];
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const invalid = createRes();
+    await notificationController.updateSettings(
+      { user: { id: 1 }, body: { club_chat_enabled: 'no' } },
+      invalid
+    );
+    assert.equal(invalid.statusCode, 400);
+
+    const res = createRes();
+    await notificationController.updateSettings(
+      { user: { id: 1 }, body: { calendar_enabled: false, club_chat_enabled: false } },
+      res
+    );
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.settings.calendar_enabled, false);
+    assert.equal(res.body.settings.club_chat_enabled, false);
+    assert.equal(res.body.settings.club_posts_enabled, true);
+    const insert = queries.find((query) => query.sql.startsWith('INSERT INTO notification_settings'));
+    assert.deepEqual(insert.params, [1, false, true, true, false]);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('notifyUser no crea ni envía notificaciones si la categoría está desactivada', async () => {
+  let inserted = false;
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM notification_settings')) return [[{ enabled: 0 }]];
+    if (sql.startsWith('INSERT INTO notifications')) {
+      inserted = true;
+      return [{ insertId: 1 }];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const result = await notificationService.notifyUser({
+      userId: 1,
+      type: 'club_chat',
+      title: 'Nuevo mensaje',
+      body: 'Hola'
+    });
+    assert.equal(result, null);
+    assert.equal(inserted, false);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('notifyUser envía si la categoría está activada', async () => {
+  let inserted = false;
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM notification_settings')) return [[{ enabled: 1 }]];
+    if (sql.startsWith('INSERT INTO notifications')) {
+      inserted = true;
+      return [{ insertId: 5 }];
+    }
+    return [[]];
+  });
+
+  try {
+    const result = await notificationService.notifyUser({
+      userId: 1,
+      type: 'club_post',
+      title: 'Nueva publicación',
+      body: 'Hola'
+    });
+    assert.equal(result.id, 5);
+    assert.equal(inserted, true);
   } finally {
     restoreDb();
   }

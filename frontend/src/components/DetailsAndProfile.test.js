@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import AnimeDetailsModal from './AnimeDetailsModal';
 import ProfileModal from './ProfileModal';
-import { ratingAPI, streamingAPI, profileAPI, animeAPI } from '../services/api';
+import { ratingAPI, streamingAPI, profileAPI, animeAPI, notificationAPI } from '../services/api';
 
 jest.mock('../services/api', () => ({
   authAPI: {
@@ -27,6 +27,13 @@ jest.mock('../services/api', () => ({
   },
   animeAPI: {
     getAll: jest.fn()
+  },
+  notificationAPI: {
+    getAll: jest.fn(),
+    getSettings: jest.fn(),
+    updateSettings: jest.fn(),
+    markRead: jest.fn(),
+    markAllRead: jest.fn()
   }
 }));
 
@@ -97,6 +104,22 @@ beforeEach(() => {
     }]
   });
   animeAPI.getAll.mockResolvedValue([]);
+  notificationAPI.getSettings.mockResolvedValue({
+    settings: {
+      calendar_enabled: true,
+      friend_requests_enabled: true,
+      club_posts_enabled: true,
+      club_chat_enabled: true
+    }
+  });
+  notificationAPI.updateSettings.mockResolvedValue({
+    settings: {
+      calendar_enabled: false,
+      friend_requests_enabled: true,
+      club_posts_enabled: true,
+      club_chat_enabled: false
+    }
+  });
 });
 
 test('AnimeDetailsModal muestra streaming y guarda una calificación de temporada', async () => {
@@ -175,4 +198,51 @@ test('ProfileModal muestra progreso, logros y privacidad del perfil', async () =
   expect(container.textContent).toContain('Primer final');
   expect(container.textContent).toContain('Perfil público');
   expect(container.textContent).toContain('Fan del anime');
+});
+
+
+test('ProfileModal carga y guarda las preferencias de notificaciones', async () => {
+  mount(
+    <ProfileModal
+      show
+      user={{ username: 'ana', hasPassword: true }}
+      onClose={jest.fn()}
+    />
+  );
+
+  const notificationsButton = Array.from(container.querySelectorAll('button'))
+    .find((button) => button.textContent.includes('Notificaciones'));
+  act(() => {
+    notificationsButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  expect(notificationAPI.getSettings).toHaveBeenCalled();
+  expect(container.textContent).toContain('Calendario y episodios');
+  expect(container.textContent).toContain('Solicitudes de amistad');
+  expect(container.textContent).toContain('Publicaciones de clubes');
+  expect(container.textContent).toContain('Chat grupal');
+
+  const checkboxes = container.querySelectorAll('.notif-setting-row input');
+  expect(checkboxes.length).toBe(4);
+
+  act(() => {
+    checkboxes[0].click();
+    checkboxes[3].click();
+  });
+
+  const form = container.querySelector('.notif-settings-list').closest('form');
+  await act(async () => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(notificationAPI.updateSettings).toHaveBeenCalledWith({
+    calendar_enabled: false,
+    friend_requests_enabled: true,
+    club_posts_enabled: true,
+    club_chat_enabled: false
+  });
+  expect(container.textContent).toContain('Preferencias de notificaciones guardadas');
 });

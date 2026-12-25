@@ -89,6 +89,8 @@ Además de editar, eliminar y avanzar capítulos, el menú de cada anime permite
 **Finalizar** con calificación, **Nueva Temporada** y abrir **Ver detalle del anime**. La búsqueda
 externa en Google fue retirada del menú y de la lista. El contador de capítulos se actualiza de
 forma optimista al instante y el backend ya no consulta portadas externas al actualizar capítulos.
+No se permiten animes repetidos en la lista del mismo usuario: al crear o renombrar con un nombre
+que ya existe (sin distinguir mayúsculas ni espacios al inicio/final) el backend responde `409`.
 
 ## Calificaciones y streaming
 
@@ -174,18 +176,29 @@ El frontend usa `useEntitlements`, abre el checkout desde el panel **Premium** d
 permite cancelar/gestionar la suscripción y muestra el estado de configuración. `AdSlot`
 no renderiza nada mientras `adsEnabled` sea falso.
 
-## Amigos y clubes
+## Amigos, clubes y notificaciones
 
-En **Amigos y clubes** (ícono de comunidad en la barra superior o desde el menú móvil) se puede:
+En **Amigos** (ícono de comunidad en la barra superior, desde el menú o el modal de amigos) se puede
+buscar usuarios por nombre, enviar solicitudes de amistad, aceptar/rechazar solicitudes y eliminar amigos.
 
-- Buscar usuarios por nombre, enviar solicitudes de amistad, aceptar/rechazar solicitudes y eliminar amigos.
+Los **Clubes** se abren en una **página separada** (ícono de clubes en la barra superior, menú de usuario,
+menú móvil o botón **Ir a Clubes** del modal de amigos). Allí se puede:
+
 - Crear clubes con nombre y descripción, buscar clubes, unirse, salir y ver sus miembros; el dueño puede eliminar el club.
 - Dentro de cada club unido hay pestañas de **Publicaciones** (texto de hasta 1000 caracteres), **Chat grupal** (mensajes de hasta 500 caracteres, con actualización automática cada 5 s) y **Miembros**. Solo los miembros pueden leer y publicar; el autor de cada publicación/mensaje o el dueño del club pueden eliminarla.
-- Recibir notificaciones: al enviar una solicitud, la otra persona recibe una notificación (push si activó notificaciones y también en la campanita de la app); al aceptarla, quien la envió recibe “<usuario> aceptó tu solicitud de amistad”. Al tocarla se abre **Amigos y clubes**.
+- Abrir un club directamente con `?view=clubs&club=<id>` (por ejemplo, desde una notificación de club).
+
+Las notificaciones de amistad, publicaciones de club y chat grupal se pueden activar o desactivar por
+categoría en **Configuración → Notificaciones** (dentro del perfil). Las preferencias se guardan en
+`notification_settings`; si no hay fila para el usuario, todas las categorías están activas por defecto.
+El calendario también respeta su preferencia (`calendar_enabled`). Al tocar una notificación de amigo
+se abre **Amigos**; al tocar una de club se abre la página de **Clubes** en ese club. Las notificaciones
+push siguen dependiendo además de activar Web Push desde el menú de usuario.
 
 Endpoints: `/api/social/users`, `/api/social/friends` (y `/request`, `/respond`, `/:friendId`),
-`/api/clubs` (`/:id/join`, `/:id/leave`, `/:id`, `/:id/posts`, `/:id/posts/:postId`, `/:id/messages`, `/:id/messages/:messageId`) y `/api/notifications` (`/:id/read`, `/read-all`).
-Las tablas `friendships`, `clubs`, `club_members`, `club_posts`, `club_messages` y `notifications` se crean automáticamente al iniciar el backend.
+`/api/clubs` (`/:id/join`, `/:id/leave`, `/:id`, `/:id/posts`, `/:id/posts/:postId`, `/:id/messages`, `/:id/messages/:messageId`) y
+`/api/notifications` (`GET/PUT /settings`, `/:id/read`, `/read-all`).
+Las tablas `friendships`, `clubs`, `club_members`, `club_posts`, `club_messages`, `notifications` y `notification_settings` se crean automáticamente al iniciar el backend.
 
 ## Cuentas legacy
 

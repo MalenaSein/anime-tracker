@@ -143,6 +143,14 @@ exports.createAnime = async (req, res) => {
     const tipoValido = isNonEmptyString(tipo) ? tipo.trim() : 'Desconocido';
     const nombreAnime = nombre.trim();
 
+    const [duplicates] = await db.query(
+      'SELECT id FROM animes WHERE user_id = ? AND LOWER(TRIM(nombre)) = LOWER(?) LIMIT 1',
+      [userId, nombreAnime]
+    );
+    if (duplicates.length > 0) {
+      return res.status(409).json({ error: 'Ya tenés un anime con ese nombre en tu lista' });
+    }
+
     let imagen_url = await resolveCover(nombreAnime);
     if (!imagen_url) {
       imagen_url = obtenerImagenPorDefecto();
@@ -222,6 +230,15 @@ exports.updateAnime = async (req, res) => {
 
     let updatedImagen = current.imagen_url;
     const nameChanged = updatedNombre.trim().toLowerCase() !== (current.nombre || '').trim().toLowerCase();
+    if (nameChanged) {
+      const [duplicates] = await db.query(
+        'SELECT id FROM animes WHERE user_id = ? AND LOWER(TRIM(nombre)) = LOWER(?) AND id <> ? LIMIT 1',
+        [userId, updatedNombre, animeId]
+      );
+      if (duplicates.length > 0) {
+        return res.status(409).json({ error: 'Ya tenés un anime con ese nombre en tu lista' });
+      }
+    }
     // Solo resolver portada cuando cambia el nombre: actualizar capítulos/estado
     // no debe esperar una búsqueda externa (AniList/Jikan).
     if (nameChanged) {

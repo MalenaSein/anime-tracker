@@ -1,10 +1,44 @@
 import React, { useEffect, useState } from 'react';
-import { Trash2, Edit2, Eye, EyeOff, X, Sparkles, Trophy, Star, Save, Crown } from 'lucide-react';
-import { authAPI, profileAPI, animeAPI } from '../services/api';
+import { Trash2, Edit2, Eye, EyeOff, X, Sparkles, Trophy, Star, Save, Crown, Bell, CalendarDays, UserPlus, FileText, MessageSquare } from 'lucide-react';
+import { authAPI, profileAPI, animeAPI, notificationAPI } from '../services/api';
 import PremiumModal from './PremiumModal';
 
+const NOTIFICATION_OPTIONS = [
+  {
+    key: 'calendar_enabled',
+    Icon: CalendarDays,
+    title: 'Calendario y episodios',
+    description: 'Avisos cuando llega la hora de un anime programado.'
+  },
+  {
+    key: 'friend_requests_enabled',
+    Icon: UserPlus,
+    title: 'Solicitudes de amistad',
+    description: 'Cuando te envían o aceptan una solicitud de amistad.'
+  },
+  {
+    key: 'club_posts_enabled',
+    Icon: FileText,
+    title: 'Publicaciones de clubes',
+    description: 'Cuando alguien publica en uno de tus clubes.'
+  },
+  {
+    key: 'club_chat_enabled',
+    Icon: MessageSquare,
+    title: 'Chat grupal',
+    description: 'Cuando llegan mensajes nuevos en tus clubes.'
+  }
+];
+
+const DEFAULT_NOTIFICATION_SETTINGS = {
+  calendar_enabled: true,
+  friend_requests_enabled: true,
+  club_posts_enabled: true,
+  club_chat_enabled: true
+};
+
 const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated, onAccountDeleted }) => {
-  const [view, setView] = useState('menu'); // 'menu' | 'username' | 'delete' | 'profile'
+  const [view, setView] = useState('menu'); // 'menu' | 'username' | 'delete' | 'profile' | 'notifications' | 'premium'
   const [newUsername, setNewUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -20,6 +54,31 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
   const [accentColor, setAccentColor] = useState('#8e3a4b');
   const [favoriteAnimeId, setFavoriteAnimeId] = useState('');
   const [isPublic, setIsPublic] = useState(false);
+  const [notificationSettings, setNotificationSettings] = useState(DEFAULT_NOTIFICATION_SETTINGS);
+  const [notificationSettingsLoading, setNotificationSettingsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!show || view !== 'notifications') return undefined;
+    let cancelled = false;
+
+    const loadSettings = async () => {
+      setNotificationSettingsLoading(true);
+      setError('');
+      try {
+        const data = await notificationAPI.getSettings();
+        if (!cancelled) {
+          setNotificationSettings({ ...DEFAULT_NOTIFICATION_SETTINGS, ...(data.settings || {}) });
+        }
+      } catch (err) {
+        if (!cancelled) setError(err.message || 'No se pudieron cargar las preferencias');
+      } finally {
+        if (!cancelled) setNotificationSettingsLoading(false);
+      }
+    };
+
+    loadSettings();
+    return () => { cancelled = true; };
+  }, [show, view]);
 
   useEffect(() => {
     if (!show || view !== 'profile') return;
@@ -99,6 +158,22 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
       onAccountDeleted();
     } catch (err) {
       setError(err.message || 'Error al conectar con el servidor');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveNotifications = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+    setLoading(true);
+    try {
+      const data = await notificationAPI.updateSettings(notificationSettings);
+      setNotificationSettings({ ...DEFAULT_NOTIFICATION_SETTINGS, ...(data.settings || {}) });
+      setSuccess('Preferencias de notificaciones guardadas');
+    } catch (err) {
+      setError(err.message || 'No se pudieron guardar las preferencias');
     } finally {
       setLoading(false);
     }
@@ -241,6 +316,14 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
               <div>
                 <div>Cambiar nombre de usuario</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-subtle)' }}>Actual: @{user.username}</div>
+              </div>
+            </button>
+
+            <button style={menuBtnStyle()} onClick={() => { setView('notifications'); setError(''); setSuccess(''); }}>
+              <Bell size={18} style={{ color: 'var(--primary)' }} />
+              <div>
+                <div>Notificaciones</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-subtle)' }}>Calendario, amigos, clubes y chat</div>
               </div>
             </button>
 
@@ -471,6 +554,58 @@ const ProfileModal = ({ show, user, onClose, onUsernameChanged, onProfileUpdated
                   </div>
                 </div>
               </>
+            )}
+          </>
+        )}
+
+        {/* NOTIFICACIONES */}
+        {view === 'notifications' && (
+          <>
+            <div style={headerStyle}>
+              <div style={titleStyle}>Notificaciones</div>
+              <button onClick={() => { setView('menu'); setError(''); setSuccess(''); }} style={closeBtn} aria-label="Volver">
+                <X size={20} />
+              </button>
+            </div>
+
+            {error && <div style={errorBox}>{error}</div>}
+            {success && <div style={successBox}>{success}</div>}
+
+            {notificationSettingsLoading ? (
+              <div style={{ color: 'var(--text-subtle)', fontSize: '0.9rem' }}>Cargando preferencias...</div>
+            ) : (
+              <form onSubmit={handleSaveNotifications}>
+                <div className="notif-settings-list">
+                  {NOTIFICATION_OPTIONS.map(({ key, Icon, title, description }) => (
+                    <label key={key} className="notif-setting-row">
+                      <input
+                        type="checkbox"
+                        checked={notificationSettings[key] !== false}
+                        onChange={(event) => setNotificationSettings((previous) => ({
+                          ...previous,
+                          [key]: event.target.checked
+                        }))}
+                      />
+                      <span>
+                        <span className="notif-setting-title"><Icon size={15} /> {title}</span>
+                        <span className="notif-setting-desc">{description}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+
+                <p className="notif-settings-note">
+                  Para recibir avisos con la app cerrada, activá también las notificaciones push desde el menú de usuario.
+                </p>
+
+                <button type="submit" disabled={loading} style={primaryBtn}>
+                  <Save size={15} style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} />
+                  {loading ? 'Guardando...' : 'Guardar preferencias'}
+                </button>
+                <button type="button" onClick={() => { setView('menu'); setError(''); setSuccess(''); }} style={ghostBtn}>
+                  Volver
+                </button>
+              </form>
             )}
           </>
         )}

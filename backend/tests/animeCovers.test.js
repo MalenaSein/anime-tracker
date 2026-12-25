@@ -49,6 +49,9 @@ test.beforeEach(() => {
 test('createAnime usa la portada incluida sin buscar afuera', async () => {
   let insertParams;
   const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('LOWER(TRIM(nombre))')) {
+      return [[]];
+    }
     if (sql.startsWith('INSERT INTO animes')) {
       insertParams = params;
       return [{ insertId: 10 }];
@@ -77,6 +80,9 @@ test('createAnime usa la portada incluida sin buscar afuera', async () => {
 test('createAnime busca portada externa y usa placeholder si falla', async () => {
   const covers = [];
   const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('LOWER(TRIM(nombre))')) {
+      return [[]];
+    }
     if (sql.startsWith('INSERT INTO animes')) {
       covers.push(params[2]);
       return [{ insertId: covers.length }];
@@ -122,6 +128,9 @@ test('updateAnime actualiza la portada al cambiar el nombre', async () => {
         calificacion: 4,
         imagen_url: 'https://cdn.test/vieja.jpg'
       }]];
+    }
+    if (sql.includes('LOWER(TRIM(nombre))')) {
+      return [[]];
     }
     if (sql.startsWith('UPDATE animes')) {
       updateParams = params;
@@ -182,6 +191,66 @@ test('updateAnime conserva la portada si no cambia el nombre', async () => {
     assert.equal(res.statusCode, 200);
     assert.equal(updateParams[5], 'https://cdn.test/ok.jpg');
     assert.equal(externalCalls.length, 0);
+  } finally {
+    restoreDb();
+  }
+});
+
+
+test('createAnime rechaza un anime duplicado del mismo usuario', async () => {
+  let inserted = false;
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('LOWER(TRIM(nombre))')) {
+      return [[{ id: 3 }]];
+    }
+    if (sql.startsWith('INSERT INTO animes')) {
+      inserted = true;
+      return [{ insertId: 11 }];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await animeController.createAnime(
+      { user: { id: 1 }, body: { nombre: '  Naruto  ' } },
+      res
+    );
+    assert.equal(res.statusCode, 409);
+    assert.match(res.body.error, /Ya tenés un anime/);
+    assert.equal(inserted, false);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('updateAnime rechaza renombrar a un anime ya existente', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('SELECT * FROM animes WHERE id = ? AND user_id = ?')) {
+      return [[{
+        id: 7,
+        nombre: 'Naruto',
+        tipo: 'TV',
+        capitulos_vistos: 2,
+        estado: 'viendo',
+        calificacion: 4,
+        imagen_url: 'https://cdn.test/vieja.jpg'
+      }]];
+    }
+    if (sql.includes('LOWER(TRIM(nombre))')) {
+      return [[{ id: 9 }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await animeController.updateAnime(
+      { user: { id: 1 }, params: { id: '7' }, body: { nombre: 'Bleach' } },
+      res
+    );
+    assert.equal(res.statusCode, 409);
+    assert.match(res.body.error, /Ya tenés un anime/);
   } finally {
     restoreDb();
   }

@@ -21,6 +21,27 @@ function parseId(value) {
   return toInteger(value);
 }
 
+async function notifyClubMembers({ clubId, actorId, actorName, type, title, body, link }) {
+  try {
+    const [members] = await db.query(
+      'SELECT user_id FROM club_members WHERE club_id = ? AND user_id <> ?',
+      [clubId, actorId]
+    );
+    for (const member of members) {
+      await notifySafely({
+        userId: member.user_id,
+        actorId,
+        type,
+        title,
+        body,
+        link
+      }, type);
+    }
+  } catch (error) {
+    console.warn('⚠️ No se pudieron notificar los miembros del club:', error.message);
+  }
+}
+
 async function fetchFriendsPayload(userId) {
   const [friends] = await db.query(
     `SELECT f.id AS friendship_id,
@@ -104,7 +125,7 @@ function normalizeClubText(value, maxLength) {
 
 async function fetchClubAccess(clubId, userId) {
   const [rows] = await db.query(
-    `SELECT c.id, c.owner_id, cm.role
+    `SELECT c.id, c.name AS club_name, c.owner_id, cm.role
      FROM clubs c
      LEFT JOIN club_members cm ON cm.club_id = c.id AND cm.user_id = ?
      WHERE c.id = ?`,
@@ -594,6 +615,16 @@ exports.createClubPost = async (req, res) => {
     if (!created) {
       return res.status(500).json({ error: 'No se pudo obtener la publicación creada' });
     }
+    const clubName = access.club_name || 'tu club';
+    await notifyClubMembers({
+      clubId,
+      actorId: req.user.id,
+      actorName: actorUsername(req),
+      type: 'club_post',
+      title: `Nueva publicación en ${clubName}`,
+      body: `${actorUsername(req)} publicó: ${validation.content.slice(0, 180)}`,
+      link: `?view=clubs&club=${clubId}`
+    });
     res.status(201).json(mapClubContent(created, req.user.id, access));
   } catch (error) {
     console.error('❌ Error creando publicación del club:', error);
@@ -692,6 +723,16 @@ exports.createClubMessage = async (req, res) => {
     if (!created) {
       return res.status(500).json({ error: 'No se pudo obtener el mensaje creado' });
     }
+    const clubName = access.club_name || 'tu club';
+    await notifyClubMembers({
+      clubId,
+      actorId: req.user.id,
+      actorName: actorUsername(req),
+      type: 'club_chat',
+      title: `Nuevo mensaje en ${clubName}`,
+      body: `${actorUsername(req)} escribió: ${validation.content.slice(0, 180)}`,
+      link: `?view=clubs&club=${clubId}`
+    });
     res.status(201).json(mapClubContent(created, req.user.id, access));
   } catch (error) {
     console.error('❌ Error enviando mensaje del club:', error);

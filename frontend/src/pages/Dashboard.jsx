@@ -13,6 +13,7 @@ import MusicPlayer from '../components/MusicPlayer';
 import MobileNav from '../components/MobileNav';
 import ProfileModal from '../components/ProfileModal';
 import SocialModal from '../components/SocialModal';
+import ClubsPage from './ClubsPage';
 import AdSlot from '../components/AdSlot';
 import useEntitlements from '../hooks/useEntitlements';
 import { ANIME_TYPES } from '../constants/animeTypes';
@@ -30,7 +31,8 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [showSeasonModal, setShowSeasonModal] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showSocial, setShowSocial] = useState(false);
-  const [socialInitialTab, setSocialInitialTab] = useState('friends');
+  const [showClubs, setShowClubs] = useState(false);
+  const [clubsInitialId, setClubsInitialId] = useState(null);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentUser, setCurrentUser] = useState(user);
   const [filters, setFilters] = useState({ tipo: '', rating: '', sortBy: 'updated' });
@@ -49,10 +51,16 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     const params = new URLSearchParams(window.location.search);
     const social = params.get('social');
     const billing = params.get('billing');
-    if (!social && !billing) return;
+    const view = params.get('view');
+    const clubParam = params.get('club');
+    if (!social && !billing && view !== 'clubs') return;
 
-    if (social === 'friends') {
-      setSocialInitialTab('friends');
+    if (view === 'clubs' || social === 'clubs') {
+      const clubId = Number(clubParam);
+      setClubsInitialId(Number.isInteger(clubId) && clubId > 0 ? clubId : null);
+      setShowClubs(true);
+      setShowSocial(false);
+    } else if (social === 'friends') {
       setShowSocial(true);
     }
     if (billing === 'success') {
@@ -66,6 +74,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
       refreshEntitlements();
     }
 
+    if (social === 'clubs') params.set('view', 'clubs');
     params.delete('social');
     params.delete('billing');
     const query = params.toString();
@@ -77,9 +86,43 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const openSocial = (tab = 'friends') => {
-    setSocialInitialTab(tab);
+  const openSocial = () => {
+    setShowClubs(false);
+    setShowStatistics(false);
+    setShowSchedule(false);
     setShowSocial(true);
+  };
+
+  const openClubs = (clubId = null) => {
+    const id = Number(clubId);
+    const normalizedId = Number.isInteger(id) && id > 0 ? id : null;
+    setClubsInitialId(normalizedId);
+    setShowClubs(true);
+    setShowSocial(false);
+    setShowStatistics(false);
+    setShowSchedule(false);
+    const params = new URLSearchParams(window.location.search);
+    params.delete('social');
+    params.delete('billing');
+    params.set('view', 'clubs');
+    if (normalizedId) params.set('club', String(normalizedId));
+    else params.delete('club');
+    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}${window.location.hash}`);
+  };
+
+  const closeClubsQuery = () => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('view') && !params.has('club')) return;
+    params.delete('view');
+    params.delete('club');
+    const query = params.toString();
+    window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  };
+
+  const closeClubs = () => {
+    setShowClubs(false);
+    setClubsInitialId(null);
+    closeClubsQuery();
   };
 
   useEffect(() => {
@@ -228,7 +271,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     );
   }
 
-  const isListTab = !showStatistics && !showSchedule;
+  const isListTab = !showStatistics && !showSchedule && !showClubs;
 
   return (
     <div className="page-root">
@@ -237,7 +280,8 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           user={currentUser}
           onLogout={onLogout}
           onOpenProfile={() => setShowProfile(true)}
-          onOpenSocial={() => openSocial('friends')}
+          onOpenSocial={openSocial}
+          onOpenClubs={() => openClubs()}
         />
 
         {loadError && (
@@ -261,37 +305,46 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         <AdSlot slot="dashboard-top" entitlements={entitlements} />
 
         {/* Tabs */}
-        <div className="tabs">
-          {tabs.map(tab => {
-            const isActive = activeTab === tab.id && isListTab;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => { setActiveTab(tab.id); setShowStatistics(false); setShowSchedule(false); }}
-                className={`nav-tab ${isActive ? 'nav-tab-active' : ''}`}
-              >
-                {tab.label} ({animes.filter(a => a.estado === tab.id).length})
-              </button>
-            );
-          })}
+        {!showClubs && (
+          <div className="tabs">
+            {tabs.map(tab => {
+              const isActive = activeTab === tab.id && isListTab;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => { setActiveTab(tab.id); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); }}
+                  className={`nav-tab ${isActive ? 'nav-tab-active' : ''}`}
+                >
+                  {tab.label} ({animes.filter(a => a.estado === tab.id).length})
+                </button>
+              );
+            })}
 
-          <button
-            onClick={() => { setShowStatistics(true); setShowSchedule(false); }}
-            className={`nav-tab ${showStatistics && !showSchedule ? 'nav-tab-active' : ''}`}
-          >
-            Estadísticas
-          </button>
+            <button
+              onClick={() => { setShowStatistics(true); setShowSchedule(false); setShowClubs(false); }}
+              className={`nav-tab ${showStatistics && !showSchedule ? 'nav-tab-active' : ''}`}
+            >
+              Estadísticas
+            </button>
 
-          <button
-            onClick={() => { setShowSchedule(true); setShowStatistics(false); setActiveTab(''); }}
-            className={`nav-tab ${showSchedule ? 'nav-tab-active' : ''}`}
-          >
-            Calendario
-          </button>
-        </div>
+            <button
+              onClick={() => { setShowSchedule(true); setShowStatistics(false); setShowClubs(false); setActiveTab(''); }}
+              className={`nav-tab ${showSchedule ? 'nav-tab-active' : ''}`}
+            >
+              Calendario
+            </button>
+          </div>
+        )}
 
         {/* Contenido */}
-        {showSchedule ? (
+        {showClubs ? (
+          <ClubsPage
+            key={clubsInitialId || 'all-clubs'}
+            user={currentUser}
+            initialClubId={clubsInitialId}
+            onBack={closeClubs}
+          />
+        ) : showSchedule ? (
           <ScheduleCalendar animes={animes} />
         ) : showStatistics ? (
           <Statistics animes={animes} />
@@ -405,9 +458,8 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
 
         <SocialModal
           show={showSocial}
-          user={currentUser}
-          initialTab={socialInitialTab}
           onClose={() => setShowSocial(false)}
+          onOpenClubs={() => { setShowSocial(false); openClubs(); }}
         />
 
         <ProfileModal
@@ -431,22 +483,30 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         isListTab={isListTab}
         showStatistics={showStatistics}
         showSchedule={showSchedule}
+        showClubs={showClubs}
         onSelectTab={(tabId) => {
           setActiveTab(tabId);
           setShowStatistics(false);
           setShowSchedule(false);
+          setShowClubs(false);
+          closeClubsQuery();
         }}
         onShowStatistics={() => {
           setShowStatistics(true);
           setShowSchedule(false);
+          setShowClubs(false);
+          closeClubsQuery();
         }}
         onShowSchedule={() => {
           setShowSchedule(true);
           setShowStatistics(false);
+          setShowClubs(false);
           setActiveTab('');
+          closeClubsQuery();
         }}
         onOpenProfile={() => setShowProfile(true)}
-        onOpenSocial={() => openSocial('friends')}
+        onOpenSocial={openSocial}
+        onOpenClubs={() => openClubs()}
         onLogout={onLogout}
       />
 

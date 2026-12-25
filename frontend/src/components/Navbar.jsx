@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { User, LogOut, Settings, Users } from 'lucide-react';
+import { User, LogOut, Settings, Users, MessageSquare } from 'lucide-react';
 import NotificationButton from './NotificationButton';
 import NotificationBell from './NotificationBell';
 import ThemeToggle from './ThemeToggle';
 
-const Navbar = ({ user, onLogout, onOpenProfile, onOpenSocial }) => {
+const Navbar = ({ user, onLogout, onOpenProfile, onOpenSocial, onOpenClubs }) => {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuRef = useRef(null);
 
@@ -46,15 +46,27 @@ const Navbar = ({ user, onLogout, onOpenProfile, onOpenSocial }) => {
           <button
             type="button"
             className="navbar-icon-btn"
-            aria-label="Amigos y clubes"
-            title="Amigos y clubes"
+            aria-label="Amigos"
+            title="Amigos"
             onClick={onOpenSocial}
           >
             <Users size={18} />
           </button>
         )}
 
-        <NotificationBell onOpenSocial={onOpenSocial} />
+        {onOpenClubs && (
+          <button
+            type="button"
+            className="navbar-icon-btn"
+            aria-label="Clubes"
+            title="Clubes"
+            onClick={onOpenClubs}
+          >
+            <MessageSquare size={18} />
+          </button>
+        )}
+
+        <NotificationBell onOpenSocial={onOpenSocial} onOpenClubs={onOpenClubs} />
 
         <ThemeToggle />
 
@@ -119,7 +131,24 @@ const Navbar = ({ user, onLogout, onOpenProfile, onOpenSocial }) => {
                 >
                   <span className="menu-item-main">
                     <Users size={16} />
-                    <span>Amigos y clubes</span>
+                    <span>Amigos</span>
+                  </span>
+                </button>
+              )}
+
+              {onOpenClubs && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item menu-item-button"
+                  onClick={() => {
+                    closeMenu();
+                    onOpenClubs();
+                  }}
+                >
+                  <span className="menu-item-main">
+                    <MessageSquare size={16} />
+                    <span>Clubes</span>
                   </span>
                 </button>
               )}

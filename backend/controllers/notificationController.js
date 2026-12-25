@@ -1,6 +1,11 @@
 const db = require('../config/database');
 const { toInteger } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
+const {
+  NOTIFICATION_SETTINGS_DEFAULTS,
+  getNotificationSettings,
+  updateNotificationSettings
+} = require('../services/notificationService');
 
 exports.list = async (req, res) => {
   try {
@@ -31,6 +36,39 @@ exports.list = async (req, res) => {
     });
   } catch (error) {
     console.error('❌ Error listando notificaciones:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getSettings = async (req, res) => {
+  try {
+    const settings = await getNotificationSettings(req.user.id);
+    res.json({ settings });
+  } catch (error) {
+    console.error('❌ Error obteniendo preferencias de notificaciones:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.updateSettings = async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const keys = Object.keys(NOTIFICATION_SETTINGS_DEFAULTS);
+    const provided = keys.filter((key) => Object.prototype.hasOwnProperty.call(body, key));
+
+    if (provided.length === 0) {
+      return res.status(400).json({ error: 'No se recibieron preferencias de notificaciones' });
+    }
+    for (const key of provided) {
+      if (typeof body[key] !== 'boolean') {
+        return res.status(400).json({ error: `${key} debe ser booleano` });
+      }
+    }
+
+    const settings = await updateNotificationSettings(req.user.id, body);
+    res.json({ settings });
+  } catch (error) {
+    console.error('❌ Error actualizando preferencias de notificaciones:', error);
     return sendDbErrorOr500(res, error);
   }
 };

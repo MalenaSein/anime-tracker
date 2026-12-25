@@ -319,6 +319,14 @@ export const clubAPI = {
 export const notificationAPI = {
   getAll: () => jsonRequest('/notifications'),
 
+  getSettings: () => jsonRequest('/notifications/settings'),
+
+  updateSettings: (settings) => jsonRequest('/notifications/settings', {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(settings)
+  }),
+
   markRead: (id) => jsonRequest(`/notifications/${id}/read`, {
     method: 'POST'
   }),

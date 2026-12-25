@@ -36,10 +36,12 @@ const scheduleNotifications = () => {
          JOIN usuarios u ON s.user_id = u.id
          LEFT JOIN anime_streaming ast ON ast.anime_id = a.id
          LEFT JOIN streaming_services ss ON ss.id = ast.service_id
+         LEFT JOIN notification_settings ns ON ns.user_id = s.user_id
          WHERE s.day = ?
          AND s.hour = ?
          AND s.minute = ?
          AND s.notification_enabled = true
+         AND (ns.calendar_enabled IS NULL OR ns.calendar_enabled = TRUE)
          AND a.estado = 'viendo'`,
         [currentDay, currentHour, currentMinute]
       );

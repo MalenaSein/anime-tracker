@@ -14,7 +14,7 @@ async function initDatabase() {
           'user_profiles', 'user_stats', 'xp_events', 'achievements', 'user_achievements',
           'plans', 'subscriptions', 'billing_events',
           'friendships', 'clubs', 'club_members', 'notifications',
-          'club_posts', 'club_messages'
+          'club_posts', 'club_messages', 'notification_settings'
         )
     `);
 
@@ -30,6 +30,7 @@ async function initDatabase() {
     const clubsExists = existingTables.includes('clubs');
     const clubMembersExists = existingTables.includes('club_members');
     const notificationsExists = existingTables.includes('notifications');
+    const notificationSettingsExists = existingTables.includes('notification_settings');
     const clubPostsExists = existingTables.includes('club_posts');
     const clubMessagesExists = existingTables.includes('club_messages');
 
@@ -594,6 +595,23 @@ async function initDatabase() {
       console.log('✅ Tabla "notifications" creada');
     } else {
       console.log('✅ Tabla "notifications" verificada');
+    }
+
+    if (!notificationSettingsExists) {
+      await db.query(`
+        CREATE TABLE notification_settings (
+          user_id INT PRIMARY KEY,
+          calendar_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          friend_requests_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          club_posts_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          club_chat_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Tabla "notification_settings" creada');
+    } else {
+      console.log('✅ Tabla "notification_settings" verificada');
     }
 
     const [userCount] = await db.query('SELECT COUNT(*) as count FROM usuarios');

@@ -2,6 +2,93 @@ const db = require('../config/database');
 const { sendPushToUser } = require('./pushNotificationService');
 const { getAppBaseUrl } = require('../utils/notificationLinks');
 
+const NOTIFICATION_SETTINGS_DEFAULTS = {
+  calendar_enabled: true,
+  friend_requests_enabled: true,
+  club_posts_enabled: true,
+  club_chat_enabled: true
+};
+
+const NOTIFICATION_CATEGORY_BY_TYPE = {
+  calendar: 'calendar',
+  friend_request: 'friend_requests',
+  friend_accepted: 'friend_requests',
+  club_post: 'club_posts',
+  club_chat: 'club_chat'
+};
+
+const SETTING_COLUMN_BY_CATEGORY = {
+  calendar: 'calendar_enabled',
+  friend_requests: 'friend_requests_enabled',
+  club_posts: 'club_posts_enabled',
+  club_chat: 'club_chat_enabled'
+};
+
+function mapSettings(row) {
+  if (!row) return { ...NOTIFICATION_SETTINGS_DEFAULTS };
+  return {
+    calendar_enabled: Boolean(Number(row.calendar_enabled)),
+    friend_requests_enabled: Boolean(Number(row.friend_requests_enabled)),
+    club_posts_enabled: Boolean(Number(row.club_posts_enabled)),
+    club_chat_enabled: Boolean(Number(row.club_chat_enabled))
+  };
+}
+
+async function getNotificationSettings(userId) {
+  const [rows] = await db.query(
+    `SELECT calendar_enabled, friend_requests_enabled, club_posts_enabled, club_chat_enabled
+     FROM notification_settings WHERE user_id = ? LIMIT 1`,
+    [userId]
+  );
+  return mapSettings(rows[0]);
+}
+
+async function updateNotificationSettings(userId, updates) {
+  const current = await getNotificationSettings(userId);
+  const next = { ...current };
+  for (const key of Object.keys(NOTIFICATION_SETTINGS_DEFAULTS)) {
+    if (typeof updates[key] === 'boolean') next[key] = updates[key];
+  }
+
+  await db.query(
+    `INSERT INTO notification_settings
+       (user_id, calendar_enabled, friend_requests_enabled, club_posts_enabled, club_chat_enabled)
+     VALUES (?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       calendar_enabled = VALUES(calendar_enabled),
+       friend_requests_enabled = VALUES(friend_requests_enabled),
+       club_posts_enabled = VALUES(club_posts_enabled),
+       club_chat_enabled = VALUES(club_chat_enabled),
+       updated_at = CURRENT_TIMESTAMP`,
+    [
+      userId,
+      next.calendar_enabled,
+      next.friend_requests_enabled,
+      next.club_posts_enabled,
+      next.club_chat_enabled
+    ]
+  );
+
+  return next;
+}
+
+async function isNotificationSettingEnabled(userId, category) {
+  const column = SETTING_COLUMN_BY_CATEGORY[category];
+  if (!column) return true;
+
+  try {
+    const [rows] = await db.query(
+      `SELECT ${column} AS enabled FROM notification_settings WHERE user_id = ? LIMIT 1`,
+      [userId]
+    );
+    if (rows.length === 0) return true;
+    return Boolean(Number(rows[0].enabled));
+  } catch (error) {
+    console.warn('⚠️ No se pudieron leer las preferencias de notificación:', error.message);
+    return true;
+  }
+}
+
 function resolveNotificationUrl(link) {
   const base = getAppBaseUrl();
   if (!link) return base;
@@ -28,6 +115,12 @@ async function createNotification({ userId, actorId = null, type, title, body, l
 }
 
 async function notifyUser(input) {
+  const category = NOTIFICATION_CATEGORY_BY_TYPE[input.type];
+  if (category) {
+    const enabled = await isNotificationSettingEnabled(input.userId, category);
+    if (!enabled) return null;
+  }
+
   const notification = await createNotification(input);
   const targetUrl = resolveNotificationUrl(input.link);
 
@@ -50,4 +143,13 @@ async function notifyUser(input) {
   return notification;
 }
 
-module.exports = { createNotification, notifyUser, resolveNotificationUrl };
+module.exports = {
+  NOTIFICATION_SETTINGS_DEFAULTS,
+  NOTIFICATION_CATEGORY_BY_TYPE,
+  getNotificationSettings,
+  updateNotificationSettings,
+  isNotificationSettingEnabled,
+  createNotification,
+  notifyUser,
+  resolveNotificationUrl
+};
