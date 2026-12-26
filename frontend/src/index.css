@@ -5816,13 +5816,15 @@ button, a {
   .friends-page,
   .friends-page .friends-body,
   .friends-page .wa-section,
-  .friends-page .wa-friends-list {
+  .friends-page .wa-friends-list,
+  .friends-page .wa-clubs-list {
     width: 100%;
     max-width: 100%;
     min-width: 0;
   }
 
-  .friends-page .wa-friends-list {
+  .friends-page .wa-friends-list,
+  .friends-page .wa-clubs-list {
     padding: 0;
     margin: 0;
     gap: 0;
@@ -5887,6 +5889,42 @@ button, a {
 
   .friends-page .wa-menu {
     flex-shrink: 0;
+  }
+
+  .friends-page .wa-clubs-list .wa-club-item {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem;
+    overflow: visible;
+  }
+
+  .friends-page .wa-club-left {
+    flex: 1 1 0%;
+    min-width: 0;
+    gap: 0.5rem;
+    overflow: hidden;
+  }
+
+  .friends-page .wa-club-info {
+    margin-left: 0 !important;
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .friends-page .wa-club-name,
+  .friends-page .wa-club-preview {
+    max-width: 100%;
+  }
+
+  .friends-page .wa-club-actions {
+    flex: 0 0 auto;
+    margin-left: auto;
   }
 
   .friends-page .wa-search-btn,
