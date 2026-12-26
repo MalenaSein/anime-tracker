@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Star, Plus, Check, Loader2 } from 'lucide-react';
 import { animeAPI } from '../services/api';
+import AnimeCover from './AnimeCover';
 
 const SearchAnime = ({ onAdd }) => {
   const [term, setTerm] = useState('');
@@ -79,7 +80,7 @@ const SearchAnime = ({ onAdd }) => {
             <article key={item.external_id} className="search-anime-card">
               <div className="search-anime-cover">
                 {item.imagen_url ? (
-                  <img src={item.imagen_url} alt="" loading="lazy" />
+                  <AnimeCover src={item.imagen_url} alt="" fallbackText="Sin portada" />
                 ) : (
                   <span className="search-anime-cover-fallback">Sin portada</span>
                 )}

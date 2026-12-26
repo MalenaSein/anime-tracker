@@ -27,7 +27,7 @@ const clubRoutes = require('./routes/clubRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const adsRoutes = require('./routes/adsRoutes');
 const listRoutes = require('./routes/listRoutes');
-const { UPLOAD_DIR } = require('./config/storage');
+const { UPLOAD_DIR, PUBLIC_UPLOAD_PATH } = require('./config/storage');
 
 const app = express();
 
@@ -72,7 +72,7 @@ app.use(express.json({
 
 // Archivos subidos (avatares). Cruzado con COEP para que el frontend pueda
 // mostrarlos desde otro origen.
-app.use('/uploads', express.static(UPLOAD_DIR, {
+app.use(PUBLIC_UPLOAD_PATH, express.static(UPLOAD_DIR, {
   maxAge: '7d',
   setHeaders(res) {
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');

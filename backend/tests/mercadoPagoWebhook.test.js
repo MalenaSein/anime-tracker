@@ -421,3 +421,43 @@ test('handleWebhook de Mercado Pago resuelve la suscripción por external_refere
     restoreEnv();
   }
 });
+
+test('syncSubscription de Mercado Pago reconcilia una suscripción autorizada', async () => {
+  requests.length = 0;
+  fetchHandler = async (url) => {
+    if (url.includes('/preapproval/search')) {
+      return { results: [{ id: 'pre_1', status: 'authorized' }] };
+    }
+    return preapprovalResponse;
+  };
+  const restoreEnv = withEnv({
+    BILLING_ENABLED: 'true',
+    MERCADOPAGO_ACCESS_TOKEN: 'TEST-token',
+    MERCADOPAGO_WEBHOOK_SECRET: 'mp_secret'
+  });
+
+  const originalQuery = db.query;
+  const queries = [];
+  db.query = async (sql, params) => {
+    queries.push({ sql, params });
+    if (sql.includes('FROM subscriptions') && sql.includes("provider = 'mercadopago'")) return [[]];
+    if (sql.includes('FROM usuarios')) return [[{ id: 7 }]];
+    if (sql.includes('FROM plans') && sql.includes("code = 'premium'")) return [[{ id: 2, precio_centavos: 4999, moneda: 'ARS' }]];
+    if (sql.startsWith('INSERT INTO subscriptions')) return [{ insertId: 5 }];
+    throw new Error(`Query no esperada: ${sql}`);
+  };
+
+  try {
+    const result = await mercadoPagoProvider.syncSubscription(7);
+
+    assert.equal(result.synced, true);
+    assert.equal(result.status, 'active');
+    assert.ok(requests.some(({ url }) => url.includes('/preapproval/search?external_reference=7')));
+    const insertSub = queries.find(({ sql }) => sql.startsWith('INSERT INTO subscriptions'));
+    assert.ok(insertSub, 'Debió reconciliar la suscripción');
+    assert.deepEqual(insertSub.params, [7, 2, 'active', 'pre_1', '555', null]);
+  } finally {
+    db.query = originalQuery;
+    restoreEnv();
+  }
+});

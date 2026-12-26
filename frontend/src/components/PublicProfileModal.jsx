@@ -211,7 +211,7 @@ const PublicProfileModal = ({ username, onClose }) => {
                         </div>
                         <div style={{ whiteSpace: 'pre-wrap' }}>{review.nota}</div>
                         <div style={{ fontSize: '0.7rem', color: 'var(--text-subtle)', marginTop: '0.25rem' }}>
-                          {review.estado} · {review.tipo} · {formatDate(review.updated_at)}
+                          {review.estado} · {formatDate(review.updated_at)}
                         </div>
                       </div>
                     ))}

@@ -50,7 +50,6 @@ const PremiumModal = ({ onClose }) => {
   const activeProvider = selectedProvider || (providers.find((p) => p.default) || providers[0] || {}).name || '';
   const checkoutReady = billingEnabled && billingConfigured && Boolean(activeProvider);
   const isMercadoPago = activeProvider === 'mercadopago';
-  const providerName = providerLabel(activeProvider);
   const providerEnv = isMercadoPago ? 'MERCADOPAGO_*' : 'STRIPE_*';
   const disabledReason = !billingEnabled
     ? `Los pagos todavía no están habilitados en el servidor. Activá BILLING_ENABLED=true y configurá el proveedor en Render.`
@@ -118,8 +117,20 @@ const PremiumModal = ({ onClose }) => {
     setError('');
     setNotice('');
     setProcessing('refresh');
-    await refresh();
-    setProcessing('');
+    try {
+      // Si el webhook se perdió, esto consulta el estado real a Mercado Pago.
+      const synced = await billingAPI.sync(activeProvider || undefined).catch(() => null);
+      const next = await refresh();
+      if (next?.premium) {
+        setNotice('Premium activo.');
+      } else if (synced?.synced === false) {
+        setNotice('Todavía no vemos un pago activo. Si acabás de pagar, esperá unos segundos y reintentá.');
+      }
+    } catch (err) {
+      setError(err.message || 'No se pudo actualizar el estado');
+    } finally {
+      setProcessing('');
+    }
   };
 
   const premiumPlan = plans.find((plan) => plan.code === 'premium');
@@ -269,25 +280,39 @@ const PremiumModal = ({ onClose }) => {
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => handleCheckout()}
-          disabled={!checkoutReady || processing === 'checkout'}
-          style={{
-            width: '100%', padding: '0.75rem', borderRadius: '0.5rem',
-            border: 'none', background: checkoutReady ? 'var(--primary)' : 'var(--border-strong)',
-            color: checkoutReady ? 'var(--on-primary)' : 'var(--text-subtle)',
-            cursor: checkoutReady ? 'pointer' : 'not-allowed', fontWeight: 600,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem'
-          }}
-        >
-          {processing === 'checkout' && <Loader2 size={16} />}
-          {checkoutReady
-            ? `Suscribirme${premiumPlan && premiumPlan.precio_centavos ? ` · ${formatPrice(premiumPlan)}` : ''}`
-            : billingEnabled
-              ? 'Pagos no configurados'
-              : 'Pagos próximamente'}
-        </button>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <button
+            type="button"
+            onClick={() => handleCheckout()}
+            disabled={!checkoutReady || processing === 'checkout'}
+            style={{
+              width: '100%', padding: '0.75rem', borderRadius: '0.5rem',
+              border: 'none', background: checkoutReady ? 'var(--primary)' : 'var(--border-strong)',
+              color: checkoutReady ? 'var(--on-primary)' : 'var(--text-subtle)',
+              cursor: checkoutReady ? 'pointer' : 'not-allowed', fontWeight: 600,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem'
+            }}
+          >
+            {processing === 'checkout' && <Loader2 size={16} />}
+            {checkoutReady
+              ? `Suscribirme${premiumPlan && premiumPlan.precio_centavos ? ` · ${formatPrice(premiumPlan)}` : ''}`
+              : billingEnabled
+                ? 'Pagos no configurados'
+                : 'Pagos próximamente'}
+          </button>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={processing === 'refresh'}
+            style={{
+              width: '100%', padding: '0.55rem', borderRadius: '0.5rem',
+              border: '1px solid var(--border)', background: 'var(--surface-2)',
+              color: 'var(--text)', cursor: 'pointer', fontSize: '0.8rem'
+            }}
+          >
+            {processing === 'refresh' ? 'Actualizando...' : 'Ya pagué, actualizar estado'}
+          </button>
+        </div>
       )}
       <p style={{ fontSize: '0.75rem', color: checkoutReady ? 'var(--text-subtle)' : 'var(--danger-text)', margin: '0.5rem 0 0', textAlign: 'center' }}>
         {checkoutReady

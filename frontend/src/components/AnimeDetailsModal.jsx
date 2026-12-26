@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Star, Tv, Trash2, ExternalLink, Loader2, Save } from 'lucide-react';
 import { ratingAPI, streamingAPI, animeAPI } from '../services/api';
+import AnimeCover from './AnimeCover';
 
 const StarsInput = ({ value, onChange, disabled = false, label }) => (
   <div className="rating-stars" role="group" aria-label={label}>
@@ -262,24 +263,16 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
             {message && <div className="anime-details-message">{message}</div>}
 
             <section className="anime-details-info" aria-label="Ficha del anime">
-              <img
-                src={anime.imagen_url || 'https://placehold.co/120x170/374151/9ca3af?text=Anime'}
+              <AnimeCover
+                src={anime.imagen_url}
                 alt={anime.nombre}
                 className="anime-details-info-cover"
-                onError={(event) => {
-                  event.currentTarget.onerror = null;
-                  event.currentTarget.src = 'https://placehold.co/120x170/374151/9ca3af?text=Anime';
-                }}
               />
               <div className="anime-details-info-body">
                 <div className="anime-details-info-grid">
                   <div>
                     <span className="anime-details-info-label">Estado</span>
                     <strong>{STATUS_LABELS[anime.estado] || anime.estado || '—'}</strong>
-                  </div>
-                  <div>
-                    <span className="anime-details-info-label">Tipo</span>
-                    <strong>{anime.tipo || '—'}</strong>
                   </div>
                   <div>
                     <span className="anime-details-info-label">Capítulos vistos</span>

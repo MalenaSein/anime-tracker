@@ -8,12 +8,18 @@ const Statistics = ({ animes }) => {
   const totalEpisodes = animes.reduce((sum, a) => sum + (a.capitulos_vistos || 0), 0);
   const completedAnimes = animes.filter(a => a.estado === 'completado').length;
   
-  const typeStats = animes.reduce((acc, anime) => {
-    acc[anime.tipo] = (acc[anime.tipo] || 0) + 1;
+  const genreStats = animes.reduce((acc, anime) => {
+    (anime.generos || '')
+      .split(',')
+      .map((genero) => genero.trim())
+      .filter(Boolean)
+      .forEach((genero) => {
+        acc[genero] = (acc[genero] || 0) + 1;
+      });
     return acc;
   }, {});
 
-  const topTypes = Object.entries(typeStats)
+  const topGenres = Object.entries(genreStats)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
 
@@ -113,12 +119,12 @@ const Statistics = ({ animes }) => {
       <div style={styles.card}>
         <div style={styles.cardHeader}>
           <BarChart3 size={24} style={{ color: 'var(--primary)' }} />
-          <span style={styles.cardTitle}>Top Tipos</span>
+          <span style={styles.cardTitle}>Top Géneros</span>
         </div>
         <div style={styles.typeList}>
-          {topTypes.length > 0 ? topTypes.map(([type, count]) => (
-            <div key={type} style={styles.typeItem}>
-              <span style={styles.typeName}>{type}</span>
+          {topGenres.length > 0 ? topGenres.map(([genre, count]) => (
+            <div key={genre} style={styles.typeItem}>
+              <span style={styles.typeName}>{genre}</span>
               <span style={styles.typeCount}>{count}</span>
             </div>
           )) : (

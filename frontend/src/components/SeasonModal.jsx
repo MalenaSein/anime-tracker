@@ -138,7 +138,6 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
                 }}
               >
                 <div style={styles.animeName}>{anime.nombre}</div>
-                <div style={styles.animeType}>{anime.tipo}</div>
               </button>
             ))}
           </div>

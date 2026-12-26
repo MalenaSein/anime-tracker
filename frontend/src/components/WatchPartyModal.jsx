@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X, Loader2, Minus, Plus, Send, Clapperboard, User } from 'lucide-react';
 import { socialAPI, animeAPI } from '../services/api';
+import AnimeCover from './AnimeCover';
 
 const POLL_MS = 4000;
 const POSITION_STEP = 5;
@@ -184,7 +185,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
                       <li key={anime.id}>
                         <button type="button" className="watch-party-anime" onClick={() => handleCreate(anime.id)}>
                           {anime.imagen_url ? (
-                            <img src={anime.imagen_url} alt="" onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} />
+                            <AnimeCover src={anime.imagen_url} alt="" fallbackText="" />
                           ) : (
                             <span className="watch-party-anime-fallback"><Clapperboard size={18} /></span>
                           )}
@@ -201,7 +202,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
               <div className="watch-party-room">
                 <div className="watch-party-cover">
                   {party.anime?.imagen_url ? (
-                    <img src={party.anime.imagen_url} alt="" />
+                    <AnimeCover src={party.anime.imagen_url} alt="" fallbackText="" />
                   ) : (
                     <span className="watch-party-cover-fallback"><Clapperboard size={24} /></span>
                   )}

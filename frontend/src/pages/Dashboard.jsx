@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Plus, PlayCircle, Upload, ListChecks } from 'lucide-react';
-import { animeAPI } from '../services/api';
+import { animeAPI, billingAPI } from '../services/api';
 import AnimeCard from '../components/AnimeCard';
 import AddAnimeModal from '../components/AddAnimeModal';
 import ImportAnimeModal from '../components/ImportAnimeModal';
@@ -20,7 +20,6 @@ import AnimeListsModal from '../components/AnimeListsModal';
 import ClubsPage from './ClubsPage';
 import AdSlot from '../components/AdSlot';
 import useEntitlements from '../hooks/useEntitlements';
-import { ANIME_TYPES } from '../constants/animeTypes';
 
 const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const { entitlements, refresh: refreshEntitlements } = useEntitlements();
@@ -43,7 +42,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [clubsInitialId, setClubsInitialId] = useState(null);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentUser, setCurrentUser] = useState(user);
-  const [filters, setFilters] = useState({ tipo: '', rating: '', sortBy: 'updated' });
+  const [filters, setFilters] = useState({ rating: '', sortBy: 'updated' });
   const [message, setMessage] = useState(null);
   const messageTimer = useRef(null);
 
@@ -73,8 +72,9 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     }
     if (billing === 'success') {
       notify('success', 'Pago recibido. Premium puede tardar unos segundos en activarse.');
-      refreshEntitlements();
-      window.setTimeout(() => refreshEntitlements(), 4000);
+      const reconcile = () => billingAPI.sync().catch(() => null).then(() => refreshEntitlements());
+      reconcile();
+      window.setTimeout(reconcile, 4000);
     } else if (billing === 'cancel') {
       notify('error', 'Pago cancelado.');
     } else if (billing === 'portal') {
@@ -204,7 +204,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     try {
       const data = await animeAPI.create({
         nombre: item.titulo,
-        tipo: item.formato || 'Desconocido',
         estado: 'viendo',
         generos: item.generos || undefined
       });
@@ -245,8 +244,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
       capitulos_vistos: anime.capitulos_vistos,
       estado: 'viendo',
       calificacion: 0,
-      nombre: anime.nombre,
-      tipo: anime.tipo
+      nombre: anime.nombre
     });
     if (success) setShowSeasonModal(false);
     return success;
@@ -291,7 +289,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const getFilteredAnimes = () => {
     let filtered = animes.filter(a => a.estado === activeTab);
 
-    if (filters.tipo) filtered = filtered.filter(a => a.tipo === filters.tipo);
     if (filters.rating) {
       const exactRating = parseInt(filters.rating);
       filtered = filtered.filter(a => a.calificacion === exactRating);
@@ -437,7 +434,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
               </span>
             </div>
 
-            <Filters filters={filters} setFilters={setFilters} animeTypes={ANIME_TYPES} isMobile={isMobile} />
+            <Filters filters={filters} setFilters={setFilters} isMobile={isMobile} />
 
             {/* Botones de acción */}
             <div className="dashboard-actions">
@@ -484,7 +481,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
               >
                 <div>Portada</div>
                 <div>Nombre</div>
-                <div>Tipo</div>
+                <div>Género</div>
                 <div>{activeTab === 'viendo' ? 'Capítulos' : 'Caps vistos'}</div>
                 {activeTab !== 'viendo' && activeTab !== 'por_ver' && <div>Calificación</div>}
                 {activeTab === 'por_ver' && <div>Estado</div>}

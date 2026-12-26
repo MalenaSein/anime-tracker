@@ -1,7 +1,13 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { ChevronUp, ChevronDown, MoreVertical, Star, Trash2, Check, PlayCircle, Edit2, X, Save, Tv, Clock } from 'lucide-react';
-import { ANIME_TYPES } from '../constants/animeTypes';
 import AnimeDetailsModal from './AnimeDetailsModal';
+import AnimeCover from './AnimeCover';
+
+const parseCapitulos = (value) => {
+  if (value === '' || value === null || value === undefined) return 0;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 0;
+};
 
 const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) => {
   const [showMenu, setShowMenu] = useState(false);
@@ -27,7 +33,6 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
   // FIX CRÍTICO: editedData siempre se inicializa con el tipo actual del anime
   const [editedData, setEditedData] = useState({
     nombre: anime.nombre,
-    tipo: anime.tipo,
     capitulos_vistos: anime.capitulos_vistos,
     calificacion: anime.calificacion ?? null,
     generos: anime.generos || ''
@@ -38,13 +43,12 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     if (!isEditing) {
       setEditedData({
         nombre: anime.nombre,
-        tipo: anime.tipo,
         capitulos_vistos: anime.capitulos_vistos,
         calificacion: anime.calificacion ?? null,
         generos: anime.generos || ''
       });
     }
-  }, [anime.nombre, anime.tipo, anime.capitulos_vistos, anime.calificacion, anime.generos, isEditing]);
+  }, [anime.nombre, anime.capitulos_vistos, anime.calificacion, anime.generos, isEditing]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -71,8 +75,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         capitulos_vistos: newCaps,
         estado: anime.estado,
         calificacion: anime.calificacion,
-        nombre: anime.nombre,
-        tipo: anime.tipo  // FIX: siempre incluir tipo
+        nombre: anime.nombre
       });
     } finally {
       setUpdatingCaps(false);
@@ -84,8 +87,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
       capitulos_vistos: anime.capitulos_vistos,
       estado: nuevoEstado,
       calificacion: calificacion !== null ? calificacion : anime.calificacion,
-      nombre: anime.nombre,
-      tipo: anime.tipo  // FIX: siempre incluir tipo
+      nombre: anime.nombre
     });
   };
 
@@ -99,13 +101,11 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     resetRatingModal();
   };
 
-  // FIX CRÍTICO: handleSaveEdit envía tipo correctamente
   const handleSaveEdit = async () => {
     if (editedData.nombre.trim()) {
       await onUpdate(anime.id, {
         nombre: editedData.nombre.trim(),
-        tipo: editedData.tipo,   // ← aquí está el fix del tipo
-        capitulos_vistos: editedData.capitulos_vistos,
+        capitulos_vistos: parseCapitulos(editedData.capitulos_vistos),
         estado: anime.estado,
         calificacion: editedData.calificacion ?? anime.calificacion,
         generos: editedData.generos.trim() || null
@@ -118,7 +118,6 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     setIsEditing(false);
     setEditedData({
       nombre: anime.nombre,
-      tipo: anime.tipo,
       capitulos_vistos: anime.capitulos_vistos,
       calificacion: anime.calificacion ?? null,
       generos: anime.generos || ''
@@ -129,31 +128,6 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     if (window.confirm(`¿Eliminar "${anime.nombre}"? Esta acción no se puede deshacer.`)) {
       onDelete(anime.id);
     }
-  };
-
-  // Si la CDN original falla (bloqueo de hotlink, red, etc.) intentamos
-  // un proxy de imágenes antes del placeholder definitivo.
-  const handleImageError = (event, fallbackUrl) => {
-    const img = event.currentTarget;
-    const original = img.dataset.originalSrc || img.currentSrc || img.src;
-
-    if (img.dataset.fallbackApplied === '1') return;
-
-    if (!original || /placehold\.co|via\.placeholder\.com/.test(original)) {
-      img.dataset.fallbackApplied = '1';
-      img.src = fallbackUrl;
-      return;
-    }
-
-    if (img.dataset.proxied !== '1') {
-      img.dataset.originalSrc = original;
-      img.dataset.proxied = '1';
-      img.src = `https://wsrv.nl/?url=${encodeURIComponent(original)}&w=300&h=420&fit=cover`;
-      return;
-    }
-
-    img.dataset.fallbackApplied = '1';
-    img.src = fallbackUrl;
   };
 
   const handleMenuAction = async (action) => {
@@ -180,6 +154,12 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
 
   // ✨ NUEVO: puede editar si está viendo, completado, abandonado O por ver
   const canEdit = ['viendo', 'completado', 'abandonado', 'por_ver'].includes(anime.estado);
+
+  // Etiqueta compacta: mostramos el primer género disponible en vez del tipo.
+  const primaryGenre = (anime.generos || '')
+    .split(',')
+    .map((genero) => genero.trim())
+    .filter(Boolean)[0] || '';
 
   // ========================================
   // VERSIÓN MÓVIL — fila compacta estilo desktop
@@ -247,13 +227,11 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
       <>
         <div style={ms.row}>
           {/* Portada */}
-          <img
-            src={anime.imagen_url || 'https://placehold.co/48x68/374151/9ca3af?text=?'}
+          <AnimeCover
+            src={anime.imagen_url}
             alt={anime.nombre}
             style={ms.image}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={(e) => handleImageError(e, 'https://placehold.co/48x68/374151/9ca3af?text=?')}
+            fallbackText="?"
           />
 
           {/* Contenido */}
@@ -274,13 +252,6 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
 
             {isEditing ? (
               <>
-                <select
-                  value={editedData.tipo}
-                  onChange={(e) => setEditedData({ ...editedData, tipo: e.target.value })}
-                  style={ms.editSelect}
-                >
-                  {ANIME_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                </select>
                 {anime.estado !== 'por_ver' && (
                   <div style={{ display: 'flex', gap: '0.15rem' }}>
                     {[1,2,3,4,5].map(n => (
@@ -299,7 +270,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                 <input
                   type="number"
                   value={editedData.capitulos_vistos}
-                  onChange={(e) => setEditedData({ ...editedData, capitulos_vistos: parseInt(e.target.value) || 0 })}
+                  onChange={(e) => setEditedData({ ...editedData, capitulos_vistos: e.target.value })}
                   style={ms.editInput}
                   min="0"
                   placeholder="Capítulos vistos"
@@ -330,7 +301,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
             ) : (
               <div style={ms.metaRow}>
                 <div style={ms.metaLeft}>
-                  <span style={ms.tag}>{anime.tipo}</span>
+                  {primaryGenre && <span style={ms.tag}>{primaryGenre}</span>}
                   {!isWatching && (
                     <span style={ms.subtext}>{anime.capitulos_vistos} caps</span>
                   )}
@@ -511,7 +482,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
   return (
     <>
       <div style={styles.row}>
-        <div><img src={anime.imagen_url || 'https://placehold.co/70x100/374151/9ca3af?text=Anime'} alt={anime.nombre} style={styles.image} loading="lazy" referrerPolicy="no-referrer" onError={(e) => handleImageError(e, 'https://placehold.co/70x100/374151/9ca3af?text=Anime')} /></div>
+        <div><AnimeCover src={anime.imagen_url} alt={anime.nombre} style={styles.image} /></div>
 
         <div>
           {isEditing ? (
@@ -531,21 +502,14 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
           )}
         </div>
 
-        {/* FIX CRÍTICO: el select de tipo siempre usa editedData.tipo */}
         <div>
-          {isEditing ? (
-            <select value={editedData.tipo} onChange={(e) => setEditedData({ ...editedData, tipo: e.target.value })} style={styles.select}>
-              {ANIME_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
-          ) : (
-            <span style={styles.tag}>{anime.tipo}</span>
-          )}
+          {!isEditing && primaryGenre && <span style={styles.tag}>{primaryGenre}</span>}
         </div>
 
         <div>
           {isEditing ? (
             // ✨ Al editar completado/abandonado, mostrar input de caps también
-            <input type="number" value={editedData.capitulos_vistos} onChange={(e) => setEditedData({ ...editedData, capitulos_vistos: parseInt(e.target.value) || 0 })} style={styles.capsInput} min="0" />
+            <input type="number" value={editedData.capitulos_vistos} onChange={(e) => setEditedData({ ...editedData, capitulos_vistos: e.target.value })} style={styles.capsInput} min="0" />
           ) : isWatching ? (
             <div style={styles.capitulosControls}>
               <button onClick={() => handleUpdateCapitulos(-1)} disabled={updatingCaps} style={{ ...styles.capitulosButton, opacity: updatingCaps ? 0.5 : 1 }} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>

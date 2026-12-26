@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { ANIME_TYPES } from '../constants/animeTypes';
+
+const parseCapitulos = (value) => {
+  if (value === '' || value === null || value === undefined) return 0;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 0;
+};
 
 const AddAnimeModal = ({ show, onClose, onAdd }) => {
   const [formData, setFormData] = useState({
     nombre: '',
-    tipo: 'Shonen',
-    capitulos_vistos: 0
+    capitulos_vistos: ''
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -37,10 +41,14 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
 
     setSubmitting(true);
     try {
-      const result = await onAdd(formData);
+      const payload = {
+        nombre: formData.nombre.trim(),
+        capitulos_vistos: parseCapitulos(formData.capitulos_vistos)
+      };
+      const result = await onAdd(payload);
       // Solo limpiar el formulario si el alta fue exitosa.
       if (result !== false) {
-        setFormData({ nombre: '', tipo: 'Shonen', capitulos_vistos: 0 });
+        setFormData({ nombre: '', capitulos_vistos: '' });
       }
     } finally {
       setSubmitting(false);
@@ -155,26 +163,14 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
           </div>
 
           <div>
-            <label style={styles.label}>Tipo de Anime</label>
-            <select
-              value={formData.tipo}
-              onChange={(e) => setFormData({...formData, tipo: e.target.value})}
-              style={styles.select}
-            >
-              {ANIME_TYPES.map(type => (
-                <option key={type} value={type}>{type}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
             <label style={styles.label}>Capítulos Vistos</label>
             <input
               type="number"
               value={formData.capitulos_vistos}
-              onChange={(e) => setFormData({...formData, capitulos_vistos: parseInt(e.target.value) || 0})}
+              onChange={(e) => setFormData({...formData, capitulos_vistos: e.target.value})}
               style={styles.input}
               min="0"
+              placeholder="0"
             />
           </div>
 

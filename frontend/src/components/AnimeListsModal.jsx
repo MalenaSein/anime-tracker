@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Plus, Trash2, Loader2, ListChecks, Pencil } from 'lucide-react';
 import { listAPI } from '../services/api';
+import AnimeCover from './AnimeCover';
 
 const MAX_LISTS = 50;
 
@@ -293,14 +294,11 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
                     <ul className="anime-lists-items">
                       {selected.animes.map((anime) => (
                         <li key={anime.id} className="anime-lists-item">
-                          <img
-                            src={anime.imagen_url || 'https://placehold.co/40x56/374151/9ca3af?text=%20'}
+                          <AnimeCover
+                            src={anime.imagen_url}
                             alt=""
                             className="anime-lists-item-cover"
-                            onError={(event) => {
-                              event.currentTarget.onerror = null;
-                              event.currentTarget.src = 'https://placehold.co/40x56/374151/9ca3af?text=%20';
-                            }}
+                            fallbackText=""
                           />
                           <span className="anime-lists-item-name">{anime.nombre}</span>
                           <span className="anime-lists-item-meta">{anime.estado}</span>

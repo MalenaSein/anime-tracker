@@ -45,10 +45,13 @@ exports.createCheckout = async (req, res) => {
     if (entitlements.premium) {
       return res.status(409).json({ error: 'Ya tenés Premium activo', code: 'ALREADY_PREMIUM' });
     }
+    const host = typeof req.get === 'function' ? req.get('host') : req.headers?.host;
+    const baseUrl = host ? `${req.protocol || 'http'}://${host}` : undefined;
     const session = await billingProvider.createCheckoutSession(req.user.id, {
       plan,
       provider,
-      email: req.user.email
+      email: req.user.email,
+      baseUrl
     });
     res.json(session);
   } catch (error) {
@@ -63,6 +66,17 @@ exports.createPortal = async (req, res) => {
     const provider = req.body?.provider || entitlements.provider || undefined;
     const session = await billingProvider.createPortalSession(req.user.id, { provider });
     res.json(session);
+  } catch (error) {
+    const status = error.statusCode || 503;
+    res.status(status).json({ error: error.message, code: error.code || 'BILLING_ERROR' });
+  }
+};
+
+exports.sync = async (req, res) => {
+  try {
+    const provider = req.body?.provider || undefined;
+    const result = await billingProvider.syncSubscription(req.user.id, { provider });
+    res.json({ ...result, entitlements: await getEntitlements(req.user.id) });
   } catch (error) {
     const status = error.statusCode || 503;
     res.status(status).json({ error: error.message, code: error.code || 'BILLING_ERROR' });

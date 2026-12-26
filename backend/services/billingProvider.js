@@ -69,6 +69,14 @@ async function createPortalSession(userId, options = {}) {
   return module.createPortalSession(userId);
 }
 
+async function syncSubscription(userId, options = {}) {
+  const { module } = resolveProvider(options.provider);
+  if (typeof module.syncSubscription !== 'function') {
+    return { synced: false, status: null };
+  }
+  return module.syncSubscription(userId);
+}
+
 async function handleWebhook(req, providerName) {
   const { module } = resolveProvider(providerName);
   return module.handleWebhook(req);
@@ -88,6 +96,7 @@ module.exports = {
   createCheckoutSession,
   createPortalSession,
   handleWebhook,
+  syncSubscription,
   isBillingConfigured,
   getProviderName,
   getProviderModule,

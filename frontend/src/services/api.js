@@ -4,8 +4,44 @@ import { auth } from '../config/firebase';
 export const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001/api')
   .replace(/\/+$/, '');
 
+// Origen del backend sin el sufijo /api. Se usa para resolver las rutas
+// relativas que devuelve el backend (por ejemplo /uploads/avatars/...).
+export const API_ORIGIN = API_URL.replace(/\/api$/, '');
+
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const REQUEST_TIMEOUT_MS = 30000;
+
+// Claves de respuesta que contienen rutas de medios subidos al backend.
+// El backend guarda rutas relativas (canónicas) y acá las hacemos absolutas
+// para que funcionen aunque el frontend viva en otro origen (GitHub Pages).
+const MEDIA_URL_KEYS = new Set([
+  'avatar_url',
+  'avatarUrl',
+  'banner_url',
+  'owner_avatar',
+  'host_avatar',
+  'guest_avatar',
+  'actor_avatar',
+  'club_avatar'
+]);
+
+export const resolveMediaUrl = (value) => {
+  if (typeof value !== 'string' || value === '') return value;
+  if (/^(https?:|data:|blob:)/i.test(value)) return value;
+  if (value.startsWith('/')) return `${API_ORIGIN}${value}`;
+  return value;
+};
+
+export const rewriteMediaUrls = (value) => {
+  if (Array.isArray(value)) return value.map(rewriteMediaUrls);
+  if (!value || typeof value !== 'object') return value;
+
+  const result = {};
+  for (const [key, item] of Object.entries(value)) {
+    result[key] = MEDIA_URL_KEYS.has(key) ? resolveMediaUrl(item) : rewriteMediaUrls(item);
+  }
+  return result;
+};
 
 export const getToken = async (forceRefresh = false) => {
   if (auth.currentUser) {
@@ -79,7 +115,7 @@ const parseResponse = async (response) => {
     throw error;
   }
 
-  return data;
+  return rewriteMediaUrls(data);
 };
 
 const jsonRequest = async (path, options = {}) => {
@@ -258,6 +294,12 @@ export const billingAPI = {
   }),
 
   portal: (provider) => jsonRequest('/billing/portal', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ provider })
+  }),
+
+  sync: (provider) => jsonRequest('/billing/sync', {
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify({ provider })

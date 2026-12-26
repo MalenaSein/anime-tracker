@@ -4,7 +4,7 @@ import { Filter } from 'lucide-react';
 // ============================================
 // COMPONENTE FILTERS
 // ============================================
-const Filters = ({ filters, setFilters, animeTypes, isMobile = false }) => {
+const Filters = ({ filters, setFilters, isMobile = false }) => {
   const [showFilters, setShowFilters] = useState(false);
 
   const styles = {
@@ -99,21 +99,6 @@ const Filters = ({ filters, setFilters, animeTypes, isMobile = false }) => {
       {showFilters && (
         <div id="filters-panel" style={styles.filtersGrid}>
           <div style={styles.filterGroup}>
-            <label htmlFor="filter-tipo" style={styles.label}>Tipo</label>
-            <select
-              id="filter-tipo"
-              value={filters.tipo}
-              onChange={(e) => setFilters({ ...filters, tipo: e.target.value })}
-              style={styles.select}
-            >
-              <option value="">Todos</option>
-              {animeTypes.map(type => (
-                <option key={type} value={type}>{type}</option>
-              ))}
-            </select>
-          </div>
-
-          <div style={styles.filterGroup}>
             <label htmlFor="filter-rating" style={styles.label}>Calificación</label>
             <select
               id="filter-rating"
@@ -149,7 +134,7 @@ const Filters = ({ filters, setFilters, animeTypes, isMobile = false }) => {
 
           <div style={{ display: 'flex', alignItems: 'flex-end' }}>
             <button
-              onClick={() => setFilters({ tipo: '', rating: '', sortBy: 'updated' })}
+              onClick={() => setFilters({ rating: '', sortBy: 'updated' })}
               style={styles.clearButton}
               onMouseOver={(e) => e.target.style.background = 'var(--danger-hover)'}
               onMouseOut={(e) => e.target.style.background = 'var(--danger)'}

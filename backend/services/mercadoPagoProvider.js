@@ -18,10 +18,11 @@ function getAppBaseUrl() {
 }
 
 // URL pública del backend para autoregistrar el webhook de la suscripción.
-// Si no está configurada, Mercado Pago igual puede avisar mediante el webhook
-// configurado en el panel de la aplicación.
-function getWebhookUrl() {
-  const base = (process.env.PUBLIC_API_URL || '').trim().replace(/\/+$/, '');
+// Si no está configurada, se usa la URL desde la que se creó el checkout
+// (la del backend público) y, si tampoco, Mercado Pago igual puede avisar
+// mediante el webhook configurado en el panel de la aplicación.
+function getWebhookUrl(fallbackBase) {
+  const base = (process.env.PUBLIC_API_URL || fallbackBase || '').trim().replace(/\/+$/, '');
   return base ? `${base}/api/billing/webhook/mercadopago` : null;
 }
 
@@ -173,7 +174,7 @@ async function createCheckoutSession(userId, options = {}) {
     status: 'pending'
   };
 
-  const webhookUrl = getWebhookUrl();
+  const webhookUrl = getWebhookUrl(options.baseUrl);
   if (webhookUrl) preapprovalBody.notification_url = webhookUrl;
 
   const preapproval = await mpRequest(config, '/preapproval', {
@@ -439,6 +440,26 @@ async function handleWebhook(req) {
   }
 }
 
+// Reconciliación bajo demanda: si el webhook se perdió o el evento quedó
+// deduplicado, consulta la suscripción del usuario en Mercado Pago y
+// guarda/actualiza la fila correspondiente.
+async function syncSubscription(userId) {
+  const config = getConfig({ requireWebhookSecret: false });
+  const reference = Number(userId);
+  if (!Number.isInteger(reference) || reference <= 0) {
+    return { synced: false, status: null };
+  }
+
+  const preapproval = await findPreapprovalByExternalReference(config, reference);
+  if (!preapproval) return { synced: false, status: null };
+
+  const status = mapMercadoPagoStatus(preapproval.status);
+  if (status !== 'active') return { synced: false, status };
+
+  await upsertSubscription(db, preapproval);
+  return { synced: true, status };
+}
+
 function isBillingConfigured() {
   try {
     getConfig({ requireWebhookSecret: true });
@@ -452,6 +473,7 @@ module.exports = {
   createCheckoutSession,
   createPortalSession,
   handleWebhook,
+  syncSubscription,
   verifyMercadoPagoSignature,
   mapMercadoPagoStatus,
   normalizeMercadoPagoCheckoutUrl,
