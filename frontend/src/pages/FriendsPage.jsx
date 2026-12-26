@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   X, Users, UserPlus, Check, Search, Trash2, Loader2, User, MessageCircle,
   Clapperboard, MessageSquare, Plus, MoreVertical, Send, Film, LogOut
@@ -64,6 +64,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   const [clubForPosts, setClubForPosts] = useState(null);
   const [clubForChat, setClubForChat] = useState(null);
   const [menuOpenFriendId, setMenuOpenFriendId] = useState(null);
+  const [menuStyle, setMenuStyle] = useState(null);
+  const menuButtonRef = useRef(null);
+  const menuDropdownRef = useRef(null);
   const flashTimerRef = useRef(null);
 
   useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
@@ -72,10 +75,83 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     const handleClickOutside = (event) => {
       if (menuOpenFriendId && !event.target.closest('.wa-friend-actions')) {
         setMenuOpenFriendId(null);
+        setMenuStyle(null);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [menuOpenFriendId]);
+
+  useLayoutEffect(() => {
+    const trigger = menuButtonRef.current;
+    const dropdown = menuDropdownRef.current;
+    if (!menuOpenFriendId || !trigger || !dropdown) {
+      setMenuStyle(null);
+      return undefined;
+    }
+
+    const isMobileViewport = () => (
+      typeof window.matchMedia === 'function'
+      && window.matchMedia('(max-width: 640px)').matches
+    );
+
+    const updatePosition = () => {
+      if (!isMobileViewport()) {
+        setMenuStyle((previous) => (previous === null ? previous : null));
+        return;
+      }
+
+      const triggerRect = trigger.getBoundingClientRect();
+      const menuWidth = dropdown.offsetWidth || 160;
+      const menuHeight = dropdown.offsetHeight || 0;
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      const margin = 8;
+      const gap = 6;
+      const maxHeight = Math.max(0, viewportHeight - margin * 2);
+      const spaceBelow = viewportHeight - triggerRect.bottom - gap - margin;
+      const spaceAbove = triggerRect.top - gap - margin;
+      const openUp = spaceBelow < menuHeight && spaceAbove > spaceBelow;
+      let top = openUp ? triggerRect.top - gap - menuHeight : triggerRect.bottom + gap;
+      top = Math.max(margin, Math.min(top, viewportHeight - margin - menuHeight));
+      let left = triggerRect.right - menuWidth;
+      left = Math.max(margin, Math.min(left, viewportWidth - margin - menuWidth));
+
+      const nextStyle = {
+        position: 'fixed',
+        top: `${Math.round(top)}px`,
+        left: `${Math.round(left)}px`,
+        right: 'auto',
+        bottom: 'auto',
+        marginTop: '0px'
+      };
+      if (menuHeight > maxHeight) {
+        nextStyle.maxHeight = `${maxHeight}px`;
+        nextStyle.overflowY = 'auto';
+      }
+
+      setMenuStyle((previous) => {
+        if (
+          previous
+          && previous.position === nextStyle.position
+          && previous.top === nextStyle.top
+          && previous.left === nextStyle.left
+          && previous.maxHeight === nextStyle.maxHeight
+          && previous.overflowY === nextStyle.overflowY
+        ) {
+          return previous;
+        }
+        return nextStyle;
+      });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
   }, [menuOpenFriendId]);
 
   const flash = (text) => {
@@ -442,7 +518,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
           </div>
         ) : (
           <>
-            <section className="wa-section">
+            <section className="wa-section wa-search-section">
               <form className="social-inline-form" onSubmit={activeTab === 'amigos' ? handleSearchUsers : handleSearchClubs}>
                 <input
                   type="text"
@@ -551,17 +627,29 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                             </div>
                         <div className="wa-friend-actions">
                           <div className="wa-menu">
-                            <button type="button" className="wa-action-btn" title="Menú" onClick={(e) => {
-                              e.stopPropagation();
-                              setMenuOpenFriendId(menuOpenFriendId === friend.friendship_id ? null : friend.friendship_id);
-                            }}>
+                            <button
+                              type="button"
+                              className="wa-action-btn"
+                              title="Menú"
+                              ref={menuOpenFriendId === friend.friendship_id ? menuButtonRef : undefined}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setMenuStyle(null);
+                                setMenuOpenFriendId(menuOpenFriendId === friend.friendship_id ? null : friend.friendship_id);
+                              }}
+                            >
                               <MoreVertical size={18} />
                             </button>
                             {menuOpenFriendId === friend.friendship_id && (
-                              <div className="wa-menu-dropdown">
+                              <div
+                                ref={menuDropdownRef}
+                                className="wa-menu-dropdown"
+                                style={menuStyle || undefined}
+                              >
                                 <button type="button" className="wa-menu-item" onClick={(e) => {
                                   e.stopPropagation();
                                   setMenuOpenFriendId(null);
+                                  setMenuStyle(null);
                                   setProfileUsername(friend.username);
                                 }}>
                                   <User size={14} /> Ver perfil
@@ -569,6 +657,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                                 <button type="button" className="wa-menu-item" onClick={(e) => {
                                   e.stopPropagation();
                                   setMenuOpenFriendId(null);
+                                  setMenuStyle(null);
                                   setInviteFriend(friend);
                                 }}>
                                   <Clapperboard size={14} /> Ver anime juntos
@@ -576,6 +665,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                                 <button type="button" className="wa-menu-item wa-menu-item-danger" onClick={(e) => {
                                   e.stopPropagation();
                                   setMenuOpenFriendId(null);
+                                  setMenuStyle(null);
                                   handleRemoveFriend(friend);
                                 }}>
                                   <Trash2 size={14} /> Eliminar amigo

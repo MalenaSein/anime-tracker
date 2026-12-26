@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Star, Trophy, Save, Loader2, User } from 'lucide-react';
+import { X, Star, Trophy, Save, Loader2, User, Image as ImageIcon } from 'lucide-react';
 import { profileAPI } from '../services/api';
 
 const PublicProfileModal = ({ username, onClose }) => {
@@ -81,13 +81,21 @@ const PublicProfileModal = ({ username, onClose }) => {
             </div>
           ) : profile ? (
             <>
-              {showBanner && (
+              {showBanner ? (
                 <div className="profile-cover public-profile-cover">
                   <img
                     src={profile.banner_url}
                     alt={`Banner de ${profile.username}`}
                     onError={() => setBrokenBanner(profile.banner_url)}
                   />
+                </div>
+              ) : (
+                <div
+                  className="profile-cover profile-cover-placeholder public-profile-cover public-profile-cover-placeholder"
+                  style={{ '--profile-accent': accent }}
+                  aria-label="Portada predeterminada"
+                >
+                  <ImageIcon size={30} aria-hidden="true" />
                 </div>
               )}
 

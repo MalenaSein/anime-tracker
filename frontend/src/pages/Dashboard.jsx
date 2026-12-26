@@ -361,8 +361,8 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         <AdSlot slot="dashboard-top" entitlements={entitlements} />
 
         {/* Tabs */}
-        {(isListTab || showSearch) && (
-          <div className={`tabs ${showSearch ? 'tabs-search' : ''}`}>
+        {(isListTab || showSearch || showStatistics) && (
+          <div className={`tabs ${showSearch ? 'tabs-search' : ''} ${showStatistics ? 'tabs-statistics' : ''}`}>
             {tabs.map(tab => {
               const isActive = activeTab === tab.id && isListTab;
               return (

@@ -87,3 +87,27 @@ test('PublicProfileModal muestra un error si el perfil no es público', async ()
 
   expect(container.textContent).toContain('Perfil no encontrado');
 });
+
+test('PublicProfileModal muestra la portada predeterminada si el usuario no tiene banner', async () => {
+  profileAPI.getPublic.mockResolvedValue({
+    profile: {
+      user_id: 2,
+      username: 'beto',
+      bio: 'Fan del shonen',
+      avatar_url: null,
+      banner_url: null,
+      accent_color: '#123456',
+      favorite_anime_nombre: 'Naruto'
+    },
+    progress: {},
+    achievements: [],
+    reviews: []
+  });
+  mount(<PublicProfileModal username="beto" onClose={jest.fn()} />);
+  await flush();
+
+  expect(container.querySelector('img[alt="Banner de beto"]')).toBeNull();
+  const placeholder = container.querySelector('.public-profile-cover-placeholder');
+  expect(placeholder).not.toBeNull();
+  expect(placeholder.getAttribute('aria-label')).toBe('Portada predeterminada');
+});

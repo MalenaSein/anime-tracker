@@ -97,3 +97,29 @@ test('Dashboard mobile mantiene la barra de categorías al entrar y salir de Bus
   expect(container.querySelector('.mobile-list-heading')).not.toBeNull();
   expect(findButton('Buscar').classList.contains('nav-tab-active')).toBe(false);
 });
+
+test('Dashboard mobile mantiene la barra de categorías al seleccionar Estadísticas', async () => {
+  mount(<Dashboard user={{ username: 'ana', email: 'ana@example.com' }} onLogout={jest.fn()} />);
+  await flush();
+
+  const tabsBefore = container.querySelector('.tabs');
+  expect(tabsBefore).not.toBeNull();
+
+  act(() => {
+    findButton('Estadísticas').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+
+  expect(container.querySelector('.tabs')).toBe(tabsBefore);
+  expect(container.querySelector('.tabs').classList.contains('tabs-statistics')).toBe(true);
+  expect(findButton('Estadísticas').classList.contains('nav-tab-active')).toBe(true);
+  expect(container.querySelector('.mobile-list-heading')).toBeNull();
+
+  act(() => {
+    findButton('Viendo').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+
+  expect(container.querySelector('.tabs')).toBe(tabsBefore);
+  expect(container.querySelector('.tabs').classList.contains('tabs-statistics')).toBe(false);
+  expect(container.querySelector('.mobile-list-heading')).not.toBeNull();
+  expect(findButton('Estadísticas').classList.contains('nav-tab-active')).toBe(false);
+});

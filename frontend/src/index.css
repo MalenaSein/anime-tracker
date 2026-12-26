@@ -4912,6 +4912,10 @@ button, a {
   border: 1px solid var(--border);
 }
 
+.profile-cover.public-profile-cover-placeholder {
+  display: none;
+}
+
 .profile-cover-placeholder {
   display: flex;
   align-items: center;
@@ -5752,12 +5756,14 @@ button, a {
    AJUSTES MOBILE — ANIMES Y SOCIAL
    ========================================== */
 
-.tabs.tabs-search {
+.tabs.tabs-search,
+.tabs.tabs-statistics {
   display: none;
 }
 
 @media (max-width: 640px) {
-  .tabs.tabs-search {
+  .tabs.tabs-search,
+  .tabs.tabs-statistics {
     display: flex;
   }
 
@@ -5891,6 +5897,49 @@ button, a {
     flex-shrink: 0;
   }
 
+  .friends-page .wa-menu-dropdown {
+    max-width: calc(100vw - 16px);
+  }
+
+  .friends-page > .friends-head {
+    order: 0;
+  }
+
+  .friends-page > .friends-body {
+    display: contents;
+  }
+
+  .friends-page > .friends-body > .wa-search-section {
+    order: 1;
+    margin-bottom: 0.85rem;
+  }
+
+  .friends-page > .wa-create-club-card {
+    order: 2;
+    margin: 0 0 0.85rem;
+  }
+
+  .friends-page > .friends-body > :not(.wa-search-section) {
+    order: 3;
+  }
+
+  .friends-page .social-inline-form {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .friends-page .social-inline-form .anime-details-input {
+    flex: 1 1 0%;
+    min-width: 0;
+    width: auto;
+  }
+
+  .friends-page .social-inline-form .wa-search-btn,
+  .friends-page .social-inline-form .wa-new-club-btn {
+    flex: 0 0 auto;
+  }
+
   .friends-page .wa-clubs-list .wa-club-item {
     width: 100%;
     max-width: 100%;
@@ -5966,6 +6015,15 @@ button, a {
   .friends-page .wa-club-leave-btn:disabled {
     opacity: 0.6;
     cursor: default;
+  }
+
+  .public-profile-cover {
+    height: 9.5rem;
+    border-radius: 0.75rem;
+  }
+
+  .profile-cover.public-profile-cover-placeholder {
+    display: flex;
   }
 }
 

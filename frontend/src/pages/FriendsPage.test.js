@@ -115,3 +115,56 @@ test('FriendsPage muestra el botón Salir de clubes con icono mobile y texto des
   });
   expect(window.confirm).toHaveBeenCalledWith('¿Salir del club Otakus?');
 });
+
+test('FriendsPage posiciona el menú de amigo dentro del viewport en mobile', async () => {
+  const originalMatchMedia = window.matchMedia;
+  const originalInnerWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+  const originalInnerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+  const originalOffsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+  const originalOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+  const originalGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
+
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 700 });
+  window.matchMedia = jest.fn(() => ({
+    matches: true,
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn()
+  }));
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    get() { return this.classList.contains('wa-menu-dropdown') ? 160 : 0; }
+  });
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+    configurable: true,
+    get() { return this.classList.contains('wa-menu-dropdown') ? 130 : 0; }
+  });
+  HTMLElement.prototype.getBoundingClientRect = function getBoundingClientRect() {
+    if (this.title === 'Menú') {
+      return { top: 660, bottom: 684, left: 340, right: 374, width: 34, height: 24, x: 340, y: 660, toJSON() {} };
+    }
+    return originalGetBoundingClientRect.call(this);
+  };
+
+  try {
+    mount(<FriendsPage user={{ id: 1, username: 'ana' }} onBack={jest.fn()} />);
+    await flush();
+
+    act(() => {
+      container.querySelector('button[title="Menú"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    const dropdown = container.querySelector('.wa-menu-dropdown');
+    expect(dropdown).not.toBeNull();
+    expect(dropdown.style.position).toBe('fixed');
+    expect(dropdown.style.top).toBe('524px');
+    expect(dropdown.style.left).toBe('214px');
+  } finally {
+    window.matchMedia = originalMatchMedia;
+    if (originalInnerWidth) Object.defineProperty(window, 'innerWidth', originalInnerWidth);
+    if (originalInnerHeight) Object.defineProperty(window, 'innerHeight', originalInnerHeight);
+    if (originalOffsetWidth) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalOffsetWidth);
+    if (originalOffsetHeight) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalOffsetHeight);
+    HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+  }
+});
