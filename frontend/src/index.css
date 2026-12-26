@@ -4539,6 +4539,10 @@ button, a {
   padding: 0.4rem 0.8rem;
 }
 
+.wa-club-leave-icon {
+  display: none;
+}
+
 .social-note {
   font-size: 0.72rem;
   font-weight: 600;
@@ -5741,4 +5745,205 @@ button, a {
 
 .mobile-nav-btn.is-active .mobile-nav-avatar {
   border-color: var(--primary);
+}
+
+
+/* ==========================================
+   AJUSTES MOBILE — ANIMES Y SOCIAL
+   ========================================== */
+
+.tabs.tabs-search {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .tabs.tabs-search {
+    display: flex;
+  }
+
+  .tabs .nav-tab-calendar {
+    display: none;
+  }
+
+  .friends-page .friends-head {
+    padding: 0;
+    margin-bottom: 0;
+  }
+
+  .friends-page .wa-tabs {
+    display: flex;
+    width: 100%;
+    gap: 0.15rem;
+    margin-bottom: 0.85rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .friends-page .wa-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .friends-page .wa-tabs .nav-tab {
+    padding: 0.55rem 0.65rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    margin-bottom: -1px;
+  }
+
+  .friends-page .wa-tabs .nav-tab:hover {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+
+  .friends-page .wa-tabs .nav-tab.nav-tab-active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+    background: transparent;
+  }
+
+  .friends-page,
+  .friends-page .friends-body,
+  .friends-page .wa-section,
+  .friends-page .wa-friends-list {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .friends-page .wa-friends-list {
+    padding: 0;
+    margin: 0;
+    gap: 0;
+  }
+
+  .friends-page .wa-friends-list .wa-friend-item {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem;
+    overflow: visible;
+    background: var(--surface);
+  }
+
+  .friends-page .wa-friends-list .wa-friend-item:nth-child(even):not(.wa-friend-unread) {
+    background: var(--surface-2);
+  }
+
+  .friends-page .wa-friends-list .wa-friend-item.wa-friend-unread {
+    background: var(--danger-bg);
+  }
+
+  .friends-page .wa-friends-list .wa-friend-item:not(.wa-friend-unread):hover {
+    background: var(--primary-soft);
+  }
+
+  .friends-page .wa-friend-left {
+    flex: 1 1 0%;
+    min-width: 0;
+    gap: 0.5rem;
+    overflow: hidden;
+  }
+
+  .friends-page .wa-friend-info {
+    margin-left: 0 !important;
+    flex: 1 1 0%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    overflow: hidden;
+  }
+
+  .friends-page .wa-friend-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .friends-page .wa-unread-badge {
+    flex-shrink: 0;
+  }
+
+  .friends-page .wa-friend-actions {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  .friends-page .wa-menu {
+    flex-shrink: 0;
+  }
+
+  .friends-page .wa-search-btn,
+  .friends-page .wa-new-club-btn {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
+  }
+
+  .friends-page .wa-search-btn:hover,
+  .friends-page .wa-new-club-btn:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+    color: var(--on-primary);
+  }
+
+  .friends-page .wa-club-leave-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+    font-size: 0;
+  }
+
+  .friends-page .wa-club-leave-btn .wa-club-leave-icon {
+    display: block;
+  }
+
+  .friends-page .wa-club-leave-btn .wa-club-leave-label {
+    display: none;
+  }
+
+  .friends-page .wa-club-leave-btn:hover {
+    background: var(--danger-bg);
+    color: var(--danger);
+  }
+
+  .friends-page .wa-club-leave-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+@media (max-width: 720px) {
+  .clubs-page .clubs-twitter-search > svg {
+    color: var(--primary);
+  }
+
+  .clubs-page .clubs-twitter-following-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    gap: 0;
+  }
+
+  .clubs-page .clubs-twitter-following-btn .clubs-twitter-following-label {
+    display: none;
+  }
 }

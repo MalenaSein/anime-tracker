@@ -7,6 +7,7 @@ const MobileNav = ({
   showStatistics,
   showSchedule,
   showClubs,
+  showSearch,
   showProfile,
   onSelectTab,
   onShowSchedule,
@@ -19,9 +20,9 @@ const MobileNav = ({
     <nav className="mobile-bottom-nav" aria-label="Navegación principal">
       <button
         type="button"
-        className={`mobile-nav-btn ${isListTab || showStatistics ? 'is-active' : ''}`}
+        className={`mobile-nav-btn ${isListTab || showStatistics || showSearch ? 'is-active' : ''}`}
         onClick={() => onSelectTab('viendo')}
-        aria-current={isListTab || showStatistics ? 'page' : undefined}
+        aria-current={isListTab || showStatistics || showSearch ? 'page' : undefined}
       >
         <BookOpen size={19} />
         <span>Animes</span>

@@ -23,6 +23,7 @@ function renderNav(overrides = {}) {
     showStatistics: false,
     showSchedule: false,
     showClubs: false,
+    showSearch: false,
     showProfile: false,
     onSelectTab: jest.fn(),
     onShowSchedule: jest.fn(),
@@ -102,4 +103,12 @@ test('MobileNav: al tocar Social abre directamente amigos y Calendario navega', 
     findButton('Calendario').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   expect(props.onShowSchedule).toHaveBeenCalledTimes(1);
+});
+
+test('MobileNav: Animes permanece activo durante la vista Buscar', () => {
+  renderNav({ isListTab: false, showSearch: true });
+
+  const animesButton = findButton('Animes');
+  expect(animesButton.classList.contains('is-active')).toBe(true);
+  expect(animesButton.getAttribute('aria-current')).toBe('page');
 });

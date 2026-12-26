@@ -674,10 +674,13 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                           <button
                             type="button"
                             className="clubs-twitter-following-btn"
+                            title="Salir del club"
+                            aria-label="Salir del club"
                             onClick={() => handleLeaveClub(selectedClub)}
                             disabled={busyKey === `club-${selectedClub.id}`}
                           >
-                            <LogOut size={14} /> Salir del club
+                            <LogOut size={14} />
+                            <span className="clubs-twitter-following-label">Salir del club</span>
                           </button>
                         )}
                         {selectedIsOwner && (

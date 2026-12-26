@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   X, Users, UserPlus, Check, Search, Trash2, Loader2, User, MessageCircle,
-  Clapperboard, MessageSquare, Plus, MoreVertical, Send, Film
+  Clapperboard, MessageSquare, Plus, MoreVertical, Send, Film, LogOut
 } from 'lucide-react';
 import { socialAPI, clubAPI } from '../services/api';
 import PublicProfileModal from '../components/PublicProfileModal';
@@ -648,10 +648,13 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                               <button
                                 type="button"
                                 className="btn-details-secondary wa-club-leave-btn"
+                                title={`Salir de ${club.name}`}
+                                aria-label={`Salir de ${club.name}`}
                                 onClick={(e) => { e.stopPropagation(); handleLeaveClub(club); }}
                                 disabled={busyKey === `club-${club.id}`}
                               >
-                                Salir
+                                <LogOut size={16} className="wa-club-leave-icon" aria-hidden="true" />
+                                <span className="wa-club-leave-label">Salir</span>
                               </button>
                             </>
                           ) : (
