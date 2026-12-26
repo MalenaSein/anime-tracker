@@ -399,13 +399,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
             Clubes
           </button>
         </div>
-        <div className="wa-head-right">
-          {activeTab === 'clubes' && (
-            <button type="button" className="wa-new-club" onClick={() => setCreatingClub(true)}>
-              <Plus size={18} /> Nuevo club
-            </button>
-          )}
-        </div>
       </div>
 
       {creatingClub && (
@@ -462,9 +455,14 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                   className="anime-details-input"
                   aria-label="Buscar"
                 />
-                <button type="submit" className="btn-details-primary" disabled={activeTab === 'amigos' ? searchingUsers : searchingClubs}>
-                  <Search size={14} /> {activeTab === 'amigos' ? (searchingUsers ? 'Buscando...' : 'Buscar') : (searchingClubs ? 'Buscando...' : 'Buscar')}
+                <button type="submit" className="btn-details-primary wa-search-btn" disabled={activeTab === 'amigos' ? searchingUsers : searchingClubs}>
+                  <Search size={14} />
                 </button>
+                {activeTab === 'clubes' && (
+                  <button type="button" className="wa-new-club-btn" onClick={() => setCreatingClub(!creatingClub)}>
+                    <Plus size={18} />
+                  </button>
+                )}
               </form>
               {activeTab === 'amigos' && userResults.length > 0 && (
                 <ul className="social-list wa-search-results">

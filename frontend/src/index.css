@@ -2100,7 +2100,6 @@ button, a {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--surface);
 }
 
 .social-list {
@@ -2142,6 +2141,55 @@ button, a {
   align-self: flex-start;
 }
 
+.wa-search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wa-search-btn:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.wa-search-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.wa-new-club-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wa-new-club-btn:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
 .social-filter {
   width: 100%;
 }
@@ -2163,7 +2211,6 @@ button, a {
   padding: 0.55rem 0.65rem;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface-2);
 }
 
 .social-item-unread {
@@ -4105,7 +4152,6 @@ button, a {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: var(--surface);
 }
 
 .wa-head-right {
