@@ -1,8 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import {
-  BookOpen, CalendarDays, Menu, X,
-  User, Settings, LogOut, Users
-} from 'lucide-react';
+import React from 'react';
+import { BookOpen, CalendarDays, User, Users } from 'lucide-react';
 
 const MobileNav = ({
   user,
@@ -10,142 +7,67 @@ const MobileNav = ({
   showStatistics,
   showSchedule,
   showClubs,
+  showProfile,
   onSelectTab,
   onShowSchedule,
   onOpenProfile,
-  onOpenFriends,
-  onOpenClubs,
-  onLogout
+  onOpenFriends
 }) => {
-  const [sheet, setSheet] = useState(null);
-
-  useEffect(() => {
-    if (!sheet) return;
-
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') setSheet(null);
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [sheet]);
-
-  const closeSheet = () => setSheet(null);
+  const avatarUrl = user?.avatarUrl || '';
 
   return (
-    <>
-      <nav className="mobile-bottom-nav" aria-label="Navegación principal">
-        <button
-          type="button"
-          className={`mobile-nav-btn ${isListTab || showStatistics ? 'is-active' : ''}`}
-          onClick={() => {
-            closeSheet();
-            onSelectTab('viendo');
-          }}
-          aria-current={isListTab || showStatistics ? 'page' : undefined}
-        >
-          <BookOpen size={19} />
-          <span>Animes</span>
-        </button>
+    <nav className="mobile-bottom-nav" aria-label="Navegación principal">
+      <button
+        type="button"
+        className={`mobile-nav-btn ${isListTab || showStatistics ? 'is-active' : ''}`}
+        onClick={() => onSelectTab('viendo')}
+        aria-current={isListTab || showStatistics ? 'page' : undefined}
+      >
+        <BookOpen size={19} />
+        <span>Animes</span>
+      </button>
 
-        <button
-          type="button"
-          className={`mobile-nav-btn ${showClubs ? 'is-active' : ''}`}
-          onClick={() => {
-            closeSheet();
-            onOpenFriends();
-          }}
-          aria-label="Social: amigos"
-          aria-current={showClubs ? 'page' : undefined}
-        >
-          <Users size={19} />
-          <span>Social</span>
-        </button>
+      <button
+        type="button"
+        className={`mobile-nav-btn ${showClubs ? 'is-active' : ''}`}
+        onClick={onOpenFriends}
+        aria-label="Social: amigos"
+        aria-current={showClubs ? 'page' : undefined}
+      >
+        <Users size={19} />
+        <span>Social</span>
+      </button>
 
-        <button
-          type="button"
-          className={`mobile-nav-btn ${showSchedule ? 'is-active' : ''}`}
-          onClick={() => {
-            closeSheet();
-            onShowSchedule();
-          }}
-          aria-current={showSchedule ? 'page' : undefined}
-        >
-          <CalendarDays size={19} />
-          <span>Calendario</span>
-        </button>
+      <button
+        type="button"
+        className={`mobile-nav-btn ${showSchedule ? 'is-active' : ''}`}
+        onClick={onShowSchedule}
+        aria-current={showSchedule ? 'page' : undefined}
+      >
+        <CalendarDays size={19} />
+        <span>Calendario</span>
+      </button>
 
-        <button
-          type="button"
-          className={`mobile-nav-btn ${sheet === 'menu' ? 'is-active' : ''}`}
-          onClick={() => setSheet((current) => current === 'menu' ? null : 'menu')}
-          aria-expanded={sheet === 'menu'}
-        >
-          <Menu size={19} />
-          <span>Menú</span>
-        </button>
-      </nav>
-
-      {sheet === 'menu' && (
-        <>
-          <div className="mobile-sheet-overlay" onClick={closeSheet} />
-          <div
-            className="mobile-sheet"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menú"
-          >
-            <div className="mobile-sheet-head">
-              <div className="mobile-sheet-title">Menú</div>
-              <button type="button" onClick={closeSheet} className="icon-btn" aria-label="Cerrar menú">
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="mobile-profile-card">
-              <div className="mobile-profile-avatar">
-                <User size={18} />
-              </div>
-              <div className="mobile-profile-info">
-                <div className="mobile-profile-label">Perfil</div>
-                <div className="mobile-profile-name">{user.username}</div>
-                {user.email && (
-                  <div className="mobile-profile-email">{user.email}</div>
-                )}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="menu-item menu-item-button"
-              onClick={() => {
-                closeSheet();
-                onOpenProfile();
-              }}
-            >
-              <span className="menu-item-main">
-                <Settings size={16} />
-                <span>Configuración</span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className="menu-item menu-item-button menu-item-danger mobile-logout-btn"
-              onClick={() => {
-                closeSheet();
-                onLogout();
-              }}
-            >
-              <span className="menu-item-main">
-                <LogOut size={16} />
-                <span>Cerrar sesión</span>
-              </span>
-            </button>
-          </div>
-        </>
-      )}
-    </>
+      <button
+        type="button"
+        className={`mobile-nav-btn mobile-nav-profile ${showProfile ? 'is-active' : ''}`}
+        onClick={onOpenProfile}
+        aria-label="Perfil"
+        aria-current={showProfile ? 'page' : undefined}
+      >
+        <span className="mobile-nav-avatar" aria-hidden="true">
+          <User size={18} />
+          {avatarUrl && (
+            <img
+              src={avatarUrl}
+              alt=""
+              onError={(event) => { event.currentTarget.style.display = 'none'; }}
+            />
+          )}
+        </span>
+        <span>Perfil</span>
+      </button>
+    </nav>
   );
 };
 

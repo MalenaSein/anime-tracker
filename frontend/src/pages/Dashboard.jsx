@@ -11,7 +11,8 @@ import Statistics from '../components/Statistics';
 import ScheduleCalendar from '../components/ScheduleCalendar';
 import MusicPlayer from '../components/MusicPlayer';
 import MobileNav from '../components/MobileNav';
-import ProfileModal from '../components/ProfileModal';
+import ProfilePage from './ProfilePage';
+import SettingsPage from './SettingsPage';
 import SocialModal from '../components/SocialModal';
 import FriendsPage from './FriendsPage';
 import SearchAnime from '../components/SearchAnime';
@@ -33,6 +34,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [showImportModal, setShowImportModal] = useState(false);
   const [showSeasonModal, setShowSeasonModal] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [showSocial, setShowSocial] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
   const [showClubs, setShowClubs] = useState(false);
@@ -92,7 +94,19 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const openProfile = () => {
+    setShowProfile(true);
+    setShowStatistics(false);
+    setShowSchedule(false);
+    setShowClubs(false);
+    setShowSearch(false);
+    setShowFriends(false);
+    setShowSocial(false);
+    closeClubsQuery();
+  };
+
   const openSocial = () => {
+    setShowProfile(false);
     setShowClubs(false);
     setShowStatistics(false);
     setShowSchedule(false);
@@ -101,6 +115,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   };
 
   const openFriends = () => {
+    setShowProfile(false);
     setShowClubs(false);
     setShowStatistics(false);
     setShowSchedule(false);
@@ -117,6 +132,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     const id = Number(clubId);
     const normalizedId = Number.isInteger(id) && id > 0 ? id : null;
     setClubsInitialId(normalizedId);
+    setShowProfile(false);
     setShowClubs(true);
     setShowFriends(false);
     setShowSocial(false);
@@ -310,7 +326,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     );
   }
 
-  const isListTab = !showStatistics && !showSchedule && !showClubs && !showSearch && !showFriends;
+  const isListTab = !showProfile && !showStatistics && !showSchedule && !showClubs && !showSearch && !showFriends;
 
   return (
     <div className="page-root">
@@ -318,7 +334,8 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         <Navbar
           user={currentUser}
           onLogout={onLogout}
-          onOpenProfile={() => setShowProfile(true)}
+          onOpenProfile={openProfile}
+          onOpenSettings={() => setShowSettings(true)}
           onOpenSocial={openSocial}
           onOpenClubs={() => openClubs()}
         />
@@ -383,7 +400,14 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         )}
 
         {/* Contenido */}
-        {showFriends ? (
+        {showProfile ? (
+          <ProfilePage
+            user={currentUser}
+            onOpenSettings={() => setShowSettings(true)}
+            onLogout={onLogout}
+            onProfileUpdated={handleUserUpdated}
+          />
+        ) : showFriends ? (
           <FriendsPage
             user={currentUser}
             onBack={closeFriends}
@@ -529,14 +553,12 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           onClose={() => setShowLists(false)}
         />
 
-        <ProfileModal
-          show={showProfile}
+        <SettingsPage
+          show={showSettings}
           user={currentUser}
-          onClose={() => setShowProfile(false)}
-          onUsernameChanged={(updatedUser) => handleUserUpdated(updatedUser)}
-          onProfileUpdated={(updatedUser) => handleUserUpdated(updatedUser)}
+          onClose={() => setShowSettings(false)}
           onAccountDeleted={() => {
-            setShowProfile(false);
+            setShowSettings(false);
             onLogout();
           }}
         />
@@ -548,8 +570,10 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         showStatistics={showStatistics}
         showSchedule={showSchedule}
         showClubs={showClubs}
+        showProfile={showProfile}
         onSelectTab={(tabId) => {
           setActiveTab(tabId);
+          setShowProfile(false);
           setShowStatistics(false);
           setShowSchedule(false);
           setShowClubs(false);
@@ -558,6 +582,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           closeClubsQuery();
         }}
         onShowSchedule={() => {
+          setShowProfile(false);
           setShowSchedule(true);
           setShowStatistics(false);
           setShowClubs(false);
@@ -566,10 +591,8 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           setActiveTab('');
           closeClubsQuery();
         }}
-        onOpenProfile={() => setShowProfile(true)}
+        onOpenProfile={openProfile}
         onOpenFriends={openFriends}
-        onOpenClubs={() => openClubs()}
-        onLogout={onLogout}
       />
 
       <MusicPlayer />

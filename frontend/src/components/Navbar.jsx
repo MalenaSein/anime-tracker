@@ -4,7 +4,7 @@ import NotificationButton from './NotificationButton';
 import NotificationBell from './NotificationBell';
 import ThemeToggle from './ThemeToggle';
 
-const Navbar = ({ user, onLogout, onOpenProfile, onOpenSocial, onOpenClubs }) => {
+const Navbar = ({ user, onLogout, onOpenProfile, onOpenSettings, onOpenSocial, onOpenClubs }) => {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuRef = useRef(null);
 
@@ -153,20 +153,39 @@ const Navbar = ({ user, onLogout, onOpenProfile, onOpenSocial, onOpenClubs }) =>
                 </button>
               )}
 
-              <button
-                type="button"
-                role="menuitem"
-                className="menu-item menu-item-button"
-                onClick={() => {
-                  closeMenu();
-                  onOpenProfile();
-                }}
-              >
-                <span className="menu-item-main">
-                  <Settings size={16} />
-                  <span>Configuración</span>
-                </span>
-              </button>
+              {onOpenProfile && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item menu-item-button"
+                  onClick={() => {
+                    closeMenu();
+                    onOpenProfile();
+                  }}
+                >
+                  <span className="menu-item-main">
+                    <User size={16} />
+                    <span>Mi perfil</span>
+                  </span>
+                </button>
+              )}
+
+              {onOpenSettings && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item menu-item-button"
+                  onClick={() => {
+                    closeMenu();
+                    onOpenSettings();
+                  }}
+                >
+                  <span className="menu-item-main">
+                    <Settings size={16} />
+                    <span>Configuración</span>
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"

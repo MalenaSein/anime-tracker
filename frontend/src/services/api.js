@@ -211,6 +211,20 @@ export const profileAPI = {
     body: JSON.stringify({ image })
   }),
 
+  removeAvatar: () => jsonRequest('/profile/avatar', {
+    method: 'DELETE'
+  }),
+
+  uploadBanner: (image) => jsonRequest('/profile/banner', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ image })
+  }),
+
+  removeBanner: () => jsonRequest('/profile/banner', {
+    method: 'DELETE'
+  }),
+
   getPublic: (username) => jsonRequest(`/profile/${encodeURIComponent(username)}`)
 };
 

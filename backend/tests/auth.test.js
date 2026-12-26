@@ -1,5 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const os = require('os');
+const path = require('path');
+const fs = require('fs');
+
+process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'anime-auth-'));
+process.env.PUBLIC_UPLOAD_PATH = '/uploads';
+
 const db = require('../config/database');
 const admin = require('../config/firebase');
 const authController = require('../controllers/authController');
@@ -224,5 +231,37 @@ test('authMiddleware vincula cuenta legacy cuando el email está verificado', as
     restoreDb();
     delete admin.apps;
     delete admin.auth;
+  }
+});
+
+test('deleteAccount borra los archivos locales de avatar y banner', async () => {
+  const { saveAvatar, saveBanner } = require('../utils/avatarStorage');
+  const { AVATAR_DIR, BANNER_DIR } = require('../config/storage');
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+  const avatarUrl = saveAvatar(1, png, 'png');
+  const bannerUrl = saveBanner(1, png, 'png');
+  const avatarPath = path.join(AVATAR_DIR, path.basename(avatarUrl));
+  const bannerPath = path.join(BANNER_DIR, path.basename(bannerUrl));
+
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql === 'SELECT * FROM usuarios WHERE id = ?') {
+      return [[{ id: 1, username: 'ana', password: 'FIREBASE_AUTH', firebase_uid: 'uid-1' }]];
+    }
+    if (sql.includes('SELECT avatar_url, banner_url FROM user_profiles')) {
+      return [[{ avatar_url: avatarUrl, banner_url: bannerUrl }]];
+    }
+    if (sql.startsWith('DELETE FROM usuarios')) return [{}];
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await authController.deleteAccount({ user: { id: 1 }, body: {} }, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(fs.existsSync(avatarPath), false);
+    assert.equal(fs.existsSync(bannerPath), false);
+  } finally {
+    restoreDb();
   }
 });

@@ -8,14 +8,18 @@ const fs = require('fs');
 process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'anime-avatar-'));
 process.env.PUBLIC_UPLOAD_PATH = '/uploads';
 process.env.AVATAR_MAX_BYTES = '64';
+process.env.BANNER_MAX_BYTES = '64';
 
 const {
   parseImageDataUrl,
   saveAvatar,
+  saveBanner,
   deleteLocalAvatarUrl,
-  isLocalAvatarUrl
+  deleteLocalBannerUrl,
+  isLocalAvatarUrl,
+  isLocalBannerUrl
 } = require('../utils/avatarStorage');
-const { AVATAR_DIR } = require('../config/storage');
+const { AVATAR_DIR, BANNER_DIR } = require('../config/storage');
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
@@ -64,4 +68,34 @@ test('deleteLocalAvatarUrl borra archivos locales e ignora URLs externas', () =>
 test('isLocalAvatarUrl distingue rutas locales de externas', () => {
   assert.equal(isLocalAvatarUrl('/uploads/avatars/1-abc.png'), true);
   assert.equal(isLocalAvatarUrl('https://cdn.example/a.png'), false);
+});
+
+test('saveBanner escribe el archivo en banners y devuelve su ruta pública', () => {
+  const url = saveBanner(42, PNG, 'png');
+  assert.match(url, /^\/uploads\/banners\/42-[0-9a-f]+\.png$/);
+  assert.equal(fs.existsSync(path.join(BANNER_DIR, path.basename(url))), true);
+});
+
+test('parseImageDataUrl respeta el límite del banner', () => {
+  const huge = Buffer.concat([PNG, Buffer.alloc(100)]);
+  assert.equal(parseImageDataUrl(dataUrl('png', huge), 100), null);
+  assert.equal(parseImageDataUrl(dataUrl('png', huge), 128).ext, 'png');
+});
+
+test('deleteLocalBannerUrl borra banners locales e ignora URLs externas', () => {
+  const url = saveBanner(9, PNG, 'png');
+  const filePath = path.join(BANNER_DIR, path.basename(url));
+  assert.equal(fs.existsSync(filePath), true);
+
+  deleteLocalBannerUrl(url);
+  assert.equal(fs.existsSync(filePath), false);
+
+  deleteLocalBannerUrl('https://cdn.example/banner.png');
+  deleteLocalBannerUrl('/uploads/banners/../../etc/passwd');
+});
+
+test('isLocalBannerUrl distingue banners locales de externos', () => {
+  assert.equal(isLocalBannerUrl('/uploads/banners/1-abc.webp'), true);
+  assert.equal(isLocalBannerUrl('/uploads/avatars/1-abc.webp'), false);
+  assert.equal(isLocalBannerUrl('https://cdn.example/banner.png'), false);
 });

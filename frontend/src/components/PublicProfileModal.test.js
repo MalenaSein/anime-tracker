@@ -36,6 +36,7 @@ beforeEach(() => {
       username: 'beto',
       bio: 'Fan del shonen',
       avatar_url: null,
+      banner_url: 'https://cdn.example/banner.jpg',
       accent_color: '#123456',
       favorite_anime_nombre: 'Naruto'
     },
@@ -74,6 +75,9 @@ test('PublicProfileModal muestra el perfil público y sus estadísticas', async 
   expect(container.textContent).toContain('Nivel 3');
   expect(container.textContent).toContain('Primer final');
   expect(container.textContent).toContain('Episodios: 120');
+  const banner = container.querySelector('img[alt="Banner de beto"]');
+  expect(banner).not.toBeNull();
+  expect(banner.getAttribute('src')).toBe('https://cdn.example/banner.jpg');
 });
 
 test('PublicProfileModal muestra un error si el perfil no es público', async () => {

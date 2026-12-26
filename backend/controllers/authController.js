@@ -8,7 +8,7 @@ const {
 } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { getEntitlements } = require('../services/entitlements');
-const { deleteLocalAvatarUrl } = require('../utils/avatarStorage');
+const { deleteLocalAvatarUrl, deleteLocalBannerUrl } = require('../utils/avatarStorage');
 const logger = require('../utils/logger');
 
 const signToken = (user) => {
@@ -228,11 +228,12 @@ exports.deleteAccount = async (req, res) => {
     // Si Firebase falla, no queda una fila huérfana asociada al email; el
     // usuario puede reintentar el borrado tras volver a iniciar sesión.
     const [profiles] = await db.query(
-      'SELECT avatar_url FROM user_profiles WHERE user_id = ? LIMIT 1',
+      'SELECT avatar_url, banner_url FROM user_profiles WHERE user_id = ? LIMIT 1',
       [userId]
     );
     await db.query('DELETE FROM usuarios WHERE id = ?', [userId]);
     deleteLocalAvatarUrl(profiles[0]?.avatar_url);
+    deleteLocalBannerUrl(profiles[0]?.banner_url);
 
     if (user.firebase_uid && admin.apps.length) {
       try {

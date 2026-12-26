@@ -62,7 +62,7 @@ app.use(cors({
 }));
 
 app.use(express.json({
-  limit: '2mb',
+  limit: '4mb',
   verify: (req, res, buf) => {
     if (req.originalUrl.startsWith('/api/billing/webhook')) {
       req.rawBody = buf;

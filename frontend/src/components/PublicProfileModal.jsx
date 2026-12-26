@@ -6,6 +6,7 @@ const PublicProfileModal = ({ username, onClose }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [data, setData] = useState(null);
+  const [brokenBanner, setBrokenBanner] = useState('');
 
   const formatDate = (value) => {
     if (!value) return '—';
@@ -22,6 +23,7 @@ const PublicProfileModal = ({ username, onClose }) => {
       setLoading(true);
       setError('');
       setData(null);
+      setBrokenBanner('');
       try {
         const result = await profileAPI.getPublic(username);
         if (!cancelled) setData(result);
@@ -52,6 +54,7 @@ const PublicProfileModal = ({ username, onClose }) => {
   const achievements = data?.achievements || [];
   const reviews = data?.reviews || [];
   const accent = profile?.accent_color || 'var(--primary)';
+  const showBanner = Boolean(profile?.banner_url) && brokenBanner !== profile.banner_url;
 
   return (
     <div className="social-overlay" onClick={onClose}>
@@ -78,6 +81,16 @@ const PublicProfileModal = ({ username, onClose }) => {
             </div>
           ) : profile ? (
             <>
+              {showBanner && (
+                <div className="profile-cover public-profile-cover">
+                  <img
+                    src={profile.banner_url}
+                    alt={`Banner de ${profile.username}`}
+                    onError={() => setBrokenBanner(profile.banner_url)}
+                  />
+                </div>
+              )}
+
               <section
                 className="social-section"
                 style={{ flexDirection: 'row', alignItems: 'center', gap: '0.85rem' }}

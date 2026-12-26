@@ -4,8 +4,10 @@ const crypto = require('crypto');
 const logger = require('../utils/logger');
 const {
   AVATAR_DIR,
+  BANNER_DIR,
   PUBLIC_UPLOAD_PATH,
   MAX_AVATAR_BYTES,
+  MAX_BANNER_BYTES,
   ensureUploadDirs
 } = require('../config/storage');
 
@@ -37,7 +39,7 @@ function sniffImageType(buffer) {
 }
 
 // Devuelve { buffer, ext } a partir de un data URL de imagen, o null si es inválido.
-function parseImageDataUrl(value) {
+function parseImageDataUrl(value, maxBytes = MAX_AVATAR_BYTES) {
   if (typeof value !== 'string') return null;
 
   const match = value.match(DATA_URL_REGEX);
@@ -51,7 +53,7 @@ function parseImageDataUrl(value) {
     return null;
   }
 
-  if (buffer.length === 0 || buffer.length > MAX_AVATAR_BYTES) return null;
+  if (buffer.length === 0 || buffer.length > maxBytes) return null;
 
   const sniffed = sniffImageType(buffer);
   if (!sniffed || !declaredType) return null;
@@ -60,38 +62,69 @@ function parseImageDataUrl(value) {
   return { buffer, ext: declaredType };
 }
 
-// Guarda el avatar y devuelve su ruta pública relativa (/uploads/avatars/...).
-function saveAvatar(userId, buffer, ext) {
+function saveImage(directory, publicFolder, userId, buffer, ext) {
   ensureUploadDirs();
   const fileName = `${userId}-${crypto.randomBytes(8).toString('hex')}.${ext}`;
-  fs.writeFileSync(path.join(AVATAR_DIR, fileName), buffer);
-  return `${PUBLIC_UPLOAD_PATH}/avatars/${fileName}`;
+  fs.writeFileSync(path.join(directory, fileName), buffer);
+  return `${PUBLIC_UPLOAD_PATH}/${publicFolder}/${fileName}`;
+}
+
+// Guarda el avatar y devuelve su ruta pública relativa (/uploads/avatars/...).
+function saveAvatar(userId, buffer, ext) {
+  return saveImage(AVATAR_DIR, 'avatars', userId, buffer, ext);
+}
+
+// Guarda el banner y devuelve su ruta pública relativa (/uploads/banners/...).
+function saveBanner(userId, buffer, ext) {
+  return saveImage(BANNER_DIR, 'banners', userId, buffer, ext);
+}
+
+function isLocalImageUrl(url, folder) {
+  return typeof url === 'string' && url.startsWith(`${PUBLIC_UPLOAD_PATH}/${folder}/`);
 }
 
 function isLocalAvatarUrl(url) {
-  return typeof url === 'string' && url.startsWith(`${PUBLIC_UPLOAD_PATH}/avatars/`);
+  return isLocalImageUrl(url, 'avatars');
 }
 
-// Borra un avatar local previo. Ignora URLs externas y errores.
-function deleteLocalAvatarUrl(url) {
-  if (!isLocalAvatarUrl(url)) return;
+function isLocalBannerUrl(url) {
+  return isLocalImageUrl(url, 'banners');
+}
+
+function deleteLocalImageUrl(directory, folder, url) {
+  if (!isLocalImageUrl(url, folder)) return;
   const fileName = path.basename(url);
   // Defensa extra: el nombre generado nunca contiene separadores.
   if (!/^[A-Za-z0-9_-]+\.(png|jpg|webp)$/.test(fileName)) return;
 
   try {
-    fs.unlinkSync(path.join(AVATAR_DIR, fileName));
+    fs.unlinkSync(path.join(directory, fileName));
   } catch (error) {
     if (error.code !== 'ENOENT') {
-      logger.warn('⚠️ No se pudo borrar el avatar anterior:', error.message);
+      logger.warn('⚠️ No se pudo borrar la imagen anterior:', error.message);
     }
   }
+}
+
+// Borra un avatar local previo. Ignora URLs externas y errores.
+function deleteLocalAvatarUrl(url) {
+  deleteLocalImageUrl(AVATAR_DIR, 'avatars', url);
+}
+
+// Borra un banner local previo. Ignora URLs externas y errores.
+function deleteLocalBannerUrl(url) {
+  deleteLocalImageUrl(BANNER_DIR, 'banners', url);
 }
 
 module.exports = {
   parseImageDataUrl,
   saveAvatar,
+  saveBanner,
   isLocalAvatarUrl,
+  isLocalBannerUrl,
   deleteLocalAvatarUrl,
-  sniffImageType
+  deleteLocalBannerUrl,
+  sniffImageType,
+  MAX_AVATAR_BYTES,
+  MAX_BANNER_BYTES
 };

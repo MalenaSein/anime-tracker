@@ -2,7 +2,17 @@ const db = require('../config/database');
 const { toInteger, isNonEmptyString, isValidHttpsUrl } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { getProgress, ensureUserStats, evaluateStatAchievements } = require('../services/xpService');
-const { parseImageDataUrl, saveAvatar, deleteLocalAvatarUrl } = require('../utils/avatarStorage');
+const {
+  parseImageDataUrl,
+  saveAvatar,
+  saveBanner,
+  isLocalAvatarUrl,
+  isLocalBannerUrl,
+  deleteLocalAvatarUrl,
+  deleteLocalBannerUrl,
+  MAX_AVATAR_BYTES,
+  MAX_BANNER_BYTES
+} = require('../utils/avatarStorage');
 const logger = require('../utils/logger');
 
 const ACCENT_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
@@ -35,7 +45,7 @@ async function fetchAchievements(userId) {
 
 async function fetchProfile(userId) {
   const [rows] = await db.query(
-    `SELECT p.user_id, p.bio, p.avatar_url, p.accent_color,
+    `SELECT p.user_id, p.bio, p.avatar_url, p.banner_url, p.accent_color,
             p.favorite_anime_id, p.is_public,
             a.nombre AS favorite_anime_nombre
      FROM user_profiles p
@@ -86,10 +96,23 @@ exports.updateMyProfile = async (req, res) => {
     if (body.avatar_url !== undefined) {
       if (body.avatar_url === null || body.avatar_url === '') {
         avatarUrl = null;
-      } else if (!isValidHttpsUrl(body.avatar_url)) {
+      } else if (typeof body.avatar_url !== 'string' ||
+        (!isValidHttpsUrl(body.avatar_url) && !isLocalAvatarUrl(body.avatar_url))) {
         return res.status(400).json({ error: 'La URL del avatar debe ser https válida' });
       } else {
         avatarUrl = body.avatar_url.trim();
+      }
+    }
+
+    let bannerUrl = current?.banner_url ?? null;
+    if (body.banner_url !== undefined) {
+      if (body.banner_url === null || body.banner_url === '') {
+        bannerUrl = null;
+      } else if (typeof body.banner_url !== 'string' ||
+        (!isValidHttpsUrl(body.banner_url) && !isLocalBannerUrl(body.banner_url))) {
+        return res.status(400).json({ error: 'La URL del banner debe ser https válida' });
+      } else {
+        bannerUrl = body.banner_url.trim();
       }
     }
 
@@ -131,16 +154,20 @@ exports.updateMyProfile = async (req, res) => {
 
     await db.query(
       `UPDATE user_profiles
-       SET bio = ?, avatar_url = ?, accent_color = ?, favorite_anime_id = ?, is_public = ?,
+       SET bio = ?, avatar_url = ?, banner_url = ?, accent_color = ?, favorite_anime_id = ?, is_public = ?,
            updated_at = CURRENT_TIMESTAMP
        WHERE user_id = ?`,
-      [bio, avatarUrl, accentColor, favoriteAnimeId, isPublic, userId]
+      [bio, avatarUrl, bannerUrl, accentColor, favoriteAnimeId, isPublic, userId]
     );
 
-    // Si cambió el avatar, borramos el archivo local anterior.
+    // Si cambió alguna imagen, borramos el archivo local anterior.
     const previousAvatar = current?.avatar_url ?? null;
     if (previousAvatar && previousAvatar !== avatarUrl) {
       deleteLocalAvatarUrl(previousAvatar);
+    }
+    const previousBanner = current?.banner_url ?? null;
+    if (previousBanner && previousBanner !== bannerUrl) {
+      deleteLocalBannerUrl(previousBanner);
     }
 
     try {
@@ -164,7 +191,7 @@ exports.getPublicProfile = async (req, res) => {
     }
 
     const [rows] = await db.query(
-      `SELECT u.id, u.username, p.bio, p.avatar_url, p.accent_color,
+      `SELECT u.id, u.username, p.bio, p.avatar_url, p.banner_url, p.accent_color,
               p.favorite_anime_id, p.is_public,
               a.nombre AS favorite_anime_nombre
        FROM usuarios u
@@ -184,6 +211,7 @@ exports.getPublicProfile = async (req, res) => {
       username: row.username,
       bio: row.bio,
       avatar_url: row.avatar_url,
+      banner_url: row.banner_url || null,
       accent_color: row.accent_color,
       favorite_anime_id: row.favorite_anime_id,
       favorite_anime_nombre: row.favorite_anime_nombre,
@@ -208,34 +236,95 @@ exports.getPublicProfile = async (req, res) => {
   }
 };
 
+async function uploadProfileImage(req, res, { column, save, maxBytes }) {
+  const userId = req.user.id;
+  await ensureProfile(userId);
+
+  const parsed = parseImageDataUrl(req.body?.image, maxBytes);
+  if (!parsed) {
+    const megabytes = Math.max(1, Math.round(maxBytes / (1024 * 1024)));
+    return res.status(400).json({
+      error: `Imagen inválida. Usá PNG, JPG o WebP (base64) de hasta ${megabytes} MB`
+    });
+  }
+
+  const current = await fetchProfile(userId);
+  const nextUrl = save(userId, parsed.buffer, parsed.ext);
+  const previousUrl = current?.[column] ?? null;
+
+  await db.query(
+    `UPDATE user_profiles SET ${column} = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`,
+    [nextUrl, userId]
+  );
+
+  if (previousUrl && previousUrl !== nextUrl) {
+    if (column === 'banner_url') deleteLocalBannerUrl(previousUrl);
+    else deleteLocalAvatarUrl(previousUrl);
+  }
+
+  res.json(await buildFullProfile(userId));
+}
+
 exports.uploadAvatar = async (req, res) => {
   try {
-    const userId = req.user.id;
-    await ensureProfile(userId);
-
-    const parsed = parseImageDataUrl(req.body?.image);
-    if (!parsed) {
-      return res.status(400).json({
-        error: 'Imagen inválida. Usá PNG, JPG o WebP (base64) de hasta 1 MB'
-      });
-    }
-
-    const current = await fetchProfile(userId);
-    const avatarUrl = saveAvatar(userId, parsed.buffer, parsed.ext);
-
-    await db.query(
-      `UPDATE user_profiles SET avatar_url = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`,
-      [avatarUrl, userId]
-    );
-
-    const previousAvatar = current?.avatar_url ?? null;
-    if (previousAvatar && previousAvatar !== avatarUrl) {
-      deleteLocalAvatarUrl(previousAvatar);
-    }
-
-    res.json(await buildFullProfile(userId));
+    return await uploadProfileImage(req, res, {
+      column: 'avatar_url',
+      save: saveAvatar,
+      maxBytes: MAX_AVATAR_BYTES
+    });
   } catch (error) {
     logger.error('❌ Error subiendo avatar:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.uploadBanner = async (req, res) => {
+  try {
+    return await uploadProfileImage(req, res, {
+      column: 'banner_url',
+      save: saveBanner,
+      maxBytes: MAX_BANNER_BYTES
+    });
+  } catch (error) {
+    logger.error('❌ Error subiendo banner:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+async function removeProfileImage(req, res, { column }) {
+  const userId = req.user.id;
+  await ensureProfile(userId);
+
+  const current = await fetchProfile(userId);
+  const previousUrl = current?.[column] ?? null;
+
+  await db.query(
+    `UPDATE user_profiles SET ${column} = NULL, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?`,
+    [userId]
+  );
+
+  if (previousUrl) {
+    if (column === 'banner_url') deleteLocalBannerUrl(previousUrl);
+    else deleteLocalAvatarUrl(previousUrl);
+  }
+
+  res.json(await buildFullProfile(userId));
+}
+
+exports.deleteAvatar = async (req, res) => {
+  try {
+    return await removeProfileImage(req, res, { column: 'avatar_url' });
+  } catch (error) {
+    logger.error('❌ Error eliminando avatar:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.deleteBanner = async (req, res) => {
+  try {
+    return await removeProfileImage(req, res, { column: 'banner_url' });
+  } catch (error) {
+    logger.error('❌ Error eliminando banner:', error);
     return sendDbErrorOr500(res, error);
   }
 };

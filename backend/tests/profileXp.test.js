@@ -1,5 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const os = require('os');
+const path = require('path');
+const fs = require('fs');
+
+process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'anime-profile-'));
+process.env.PUBLIC_UPLOAD_PATH = '/uploads';
+
 const db = require('../config/database');
 const xpService = require('../services/xpService');
 const profileController = require('../controllers/profileController');
@@ -25,6 +32,58 @@ function mockQuery(handler) {
   return () => {
     db.query = original;
   };
+}
+
+
+function createProfileState(overrides = {}) {
+  return {
+    user_id: 1,
+    bio: null,
+    avatar_url: null,
+    banner_url: null,
+    accent_color: '#8e3a4b',
+    favorite_anime_id: null,
+    is_public: false,
+    ...overrides
+  };
+}
+
+function mockProfileQueries(state) {
+  return mockQuery(async (sql, params) => {
+    if (sql.startsWith('INSERT IGNORE INTO user_profiles')) return [{}];
+    if (sql.startsWith('INSERT IGNORE INTO user_stats')) return [{}];
+    if (sql.includes('FROM user_profiles p')) {
+      return [[{ ...state, favorite_anime_nombre: null }]];
+    }
+    if (sql.includes('SELECT bio, avatar_url, favorite_anime_id FROM user_profiles')) {
+      return [[state]];
+    }
+    if (sql.includes('SELECT episodes_watched, longest_streak FROM user_stats')) {
+      return [[{ episodes_watched: 0, longest_streak: 0 }]];
+    }
+    if (sql.includes('FROM user_stats')) {
+      return [[{ total_xp: 0, episodes_watched: 0, animes_completed: 0, current_streak: 0, longest_streak: 0 }]];
+    }
+    if (sql.includes('FROM achievements ac')) return [[]];
+    if (sql.includes('SELECT id, xp_reward FROM achievements')) return [[]];
+    if (sql.startsWith('UPDATE user_profiles')) {
+      if (/SET banner_url = NULL/.test(sql)) state.banner_url = null;
+      else if (sql.includes('SET banner_url = ?')) state.banner_url = params[0];
+      if (/SET avatar_url = NULL/.test(sql)) state.avatar_url = null;
+      else if (sql.includes('SET avatar_url = ?')) state.avatar_url = params[0];
+      if (sql.includes('SET bio = ?')) {
+        const [bio, avatarUrl, bannerUrl, accentColor, favoriteAnimeId, isPublic] = params;
+        state.bio = bio;
+        state.avatar_url = avatarUrl;
+        state.banner_url = bannerUrl;
+        state.accent_color = accentColor;
+        state.favorite_anime_id = favoriteAnimeId;
+        state.is_public = isPublic;
+      }
+      return [{}];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
 }
 
 test('calculateProgress calcula nivel y progreso con 100 XP por nivel', () => {
@@ -233,6 +292,96 @@ test('evaluateStatAchievements desbloquea logros por estadísticas y perfil', as
   try {
     const unlocked = await xpService.evaluateStatAchievements(7);
     assert.deepEqual(unlocked.sort(), ['episodes_100', 'profile_complete', 'streak_30']);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('updateMyProfile acepta rutas locales propias de avatar y banner', async () => {
+  const state = createProfileState();
+  const restoreDb = mockProfileQueries(state);
+
+  try {
+    const res = createRes();
+    await profileController.updateMyProfile({
+      user: { id: 1 },
+      body: {
+        bio: 'Fan',
+        avatar_url: '/uploads/avatars/1-abc.png',
+        banner_url: '/uploads/banners/1-def.jpg'
+      }
+    }, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(state.avatar_url, '/uploads/avatars/1-abc.png');
+    assert.equal(state.banner_url, '/uploads/banners/1-def.jpg');
+  } finally {
+    restoreDb();
+  }
+});
+
+test('updateMyProfile rechaza banners http y acepta https', async () => {
+  const state = createProfileState();
+  const restoreDb = mockProfileQueries(state);
+
+  try {
+    const invalid = createRes();
+    await profileController.updateMyProfile({
+      user: { id: 1 },
+      body: { banner_url: 'http://inseguro.example/banner.jpg' }
+    }, invalid);
+    assert.equal(invalid.statusCode, 400);
+
+    const valid = createRes();
+    await profileController.updateMyProfile({
+      user: { id: 1 },
+      body: { banner_url: 'https://cdn.example/banner.jpg' }
+    }, valid);
+    assert.equal(valid.statusCode, 200);
+    assert.equal(valid.body.profile.banner_url, 'https://cdn.example/banner.jpg');
+  } finally {
+    restoreDb();
+  }
+});
+
+test('uploadBanner valida la imagen y guarda el banner', async () => {
+  const state = createProfileState();
+  const restoreDb = mockProfileQueries(state);
+
+  try {
+    const invalid = createRes();
+    await profileController.uploadBanner({ user: { id: 1 }, body: { image: 'no-es-imagen' } }, invalid);
+    assert.equal(invalid.statusCode, 400);
+
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+    const dataUrl = `data:image/png;base64,${png.toString('base64')}`;
+    const res = createRes();
+    await profileController.uploadBanner({ user: { id: 1 }, body: { image: dataUrl } }, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.match(state.banner_url, /^\/uploads\/banners\/1-[0-9a-f]+\.png$/);
+    assert.equal(res.body.profile.banner_url, state.banner_url);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('deleteBanner limpia el banner y borra el archivo local', async () => {
+  const state = createProfileState({ banner_url: '/uploads/banners/1-abc.png' });
+  const { BANNER_DIR } = require('../config/storage');
+  fs.mkdirSync(BANNER_DIR, { recursive: true });
+  const bannerPath = path.join(BANNER_DIR, '1-abc.png');
+  fs.writeFileSync(bannerPath, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  const restoreDb = mockProfileQueries(state);
+
+  try {
+    const res = createRes();
+    await profileController.deleteBanner({ user: { id: 1 } }, res);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(state.banner_url, null);
+    assert.equal(res.body.profile.banner_url, null);
+    assert.equal(fs.existsSync(bannerPath), false);
   } finally {
     restoreDb();
   }

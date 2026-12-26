@@ -399,6 +399,7 @@ async function initDatabase() {
           user_id INT PRIMARY KEY,
           bio VARCHAR(160) NULL,
           avatar_url VARCHAR(500) NULL,
+          banner_url VARCHAR(500) NULL,
           accent_color CHAR(7) NOT NULL DEFAULT '#8e3a4b',
           favorite_anime_id INT NULL,
           is_public BOOLEAN NOT NULL DEFAULT FALSE,
@@ -414,11 +415,16 @@ async function initDatabase() {
       const [profileColumns] = await db.query(`
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_profiles'
-          AND COLUMN_NAME = 'ads_consent'
+          AND COLUMN_NAME IN ('ads_consent', 'banner_url')
       `);
-      if (profileColumns.length === 0) {
+      const profileColumnNames = profileColumns.map(c => c.COLUMN_NAME);
+      if (!profileColumnNames.includes('ads_consent')) {
         await db.query(`ALTER TABLE user_profiles ADD COLUMN ads_consent BOOLEAN NOT NULL DEFAULT FALSE`);
         logger.info('✅ Columna ads_consent agregada a user_profiles');
+      }
+      if (!profileColumnNames.includes('banner_url')) {
+        await db.query(`ALTER TABLE user_profiles ADD COLUMN banner_url VARCHAR(500) NULL`);
+        logger.info('✅ Columna banner_url agregada a user_profiles');
       }
       logger.info('✅ Tabla "user_profiles" verificada');
     }
