@@ -450,7 +450,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
         ) : (
           <>
             <section className="wa-section">
-              <h4><Search size={16} /> Buscar</h4>
               <form className="social-inline-form" onSubmit={activeTab === 'amigos' ? handleSearchUsers : handleSearchClubs}>
                 <input
                   type="text"
