@@ -1,16 +1,10 @@
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
+const db = require('../config/database');
 const logger = require('../utils/logger');
 const {
-  AVATAR_DIR,
-  BANNER_DIR,
-  CLUB_AVATAR_DIR,
-  CLUB_COVER_DIR,
   PUBLIC_UPLOAD_PATH,
   MAX_AVATAR_BYTES,
-  MAX_BANNER_BYTES,
-  ensureUploadDirs
+  MAX_BANNER_BYTES
 } = require('../config/storage');
 
 const DATA_URL_REGEX = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
@@ -20,6 +14,12 @@ const EXT_BY_MIME = {
   jpg: 'jpg',
   jpeg: 'jpg',
   webp: 'webp'
+};
+
+const MIME_BY_EXT = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  webp: 'image/webp'
 };
 
 // Verifica los bytes mágicos para no confiar solo en el MIME declarado.
@@ -64,31 +64,43 @@ function parseImageDataUrl(value, maxBytes = MAX_AVATAR_BYTES) {
   return { buffer, ext: declaredType };
 }
 
-function saveImage(directory, publicFolder, userId, buffer, ext) {
-  ensureUploadDirs();
-  const fileName = `${userId}-${crypto.randomBytes(8).toString('hex')}.${ext}`;
-  fs.writeFileSync(path.join(directory, fileName), buffer);
-  return `${PUBLIC_UPLOAD_PATH}/${publicFolder}/${fileName}`;
+// Guarda la imagen en la base de datos (tabla `media`) y devuelve su ruta
+// pública relativa (/uploads/<folder>/...).
+//
+// Se guarda en la base y no en disco porque el hosting del backend puede
+// tener filesystem efímero (p. ej. Render): así las imágenes sobreviven a
+// los deploys y reinicios. La ruta pública se mantiene igual y se sirve
+// desde `GET /uploads/:folder/:file` (ver app.js).
+async function saveImage(publicFolder, ownerId, buffer, ext) {
+  const fileName = `${ownerId}-${crypto.randomBytes(8).toString('hex')}.${ext}`;
+  const publicPath = `${PUBLIC_UPLOAD_PATH}/${publicFolder}/${fileName}`;
+
+  await db.query(
+    'INSERT INTO media (path, mime, bytes) VALUES (?, ?, ?)',
+    [publicPath, MIME_BY_EXT[ext] || 'application/octet-stream', buffer]
+  );
+
+  return publicPath;
 }
 
 // Guarda el avatar y devuelve su ruta pública relativa (/uploads/avatars/...).
 function saveAvatar(userId, buffer, ext) {
-  return saveImage(AVATAR_DIR, 'avatars', userId, buffer, ext);
+  return saveImage('avatars', userId, buffer, ext);
 }
 
 // Guarda el banner y devuelve su ruta pública relativa (/uploads/banners/...).
 function saveBanner(userId, buffer, ext) {
-  return saveImage(BANNER_DIR, 'banners', userId, buffer, ext);
+  return saveImage('banners', userId, buffer, ext);
 }
 
 // Guarda el avatar de un club (/uploads/club-avatars/...).
 function saveClubAvatar(clubId, buffer, ext) {
-  return saveImage(CLUB_AVATAR_DIR, 'club-avatars', clubId, buffer, ext);
+  return saveImage('club-avatars', clubId, buffer, ext);
 }
 
 // Guarda la portada de un club (/uploads/club-covers/...).
 function saveClubCover(clubId, buffer, ext) {
-  return saveImage(CLUB_COVER_DIR, 'club-covers', clubId, buffer, ext);
+  return saveImage('club-covers', clubId, buffer, ext);
 }
 
 function isLocalImageUrl(url, folder) {
@@ -111,39 +123,42 @@ function isLocalClubCoverUrl(url) {
   return isLocalImageUrl(url, 'club-covers');
 }
 
-function deleteLocalImageUrl(directory, folder, url) {
-  if (!isLocalImageUrl(url, folder)) return;
-  const fileName = path.basename(url);
-  // Defensa extra: el nombre generado nunca contiene separadores.
-  if (!/^[A-Za-z0-9_-]+\.(png|jpg|webp)$/.test(fileName)) return;
+// Borra una imagen local de la base. Ignora URLs externas y errores.
+const MEDIA_FILE_REGEX = /^[A-Za-z0-9_-]+\.(png|jpg|webp)$/;
 
-  try {
-    fs.unlinkSync(path.join(directory, fileName));
-  } catch (error) {
-    if (error.code !== 'ENOENT') {
-      logger.warn('⚠️ No se pudo borrar la imagen anterior:', error.message);
-    }
-  }
+function deleteMediaByPath(url) {
+  if (typeof url !== 'string' || !url.startsWith(`${PUBLIC_UPLOAD_PATH}/`)) return;
+  const fileName = url.slice(url.lastIndexOf('/') + 1);
+  // Defensa extra: el nombre generado nunca contiene separadores ni "..".
+  if (!MEDIA_FILE_REGEX.test(fileName)) return;
+  db.query('DELETE FROM media WHERE path = ?', [url]).catch((error) => {
+    logger.warn('⚠️ No se pudo borrar la imagen de la base:', error.message);
+  });
+}
+
+function deleteLocalImageUrl(url, folder) {
+  if (!isLocalImageUrl(url, folder)) return;
+  deleteMediaByPath(url);
 }
 
 // Borra un avatar local previo. Ignora URLs externas y errores.
 function deleteLocalAvatarUrl(url) {
-  deleteLocalImageUrl(AVATAR_DIR, 'avatars', url);
+  deleteLocalImageUrl(url, 'avatars');
 }
 
 // Borra un banner local previo. Ignora URLs externas y errores.
 function deleteLocalBannerUrl(url) {
-  deleteLocalImageUrl(BANNER_DIR, 'banners', url);
+  deleteLocalImageUrl(url, 'banners');
 }
 
 // Borra un avatar de club local previo. Ignora URLs externas y errores.
 function deleteLocalClubAvatarUrl(url) {
-  deleteLocalImageUrl(CLUB_AVATAR_DIR, 'club-avatars', url);
+  deleteLocalImageUrl(url, 'club-avatars');
 }
 
 // Borra una portada de club local previa. Ignora URLs externas y errores.
 function deleteLocalClubCoverUrl(url) {
-  deleteLocalImageUrl(CLUB_COVER_DIR, 'club-covers', url);
+  deleteLocalImageUrl(url, 'club-covers');
 }
 
 module.exports = {

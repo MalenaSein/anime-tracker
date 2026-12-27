@@ -66,6 +66,11 @@ function mockProfileQueries(state) {
     }
     if (sql.includes('FROM achievements ac')) return [[]];
     if (sql.includes('SELECT id, xp_reward FROM achievements')) return [[]];
+    if (sql.startsWith('INSERT INTO media')) return [{ insertId: 1 }];
+    if (sql.startsWith('DELETE FROM media')) {
+      if (Array.isArray(state.mediaDeletes)) state.mediaDeletes.push(params[0]);
+      return [{}];
+    }
     if (sql.startsWith('UPDATE user_profiles')) {
       if (/SET banner_url = NULL/.test(sql)) state.banner_url = null;
       else if (sql.includes('SET banner_url = ?')) state.banner_url = params[0];
@@ -383,22 +388,19 @@ test('uploadBanner valida la imagen y guarda el banner', async () => {
   }
 });
 
-test('deleteBanner limpia el banner y borra el archivo local', async () => {
-  const state = createProfileState({ banner_url: '/uploads/banners/1-abc.png' });
-  const { BANNER_DIR } = require('../config/storage');
-  fs.mkdirSync(BANNER_DIR, { recursive: true });
-  const bannerPath = path.join(BANNER_DIR, '1-abc.png');
-  fs.writeFileSync(bannerPath, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+test('deleteBanner limpia el banner y borra la imagen de la base', async () => {
+  const state = createProfileState({ banner_url: '/uploads/banners/1-abc.png', mediaDeletes: [] });
   const restoreDb = mockProfileQueries(state);
 
   try {
     const res = createRes();
     await profileController.deleteBanner({ user: { id: 1 } }, res);
+    await new Promise((resolve) => setImmediate(resolve));
 
     assert.equal(res.statusCode, 200);
     assert.equal(state.banner_url, null);
     assert.equal(res.body.profile.banner_url, null);
-    assert.equal(fs.existsSync(bannerPath), false);
+    assert.deepEqual(state.mediaDeletes, ['/uploads/banners/1-abc.png']);
   } finally {
     restoreDb();
   }

@@ -252,7 +252,7 @@ async function uploadProfileImage(req, res, { column, save, maxBytes }) {
   }
 
   const current = await fetchProfile(userId);
-  const nextUrl = save(userId, parsed.buffer, parsed.ext);
+  const nextUrl = await save(userId, parsed.buffer, parsed.ext);
   const previousUrl = current?.[column] ?? null;
 
   await db.query(

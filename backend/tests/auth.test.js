@@ -234,21 +234,21 @@ test('authMiddleware vincula cuenta legacy cuando el email está verificado', as
   }
 });
 
-test('deleteAccount borra los archivos locales de avatar y banner', async () => {
-  const { saveAvatar, saveBanner } = require('../utils/avatarStorage');
-  const { AVATAR_DIR, BANNER_DIR } = require('../config/storage');
-  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
-  const avatarUrl = saveAvatar(1, png, 'png');
-  const bannerUrl = saveBanner(1, png, 'png');
-  const avatarPath = path.join(AVATAR_DIR, path.basename(avatarUrl));
-  const bannerPath = path.join(BANNER_DIR, path.basename(bannerUrl));
+test('deleteAccount borra las imágenes locales de avatar y banner de la base', async () => {
+  const avatarUrl = '/uploads/avatars/1-abc.png';
+  const bannerUrl = '/uploads/banners/1-def.jpg';
+  const deleted = [];
 
-  const restoreDb = mockQuery(async (sql) => {
+  const restoreDb = mockQuery(async (sql, params) => {
     if (sql === 'SELECT * FROM usuarios WHERE id = ?') {
       return [[{ id: 1, username: 'ana', password: 'FIREBASE_AUTH', firebase_uid: 'uid-1' }]];
     }
     if (sql.includes('SELECT avatar_url, banner_url FROM user_profiles')) {
       return [[{ avatar_url: avatarUrl, banner_url: bannerUrl }]];
+    }
+    if (sql.startsWith('DELETE FROM media')) {
+      deleted.push(params[0]);
+      return [{}];
     }
     if (sql.startsWith('DELETE FROM usuarios')) return [{}];
     throw new Error(`Query no esperada: ${sql}`);
@@ -257,10 +257,10 @@ test('deleteAccount borra los archivos locales de avatar y banner', async () => 
   try {
     const res = createRes();
     await authController.deleteAccount({ user: { id: 1 }, body: {} }, res);
+    await new Promise((resolve) => setImmediate(resolve));
 
     assert.equal(res.statusCode, 200);
-    assert.equal(fs.existsSync(avatarPath), false);
-    assert.equal(fs.existsSync(bannerPath), false);
+    assert.deepEqual(deleted.sort(), [avatarUrl, bannerUrl].sort());
   } finally {
     restoreDb();
   }

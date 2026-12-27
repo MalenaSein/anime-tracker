@@ -474,7 +474,8 @@ function resolveClubImage(value, currentUrl, kind, clubId) {
       return { error: `Imagen inválida. Usá PNG, JPG o WebP de hasta ${megabytes} MB` };
     }
     const save = kind === 'cover' ? saveClubCover : saveClubAvatar;
-    return { url: save(clubId, parsed.buffer, parsed.ext), removed: currentUrl };
+    return save(clubId, parsed.buffer, parsed.ext)
+      .then((url) => ({ url, removed: currentUrl }));
   }
   if (isValidHttpsUrl(value)) {
     return { url: value.trim(), removed: currentUrl };
@@ -527,12 +528,12 @@ exports.createClub = async (req, res) => {
 
     // Imágenes opcionales (data URL base64 o URL https). Se resuelven después
     // del insert para poder nombrar los archivos con el id del club.
-    const avatarResult = resolveClubImage(req.body?.avatar_url, null, 'avatar', result.insertId);
+    const avatarResult = await resolveClubImage(req.body?.avatar_url, null, 'avatar', result.insertId);
     if (avatarResult.error) {
       await connection.rollback();
       return res.status(400).json({ error: avatarResult.error });
     }
-    const coverResult = resolveClubImage(req.body?.cover_url, null, 'cover', result.insertId);
+    const coverResult = await resolveClubImage(req.body?.cover_url, null, 'cover', result.insertId);
     if (coverResult.error) {
       await connection.rollback();
       return res.status(400).json({ error: coverResult.error });
@@ -612,11 +613,11 @@ exports.updateClub = async (req, res) => {
       isPrivate = body.is_private;
     }
 
-    const avatarResult = resolveClubImage(body.avatar_url, current.avatar_url, 'avatar', clubId);
+    const avatarResult = await resolveClubImage(body.avatar_url, current.avatar_url, 'avatar', clubId);
     if (avatarResult.error) {
       return res.status(400).json({ error: avatarResult.error });
     }
-    const coverResult = resolveClubImage(body.cover_url, current.cover_url, 'cover', clubId);
+    const coverResult = await resolveClubImage(body.cover_url, current.cover_url, 'cover', clubId);
     if (coverResult.error) {
       return res.status(400).json({ error: coverResult.error });
     }

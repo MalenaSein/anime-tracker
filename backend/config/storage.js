@@ -1,8 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 
-// Directorio de subidas. En Render conviene apuntar UPLOAD_DIR a un disco
-// persistente montado; si no, los archivos se pierden en cada redeploy.
+// Directorio de subidas LEGADO. Hoy las imágenes se guardan en la base de
+// datos (tabla `media`) y se sirven por `GET /uploads/:folder/:file`; este
+// directorio solo se usa como fallback para archivos viejos que sigan en disco
+// (por ejemplo en desarrollo local).
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
 const AVATAR_DIR = path.join(UPLOAD_DIR, 'avatars');
 const BANNER_DIR = path.join(UPLOAD_DIR, 'banners');

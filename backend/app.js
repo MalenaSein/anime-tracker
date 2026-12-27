@@ -31,6 +31,7 @@ const listRoutes = require('./routes/listRoutes');
 const { isPushConfigured } = require('./services/pushNotificationService');
 const { isSchedulerRunning } = require('./jobs/notificationScheduler');
 const { UPLOAD_DIR, PUBLIC_UPLOAD_PATH } = require('./config/storage');
+const db = require('./config/database');
 
 const app = express();
 
@@ -73,8 +74,34 @@ app.use(express.json({
   }
 }));
 
-// Archivos subidos (avatares). Cruzado con COEP para que el frontend pueda
-// mostrarlos desde otro origen.
+// Imágenes subidas (avatares, banners e imágenes de clubes). Se guardan en la
+// base de datos (tabla `media`) para sobrevivir a reinicios/deploys con
+// filesystem efímero (p. ej. Render), y se sirven desde acá. Si no están en la
+// base, cae al static de abajo (archivos viejos en disco, solo en local).
+const MEDIA_FOLDERS = ['avatars', 'banners', 'club-avatars', 'club-covers'];
+
+app.get(`${PUBLIC_UPLOAD_PATH}/:folder/:file`, async (req, res, next) => {
+  const { folder, file } = req.params;
+  if (!MEDIA_FOLDERS.includes(folder)) return next();
+
+  try {
+    const [rows] = await db.query(
+      'SELECT mime, bytes FROM media WHERE path = ? LIMIT 1',
+      [`${PUBLIC_UPLOAD_PATH}/${folder}/${file}`]
+    );
+    if (rows.length === 0) return next();
+
+    res.setHeader('Content-Type', rows[0].mime || 'application/octet-stream');
+    res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    return res.send(rows[0].bytes);
+  } catch (error) {
+    logger.error('❌ Error sirviendo imagen:', error.message);
+    return res.status(500).json({ error: 'No se pudo cargar la imagen' });
+  }
+});
+
+// Fallback: archivos subidos antes de guardar en la base (solo filesystem local).
 app.use(PUBLIC_UPLOAD_PATH, express.static(UPLOAD_DIR, {
   maxAge: '7d',
   setHeaders(res) {

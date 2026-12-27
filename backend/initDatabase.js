@@ -51,7 +51,7 @@ async function initDatabase() {
           'club_posts', 'club_messages', 'club_invitations', 'notification_settings',
           'schedule_notifications', 'ad_campaigns', 'ad_impressions',
           'direct_messages', 'watch_parties', 'watch_party_messages',
-          'anime_lists', 'anime_list_items'
+          'anime_lists', 'anime_list_items', 'media'
         )
     `);
 
@@ -988,6 +988,22 @@ async function initDatabase() {
       logger.info('✅ Tabla "anime_list_items" creada');
     } else {
       logger.info('✅ Tabla "anime_list_items" verificada');
+    }
+
+    if (!tableExists('media')) {
+      await db.query(`
+        CREATE TABLE media (
+          id BIGINT AUTO_INCREMENT PRIMARY KEY,
+          path VARCHAR(500) NOT NULL,
+          mime VARCHAR(100) NOT NULL,
+          bytes LONGBLOB NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY unique_media_path (path)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      logger.info('✅ Tabla "media" creada');
+    } else {
+      logger.info('✅ Tabla "media" verificada');
     }
 
     const [userCount] = await db.query('SELECT COUNT(*) as count FROM usuarios');
