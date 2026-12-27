@@ -325,9 +325,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
       <div className="page-content dashboard-content">
         <Navbar
           user={currentUser}
-          onLogout={onLogout}
           onOpenProfile={openProfile}
-          onOpenSettings={() => setShowSettings(true)}
           onOpenSocial={openSocial}
           onOpenClubs={() => openClubs()}
         />

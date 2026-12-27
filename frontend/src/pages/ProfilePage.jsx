@@ -50,10 +50,20 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated }) => {
   const accentColor = profile.accent_color || '#8e3a4b';
   const username = user.username || 'usuario';
 
-  const avatarUrl = data ? (profile.avatar_url || '') : (user.avatarUrl || '');
+  const avatarUrl = profile.avatar_url || user.avatarUrl || '';
   const bannerUrl = profile.banner_url || '';
   const showAvatar = Boolean(avatarUrl) && brokenAvatar !== avatarUrl;
   const showBanner = Boolean(bannerUrl) && brokenBanner !== bannerUrl;
+
+  // Si cambia la URL de la imagen, damos otra oportunidad de carga: evitamos
+  // que un error transitorio deje la foto/banner ocultos para siempre.
+  useEffect(() => {
+    setBrokenAvatar('');
+  }, [avatarUrl]);
+
+  useEffect(() => {
+    setBrokenBanner('');
+  }, [bannerUrl]);
 
   const totalXp = progress.totalXp || 0;
   const level = progress.level || 1;
