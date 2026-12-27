@@ -93,6 +93,10 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
   useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
 
   useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
     const handleClickOutside = (event) => {
       if (menuOpenFriendId && !event.target.closest('.wa-friend-actions')) {
         setMenuOpenFriendId(null);

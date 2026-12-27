@@ -42,30 +42,6 @@ const Navbar = ({ user, onLogout, onOpenProfile, onOpenSettings, onOpenSocial, o
       </div>
 
       <div className="navbar-actions">
-        {onOpenSocial && (
-          <button
-            type="button"
-            className="navbar-icon-btn"
-            aria-label="Amigos"
-            title="Amigos"
-            onClick={onOpenSocial}
-          >
-            <Users size={18} />
-          </button>
-        )}
-
-        {onOpenClubs && (
-          <button
-            type="button"
-            className="navbar-icon-btn"
-            aria-label="Clubes"
-            title="Clubes"
-            onClick={onOpenClubs}
-          >
-            <MessageSquare size={18} />
-          </button>
-        )}
-
         <NotificationBell onOpenSocial={onOpenSocial} onOpenClubs={onOpenClubs} />
 
         <ThemeToggle />
