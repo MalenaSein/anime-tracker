@@ -1363,24 +1363,48 @@ button, a {
   }
 
   .tabs {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 0.15rem;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
     margin-bottom: 0.85rem;
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+    border-bottom: none;
+    overflow: visible;
   }
 
-  .tabs::-webkit-scrollbar {
-    display: none;
+  .tabs .nav-tab {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.35rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 0.66rem;
+    letter-spacing: 0.02em;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    margin-bottom: 0;
   }
 
-  .nav-tab {
-    padding: 0.55rem 0.65rem;
-    font-size: 0.68rem;
-    letter-spacing: 0.03em;
+  .tabs .nav-tab:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .tabs .nav-tab.nav-tab-active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
+  }
+
+  .tabs .nav-tab.nav-tab-active:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+    color: var(--on-primary);
   }
 
   .nav-tab-calendar {
@@ -1543,6 +1567,12 @@ button, a {
   .dashboard-actions .btn svg {
     width: 14px;
     height: 14px;
+  }
+
+  .tabs .nav-tab {
+    padding: 0.5rem 0.25rem;
+    font-size: 0.6rem;
+    letter-spacing: 0;
   }
 
 }
