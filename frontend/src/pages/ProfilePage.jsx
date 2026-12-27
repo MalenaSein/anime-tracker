@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Camera, CheckCircle2, Flame, Image as ImageIcon, Loader2, LogOut, Pencil,
+  ArrowLeft, Camera, CheckCircle2, Flame, Image as ImageIcon, Loader2, LogOut, Pencil,
   PlayCircle, Settings, Star, TrendingUp, Trophy, User, Zap
 } from 'lucide-react';
 import { profileAPI } from '../services/api';
 import ProfileEditModal from '../components/ProfileEditModal';
 import ProfileImageEditor from '../components/ProfileImageEditor';
 
-const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated }) => {
+const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack }) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -105,7 +105,20 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated }) => {
   return (
     <div className="profile-page" style={{ '--profile-accent': accentColor }}>
       <div className="profile-topbar">
-        <h2 className="profile-page-title">Perfil</h2>
+        <div className="profile-topbar-lead">
+          {onBack && (
+            <button
+              type="button"
+              className="icon-btn profile-action-btn hide-below-768"
+              onClick={onBack}
+              aria-label="Volver"
+              title="Volver al listado de animes"
+            >
+              <ArrowLeft size={19} />
+            </button>
+          )}
+          <h2 className="profile-page-title">Perfil</h2>
+        </div>
         <div className="profile-topbar-actions">
           <button
             type="button"

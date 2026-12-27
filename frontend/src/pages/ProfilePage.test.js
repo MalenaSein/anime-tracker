@@ -304,6 +304,47 @@ test('ProfilePage: permite encuadrar la imagen antes de subir la foto de perfil'
   }
 });
 
+test('ProfilePage muestra el botón Volver en escritorio y llama a onBack', async () => {
+  profileAPI.getMe.mockResolvedValue(baseData());
+  const onBack = jest.fn();
+
+  mount(
+    <ProfilePage
+      user={{ username: 'ana', email: 'ana@example.com', avatarUrl: null }}
+      onOpenSettings={jest.fn()}
+      onLogout={jest.fn()}
+      onProfileUpdated={jest.fn()}
+      onBack={onBack}
+    />
+  );
+  await flush();
+
+  const backButton = container.querySelector('[aria-label="Volver"]');
+  expect(backButton).not.toBeNull();
+  expect(backButton.classList.contains('hide-below-768')).toBe(true);
+
+  act(() => {
+    backButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(onBack).toHaveBeenCalledTimes(1);
+});
+
+test('ProfilePage no muestra el botón Volver si no se pasa onBack', async () => {
+  profileAPI.getMe.mockResolvedValue(baseData());
+
+  mount(
+    <ProfilePage
+      user={{ username: 'ana', email: 'ana@example.com', avatarUrl: null }}
+      onOpenSettings={jest.fn()}
+      onLogout={jest.fn()}
+      onProfileUpdated={jest.fn()}
+    />
+  );
+  await flush();
+
+  expect(container.querySelector('[aria-label="Volver"]')).toBeNull();
+});
+
 test('ProfilePage: el lápiz abre la edición y guarda la biografía', async () => {
   profileAPI.getMe.mockResolvedValue(baseData());
   profileAPI.updateMe.mockResolvedValue(baseData({

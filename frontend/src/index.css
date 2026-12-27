@@ -158,6 +158,12 @@ code {
   }
 }
 
+@media (max-width: 767px) {
+  .hide-below-768 {
+    display: none !important;
+  }
+}
+
 @media screen and (max-width: 640px) {
   input[type="text"],
   input[type="email"],
@@ -5045,6 +5051,13 @@ button, a {
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 0.85rem;
+}
+
+.profile-topbar-lead {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .profile-page-title {

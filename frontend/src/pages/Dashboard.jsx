@@ -414,6 +414,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
             onOpenSettings={() => setShowSettings(true)}
             onLogout={onLogout}
             onProfileUpdated={handleUserUpdated}
+            onBack={() => setShowProfile(false)}
           />
         ) : showFriends ? (
           <FriendsPage
