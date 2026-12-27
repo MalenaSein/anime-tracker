@@ -187,7 +187,7 @@ exports.searchAnimes = async (req, res) => {
 exports.createAnime = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { nombre, tipo, capitulos_vistos, estado, generos, nota: notaRaw } = req.body;
+    const { nombre, tipo, capitulos_vistos, estado, calificacion, generos, nota: notaRaw } = req.body;
 
     if (!isNonEmptyString(nombre)) {
       return res.status(400).json({ error: 'El nombre del anime es obligatorio' });
@@ -217,6 +217,12 @@ exports.createAnime = async (req, res) => {
       return res.status(400).json({ error: `Estado inválido. Valores permitidos: ${ESTADOS_ANIME.join(', ')}` });
     }
 
+    const normalizedCalificacion = calificacion === '' ? null : calificacion;
+    if (!isValidRating(normalizedCalificacion)) {
+      return res.status(400).json({ error: 'La calificación debe ser un entero entre 0 y 5' });
+    }
+    const calificacionValue = normalizedCalificacion === undefined ? null : normalizedCalificacion;
+
     const tipoValido = isNonEmptyString(tipo) ? tipo.trim() : 'Desconocido';
     const nombreAnime = nombre.trim();
 
@@ -239,8 +245,8 @@ exports.createAnime = async (req, res) => {
     const generosValue = meta.generos || null;
 
     const [result] = await db.query(
-      'INSERT INTO animes (user_id, nombre, imagen_url, tipo, capitulos_vistos, estado, generos, nota) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [userId, nombreAnime, imagen_url, tipoValido, caps, estadoValido, generosValue, nota]
+      'INSERT INTO animes (user_id, nombre, imagen_url, tipo, capitulos_vistos, estado, calificacion, generos, nota) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [userId, nombreAnime, imagen_url, tipoValido, caps, estadoValido, calificacionValue, generosValue, nota]
     );
 
     const [newAnime] = await db.query(

@@ -278,7 +278,7 @@ app.use((err, req, res, next) => {
   }
 
   if (err.type === 'entity.too.large') {
-    return res.status(413).json({ error: 'El cuerpo de la petición es demasiado grande (máximo 2 MB)' });
+    return res.status(413).json({ error: 'El cuerpo de la petición es demasiado grande (máximo 4 MB)' });
   }
 
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {

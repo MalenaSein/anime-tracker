@@ -74,7 +74,67 @@ test('createAnime usa la portada incluida', async () => {
 
     assert.equal(res.statusCode, 201);
     assert.equal(insertParams[2], BUNDLED_COVER);
+    // Orden de columnas: (user_id, nombre, imagen_url, tipo, capitulos, estado,
+    // calificacion, generos, nota). Sin rating => calificacion null.
     assert.equal(insertParams[6], null);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('createAnime guarda la calificación enviada', async () => {
+  let insertParams;
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('LOWER(TRIM(nombre))')) {
+      return [[]];
+    }
+    if (sql.startsWith('INSERT INTO animes')) {
+      insertParams = params;
+      return [{ insertId: 12 }];
+    }
+    if (sql.includes('SELECT * FROM animes WHERE id = ?')) {
+      return [[{ id: 12, nombre: 'Con Rating', calificacion: 4 }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await animeController.createAnime(
+      { user: { id: 1 }, body: { nombre: 'Con Rating', calificacion: 4 } },
+      res
+    );
+
+    assert.equal(res.statusCode, 201);
+    assert.equal(insertParams[6], 4);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('createAnime rechaza una calificación fuera de rango', async () => {
+  let inserted = false;
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('LOWER(TRIM(nombre))')) {
+      return [[]];
+    }
+    if (sql.startsWith('INSERT INTO animes')) {
+      inserted = true;
+      return [{ insertId: 13 }];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await animeController.createAnime(
+      { user: { id: 1 }, body: { nombre: 'Rating Invalido', calificacion: 9 } },
+      res
+    );
+
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body.error, /calificación/);
+    assert.equal(inserted, false);
   } finally {
     restoreDb();
   }

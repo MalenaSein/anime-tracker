@@ -98,6 +98,28 @@ test('AnimeListsModal crea una lista nueva', async () => {
   expect(container.textContent).toContain('Maratón');
 });
 
+test('AnimeListsModal no se rompe si la lista creada no trae animes', async () => {
+  listAPI.create.mockResolvedValue({ id: 3, nombre: 'Sin items' });
+  mount(<AnimeListsModal show animes={[]} onClose={jest.fn()} />);
+  await flush();
+
+  const input = container.querySelector('input[aria-label="Nombre de la nueva lista"]');
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  await act(async () => {
+    setter.call(input, 'Sin items');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  const form = input.closest('form');
+  await act(async () => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  await flush();
+
+  expect(container.textContent).toContain('Sin items');
+  expect(container.textContent).toContain('Esta lista está vacía.');
+});
+
 test('AnimeListsModal no renderiza nada si show es false', () => {
   mount(<AnimeListsModal show={false} animes={[]} onClose={jest.fn()} />);
   expect(container.textContent).toBe('');

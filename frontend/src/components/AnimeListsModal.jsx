@@ -76,10 +76,11 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
     setBusy(true);
     try {
       const created = await listAPI.create(nombre);
-      setLists((previous) => [...previous, { ...created, animes: undefined }]);
+      const normalized = { ...created, animes: Array.isArray(created?.animes) ? created.animes : [] };
+      setLists((previous) => [...previous, { ...normalized, animes: undefined }]);
       setNewName('');
-      setSelected(created);
-      setRenameValue(created.nombre);
+      setSelected(normalized);
+      setRenameValue(normalized.nombre);
     } catch (err) {
       setError(err.message || 'No se pudo crear la lista');
     } finally {
@@ -288,11 +289,11 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
                     </button>
                   </form>
 
-                  {selected.animes.length === 0 ? (
+                  {(selected.animes || []).length === 0 ? (
                     <p className="anime-details-empty">Esta lista está vacía.</p>
                   ) : (
                     <ul className="anime-lists-items">
-                      {selected.animes.map((anime) => (
+                      {(selected.animes || []).map((anime) => (
                         <li key={anime.id} className="anime-lists-item">
                           <AnimeCover
                             src={anime.imagen_url}

@@ -160,6 +160,39 @@ test('getClubMessages devuelve los mensajes en orden cronológico', async () => 
   }
 });
 
+test('getClubMessages expone nextCursor con el id más viejo de la página', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM clubs c') && sql.includes('LEFT JOIN club_members')) {
+      return [[accessRow()]];
+    }
+    if (sql.includes('FROM club_messages m')) {
+      // ORDER BY id DESC con limit+1 filas: id 6 (más nuevo) hasta id 4.
+      return [[
+        { id: 6, club_id: 5, user_id: 3, content: 'Tercero', created_at: '2026-12-25T10:02:00.000Z', username: 'caro', avatar_url: null },
+        { id: 5, club_id: 5, user_id: 1, content: 'Segundo', created_at: '2026-12-25T10:01:00.000Z', username: 'ana', avatar_url: null },
+        { id: 4, club_id: 5, user_id: 1, content: 'Primero', created_at: '2026-12-25T10:00:00.000Z', username: 'ana', avatar_url: null }
+      ]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.getClubMessages(
+      { user: { id: 1 }, params: { id: '5' }, query: { limit: '2' } },
+      res
+    );
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.hasMore, true);
+    // La página (desc por id) es [6, 5]; el cursor debe apuntar al más viejo (5),
+    // no al más nuevo, para no repetir la misma página al paginar.
+    assert.equal(res.body.nextCursor, 5);
+    assert.deepEqual(res.body.messages.map((m) => m.id), [5, 6]);
+  } finally {
+    restoreDb();
+  }
+});
+
 test('createClubMessage valida longitud e inserta el mensaje del miembro', async () => {
   let inserted;
   const restoreDb = mockQuery(async (sql, params) => {

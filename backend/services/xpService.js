@@ -148,6 +148,7 @@ async function touchStreak(userId) {
 
 // Recalcula los contadores derivados de la lista de animes del usuario.
 async function refreshDerivedStats(userId) {
+  await ensureUserStats(userId);
   await db.query(
     `UPDATE user_stats us
      SET episodes_watched = COALESCE((SELECT SUM(capitulos_vistos) FROM animes WHERE user_id = ?), 0),

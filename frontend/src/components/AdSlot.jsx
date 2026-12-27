@@ -21,7 +21,7 @@ const AdSlot = ({ slot = 'default', entitlements }) => {
 
   useEffect(() => {
     if (!adsEnabled) return undefined;
-    let cancelled = true;
+    let cancelled = false;
     setDismissedConsent(false);
     (async () => {
       try {

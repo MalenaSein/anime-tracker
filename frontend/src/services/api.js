@@ -72,17 +72,34 @@ export const apiFetch = async (path, options = {}, retried = false) => {
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const externalSignal = options.signal;
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort);
+    }
+  }
   let response;
 
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...options,
       headers,
-      signal: options.signal || controller.signal
+      signal: controller.signal
     });
   } catch (error) {
     if (error.name === 'AbortError') {
+      if (!timedOut) {
+        // Cancelado por el caller (no por el timeout): propagar tal cual.
+        throw error;
+      }
       const timeoutError = new Error('El servidor tardó demasiado en responder. Intentá de nuevo.');
       timeoutError.code = 'TIMEOUT';
       throw timeoutError;
@@ -92,6 +109,7 @@ export const apiFetch = async (path, options = {}, retried = false) => {
     throw networkError;
   } finally {
     clearTimeout(timeoutId);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
   }
 
   if (response.status === 401) {

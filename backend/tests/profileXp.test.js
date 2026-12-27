@@ -277,11 +277,15 @@ test('getPublicProfile distingue perfil privado (403) de inexistente (404)', asy
   }
 });
 
-test('refreshDerivedStats recalcula episodios y completados del usuario', async () => {
-  let receivedParams;
+test('refreshDerivedStats inicializa la fila y recalcula episodios y completados', async () => {
+  const calls = [];
   const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.startsWith('INSERT IGNORE INTO user_stats')) {
+      calls.push({ sql: 'insert' });
+      return [{}];
+    }
     if (sql.includes('UPDATE user_stats us')) {
-      receivedParams = params;
+      calls.push({ sql: 'update', params });
       return [{}];
     }
     throw new Error(`Query no esperada: ${sql}`);
@@ -289,7 +293,8 @@ test('refreshDerivedStats recalcula episodios y completados del usuario', async 
 
   try {
     await xpService.refreshDerivedStats(7);
-    assert.deepEqual(receivedParams, [7, 7, 7]);
+    assert.deepEqual(calls.map((call) => call.sql), ['insert', 'update']);
+    assert.deepEqual(calls[1].params, [7, 7, 7]);
   } finally {
     restoreDb();
   }

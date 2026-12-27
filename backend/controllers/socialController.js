@@ -198,8 +198,11 @@ exports.searchUsers = async (req, res) => {
   try {
     const userId = req.user.id;
     const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-    if (query.length < 2 || query.length > 50) {
+    if (query.length < 2) {
       return res.status(400).json({ error: 'Ingresá al menos 2 caracteres para buscar usuarios' });
+    }
+    if (query.length > 50) {
+      return res.status(400).json({ error: 'El término de búsqueda no puede superar los 50 caracteres' });
     }
 
     const [rows] = await db.query(
@@ -1112,11 +1115,12 @@ exports.getClubMessages = async (req, res) => {
 
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
+    const nextCursor = hasMore ? page[page.length - 1].id : null;
 
     res.json({
       messages: page.reverse().map((row) => mapClubContent(row, req.user.id, access)),
       hasMore,
-      nextCursor: hasMore ? page[page.length - 1].id : null
+      nextCursor
     });
   } catch (error) {
     logger.error('❌ Error obteniendo chat del club:', error);
