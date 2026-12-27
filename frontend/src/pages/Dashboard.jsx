@@ -353,14 +353,14 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         <AdSlot slot="dashboard-top" entitlements={entitlements} />
 
         {/* Tabs */}
-        {(isListTab || showSearch || showStatistics) && (
+        {(isListTab || showSearch || showStatistics || ((showSchedule || showFriends) && !isMobile)) && (
           <div className={`tabs ${showSearch ? 'tabs-search' : ''} ${showStatistics ? 'tabs-statistics' : ''}`}>
             {tabs.map(tab => {
               const isActive = activeTab === tab.id && isListTab;
               return (
                 <button
                   key={tab.id}
-                  onClick={() => { setActiveTab(tab.id); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setShowSearch(false); }}
+                  onClick={() => { setActiveTab(tab.id); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setShowSearch(false); setShowFriends(false); closeClubsQuery(); }}
                   className={`nav-tab ${isActive ? 'nav-tab-active' : ''}`}
                 >
                   {tab.label} ({animes.filter(a => a.estado === tab.id).length})
@@ -369,25 +369,43 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
             })}
 
             <button
-              onClick={() => { setShowSearch(true); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setActiveTab(''); }}
+              onClick={() => { setShowSearch(true); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setActiveTab(''); setShowFriends(false); closeClubsQuery(); }}
               className={`nav-tab ${showSearch ? 'nav-tab-active' : ''}`}
             >
               Buscar
             </button>
 
             <button
-              onClick={() => { setShowStatistics(true); setShowSchedule(false); setShowClubs(false); setShowSearch(false); }}
+              onClick={() => { setShowStatistics(true); setShowSchedule(false); setShowClubs(false); setShowSearch(false); setShowFriends(false); closeClubsQuery(); }}
               className={`nav-tab ${showStatistics && !showSchedule ? 'nav-tab-active' : ''}`}
             >
               Estadísticas
             </button>
 
             <button
-              onClick={() => { setShowSchedule(true); setShowStatistics(false); setShowClubs(false); setShowSearch(false); setActiveTab(''); }}
+              onClick={() => { setShowSchedule(true); setShowStatistics(false); setShowClubs(false); setShowSearch(false); setActiveTab(''); setShowFriends(false); closeClubsQuery(); }}
               className={`nav-tab nav-tab-calendar ${showSchedule ? 'nav-tab-active' : ''}`}
             >
               Calendario
             </button>
+
+            {!isMobile && (
+              <>
+                <button
+                  onClick={() => { openFriends(); closeClubsQuery(); }}
+                  className={`nav-tab ${showFriends && friendsTab === 'amigos' ? 'nav-tab-active' : ''}`}
+                >
+                  Amigos
+                </button>
+
+                <button
+                  onClick={() => openClubs()}
+                  className={`nav-tab ${showFriends && friendsTab === 'clubes' ? 'nav-tab-active' : ''}`}
+                >
+                  Clubes
+                </button>
+              </>
+            )}
           </div>
         )}
 

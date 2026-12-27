@@ -6032,17 +6032,13 @@ button, a {
    AJUSTES MOBILE — ANIMES Y SOCIAL
    ========================================== */
 
-.tabs.tabs-search,
-.tabs.tabs-statistics {
-  display: none;
+@media (min-width: 641px) {
+  .friends-page .friends-head {
+    display: none;
+  }
 }
 
 @media (max-width: 640px) {
-  .tabs.tabs-search,
-  .tabs.tabs-statistics {
-    display: flex;
-  }
-
   .tabs .nav-tab-calendar {
     display: none;
   }
