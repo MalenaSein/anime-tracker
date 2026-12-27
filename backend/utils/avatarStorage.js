@@ -118,14 +118,6 @@ function isLocalBannerUrl(url) {
   return isLocalImageUrl(url, 'banners');
 }
 
-function isLocalClubAvatarUrl(url) {
-  return isLocalImageUrl(url, 'club-avatars');
-}
-
-function isLocalClubCoverUrl(url) {
-  return isLocalImageUrl(url, 'club-covers');
-}
-
 // Borra una imagen local de la base. Ignora URLs externas y errores.
 const MEDIA_FILE_REGEX = /^[A-Za-z0-9_-]+\.(png|jpg|webp)$/;
 
@@ -172,13 +164,10 @@ module.exports = {
   saveClubCover,
   isLocalAvatarUrl,
   isLocalBannerUrl,
-  isLocalClubAvatarUrl,
-  isLocalClubCoverUrl,
   deleteLocalAvatarUrl,
   deleteLocalBannerUrl,
   deleteLocalClubAvatarUrl,
   deleteLocalClubCoverUrl,
-  sniffImageType,
   MAX_AVATAR_BYTES,
   MAX_BANNER_BYTES
 };

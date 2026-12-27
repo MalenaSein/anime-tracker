@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Loader2, Image as ImageIcon, Upload, Lock, Trash2 } from 'lucide-react';
 import { clubAPI } from '../services/api';
+import useModal from '../hooks/useModal';
 
 const MAX_AVATAR_BYTES = 1024 * 1024;
 const MAX_COVER_BYTES = 2 * 1024 * 1024;
@@ -18,6 +19,7 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
   const [isPrivate, setIsPrivate] = useState(Boolean(club.is_private));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const containerRef = useModal(onClose);
 
   const [avatarData, setAvatarData] = useState(null);
   const [avatarUrlInput, setAvatarUrlInput] = useState('');
@@ -95,7 +97,7 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
   };
 
   return (
-    <div className="wa-club-edit-modal" role="dialog" aria-modal="true" aria-label={`Editar ${club.name}`}>
+    <div className="wa-club-edit-modal" ref={containerRef} role="dialog" aria-modal="true" aria-label={`Editar ${club.name}`}>
       <div className="wa-club-edit-header">
         <button type="button" className="wa-action-btn" onClick={onClose} aria-label="Cerrar">
           <X size={18} />
@@ -104,7 +106,7 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
       </div>
 
       <form className="wa-club-edit-body" onSubmit={handleSubmit}>
-        {error && <div className="anime-details-error">{error}</div>}
+        {error && <div className="anime-details-error" role="alert">{error}</div>}
 
         <div className="wa-club-edit-cover">
           {coverPreview ? (

@@ -175,6 +175,7 @@ const MusicPlayer = () => {
               onClick={() => setMinimized(m => !m)}
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', padding: '0.15rem', display: 'flex' }}
               title={minimized ? 'Expandir' : 'Minimizar'}
+              aria-label={minimized ? 'Expandir reproductor' : 'Minimizar reproductor'}
             >
               {minimized ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
@@ -182,6 +183,7 @@ const MusicPlayer = () => {
               onClick={() => setOpen(false)}
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', padding: '0.15rem', display: 'flex' }}
               title="Cerrar"
+              aria-label="Cerrar reproductor"
             >
               <X size={16} />
             </button>

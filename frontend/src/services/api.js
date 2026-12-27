@@ -147,18 +147,6 @@ const jsonRequest = async (path, options = {}) => {
 // API DE AUTENTICACIÓN
 // ============================================
 export const authAPI = {
-  register: (userData) => jsonRequest('/auth/register', {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify(userData)
-  }),
-
-  login: (credentials) => jsonRequest('/auth/login', {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify(credentials)
-  }),
-
   me: () => jsonRequest('/auth/me'),
 
   changeUsername: (newUsername) => jsonRequest('/auth/username', {
@@ -289,8 +277,6 @@ export const profileAPI = {
 // ============================================
 export const adsAPI = {
   getForSlot: (slot) => jsonRequest(`/ads/${encodeURIComponent(slot)}`),
-
-  getConsent: () => jsonRequest('/ads/consent'),
 
   setConsent: (consent) => jsonRequest('/ads/consent', {
     method: 'PUT',

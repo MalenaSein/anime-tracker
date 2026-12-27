@@ -44,13 +44,3 @@ exports.setConsent = async (req, res) => {
     return sendDbErrorOr500(res, error);
   }
 };
-
-exports.getConsent = async (req, res) => {
-  try {
-    const adsConsent = await adsService.hasAdsConsent(req.user.id);
-    res.json({ adsConsent });
-  } catch (error) {
-    logger.error('❌ Error consultando el consentimiento de publicidad:', error);
-    return sendDbErrorOr500(res, error);
-  }
-};

@@ -109,16 +109,6 @@ async function obtenerDatosAnime(nombreAnime) {
 }
 
 /**
- * Busca un anime y retorna la URL de su portada.
- * @param {string} nombreAnime - Nombre del anime a buscar
- * @returns {Promise<string|null>} - URL de la imagen o null si no se encuentra
- */
-async function obtenerImagenAnime(nombreAnime) {
-  const data = await obtenerDatosAnime(nombreAnime);
-  return data?.imagen_url || null;
-}
-
-/**
  * Imagen por defecto si no se encuentra ninguna
  */
 function obtenerImagenPorDefecto() {
@@ -273,7 +263,6 @@ async function buscarAnimes(term, limit = 12) {
 
 module.exports = {
   obtenerDatosAnime,
-  obtenerImagenAnime,
   obtenerImagenPorDefecto,
   buscarAnimes
 };

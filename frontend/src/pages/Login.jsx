@@ -75,8 +75,9 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
           {error && <div className="form-error" role="alert">{error}</div>}
 
           <div className="field">
-            <label className="field-label">Email</label>
+            <label htmlFor="login-email" className="field-label">Email</label>
             <input
+              id="login-email"
               type="email"
               className="input-field"
               value={formData.email}
@@ -88,9 +89,10 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
           </div>
 
           <div className="field">
-            <label className="field-label">Contraseña</label>
+            <label htmlFor="login-password" className="field-label">Contraseña</label>
             <div className="input-wrapper">
               <input
+                id="login-password"
                 type={showPassword ? 'text' : 'password'}
                 className="input-field input-with-icon"
                 value={formData.password}

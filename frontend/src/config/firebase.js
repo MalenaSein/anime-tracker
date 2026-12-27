@@ -23,5 +23,3 @@ export const googleProvider = new GoogleAuthProvider();
 
 // Configurar idioma español en los popups de Google
 auth.languageCode = 'es';
-
-export default app;

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Image as ImageIcon, Loader2, Save, User, X } from 'lucide-react';
 import { animeAPI, authAPI, profileAPI } from '../services/api';
+import useModal from '../hooks/useModal';
 
 const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpdated }) => {
   const profile = data?.profile || {};
@@ -15,6 +16,7 @@ const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpd
   const [loadingAnimes, setLoadingAnimes] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const containerRef = useModal(onClose);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,6 +88,7 @@ const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpd
     <div className="profile-modal-overlay" onClick={onClose}>
       <div
         className="profile-sheet profile-edit-sheet"
+        ref={containerRef}
         role="dialog"
         aria-modal="true"
         aria-label="Editar perfil"

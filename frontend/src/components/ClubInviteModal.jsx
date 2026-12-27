@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, UserPlus, Loader2, User, Send } from 'lucide-react';
 import { clubAPI } from '../services/api';
+import useModal from '../hooks/useModal';
 
 const Avatar = ({ url, alt, size = 36 }) => (
   <span className="wa-avatar" style={{ width: size, height: size }}>
@@ -19,6 +20,7 @@ const ClubInviteModal = ({ club, onClose }) => {
   const [message, setMessage] = useState('');
   const [invites, setInvites] = useState([]);
   const [loadingInvites, setLoadingInvites] = useState(true);
+  const containerRef = useModal(onClose);
 
   const loadInvites = async () => {
     setLoadingInvites(true);
@@ -34,11 +36,6 @@ const ClubInviteModal = ({ club, onClose }) => {
 
   useEffect(() => {
     loadInvites();
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [club.id]);
 
@@ -65,7 +62,7 @@ const ClubInviteModal = ({ club, onClose }) => {
   };
 
   return (
-    <div className="wa-club-invite-modal" role="dialog" aria-modal="true" aria-label={`Invitar a ${club.name}`}>
+    <div className="wa-club-invite-modal" ref={containerRef} role="dialog" aria-modal="true" aria-label={`Invitar a ${club.name}`}>
       <div className="wa-club-invite-header">
         <button type="button" className="wa-action-btn" onClick={onClose} aria-label="Cerrar">
           <X size={18} />
@@ -77,8 +74,8 @@ const ClubInviteModal = ({ club, onClose }) => {
       </div>
 
       <div className="wa-club-invite-body">
-        {error && <div className="anime-details-error">{error}</div>}
-        {message && <div className="anime-details-message">{message}</div>}
+        {error && <div className="anime-details-error" role="alert">{error}</div>}
+        {message && <div className="anime-details-message" role="status">{message}</div>}
 
         <form className="social-inline-form" onSubmit={handleSubmit}>
           <input

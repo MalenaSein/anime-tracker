@@ -36,11 +36,7 @@ window.addEventListener('sw:apply-update', () => {
 });
 
 serviceWorkerRegistration.register({
-  onSuccess: () => {
-    console.log('✅ PWA lista (shell offline disponible)');
-  },
   onUpdate: (registration) => {
-    console.log('🔄 Nueva versión disponible');
     waitingRegistration = registration;
     window.dispatchEvent(new CustomEvent('sw:update-available'));
   }

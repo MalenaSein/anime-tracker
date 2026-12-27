@@ -30,14 +30,12 @@ jest.mock('../components/Statistics', () => () => null);
 jest.mock('../components/ScheduleCalendar', () => () => null);
 jest.mock('../components/MusicPlayer', () => () => null);
 jest.mock('../components/MobileNav', () => () => null);
-jest.mock('../components/SocialModal', () => () => null);
 jest.mock('../components/SearchAnime', () => () => null);
 jest.mock('../components/AnimeListsModal', () => () => null);
 jest.mock('../components/AdSlot', () => () => null);
 jest.mock('./ProfilePage', () => () => null);
 jest.mock('./SettingsPage', () => () => null);
 jest.mock('./FriendsPage', () => () => null);
-jest.mock('./ClubsPage', () => () => null);
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 

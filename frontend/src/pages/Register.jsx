@@ -81,6 +81,7 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
   const passwordField = (field, value, show, toggleShow, placeholder, autoComplete) => (
     <div className="input-wrapper">
       <input
+        id={`register-${field}`}
         type={show ? 'text' : 'password'}
         className="input-field input-with-icon"
         value={value}
@@ -115,8 +116,9 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
           {error && <div className="form-error" role="alert">{error}</div>}
 
           <div className="field">
-            <label className="field-label">Nombre de usuario</label>
+            <label htmlFor="register-username" className="field-label">Nombre de usuario</label>
             <input
+              id="register-username"
               type="text"
               className="input-field"
               value={formData.username}
@@ -128,8 +130,9 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
           </div>
 
           <div className="field">
-            <label className="field-label">Email</label>
+            <label htmlFor="register-email" className="field-label">Email</label>
             <input
+              id="register-email"
               type="email"
               className="input-field"
               value={formData.email}
@@ -141,13 +144,13 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
           </div>
 
           <div className="field">
-            <label className="field-label">Contraseña</label>
+            <label htmlFor="register-password" className="field-label">Contraseña</label>
             {passwordField('password', formData.password, showPassword,
               () => setShowPassword(!showPassword), '••••••••', 'new-password')}
           </div>
 
           <div className="field">
-            <label className="field-label">Confirmar contraseña</label>
+            <label htmlFor="register-confirmPassword" className="field-label">Confirmar contraseña</label>
             {passwordField('confirmPassword', formData.confirmPassword, showConfirmPassword,
               () => setShowConfirmPassword(!showConfirmPassword), '••••••••', 'new-password')}
           </div>

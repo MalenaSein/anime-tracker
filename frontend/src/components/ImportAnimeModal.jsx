@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Upload, X, FileJson } from 'lucide-react';
 import { parseList } from '../utils/importParser';
+import useModal from '../hooks/useModal';
 
 const ImportAnimeModal = ({ show, onClose, onImport }) => {
   const [text, setText] = useState('');
@@ -9,8 +10,6 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState(null);
   const [replaceExisting, setReplaceExisting] = useState(false);
-
-  if (!show) return null;
 
   const reset = () => {
     setText('');
@@ -24,6 +23,10 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
     reset();
     onClose();
   };
+
+  const containerRef = useModal(handleClose, { enabled: show });
+
+  if (!show) return null;
 
   const handleFile = async (event) => {
     const file = event.target.files?.[0];
@@ -127,10 +130,17 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
 
   return (
     <div style={styles.overlay} onClick={handleClose}>
-      <div style={styles.modal} onClick={(event) => event.stopPropagation()}>
+      <div
+        ref={containerRef}
+        style={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="import-anime-title"
+        onClick={(event) => event.stopPropagation()}
+      >
         <div style={styles.header}>
-          <h2 style={styles.title}>Importar animes</h2>
-          <button onClick={handleClose} style={styles.closeButton}><X size={20} /></button>
+          <h2 id="import-anime-title" style={styles.title}>Importar animes</h2>
+          <button onClick={handleClose} style={styles.closeButton} aria-label="Cerrar"><X size={20} /></button>
         </div>
 
         <div style={styles.fileRow}>
@@ -141,8 +151,9 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
           {fileName && <span style={styles.fileName}>{fileName}</span>}
         </div>
 
-        <label style={styles.label}>O pegá la lista acá</label>
+        <label htmlFor="import-anime-text" style={styles.label}>O pegá la lista acá</label>
         <textarea
+          id="import-anime-text"
           value={text}
           onChange={(event) => { setText(event.target.value); setError(''); setResult(null); }}
           style={styles.textarea}
@@ -168,10 +179,10 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
           </span>
         </label>
 
-        {error && <div style={styles.error}>{error}</div>}
+        {error && <div role="alert" style={styles.error}>{error}</div>}
         {result && (
           <>
-            <div style={styles.success}>
+            <div role="status" style={styles.success}>
               Importados: {result.imported} · Portadas actualizadas: {result.updated || 0}
               {result.coversUpdated ? ` · Portadas corregidas: ${result.coversUpdated}` : ''}
               {result.deleted ? ` · Eliminados: ${result.deleted}` : ''} · Ya existían: {result.skipped} · Fallidos: {result.failed}

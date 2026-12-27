@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X, Send, Loader2, User } from 'lucide-react';
 import { socialAPI } from '../services/api';
+import useModal from '../hooks/useModal';
 
 const POLL_MS = 5000;
 
@@ -19,6 +20,7 @@ const DirectChatModal = ({ friend, onClose }) => {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const listRef = useRef(null);
+  const containerRef = useModal(onClose);
 
   const load = useCallback(async () => {
     try {
@@ -59,14 +61,6 @@ const DirectChatModal = ({ friend, onClose }) => {
     }
   }, [messages]);
 
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
-
   const handleSend = async (event) => {
     event.preventDefault();
     const content = text.trim();
@@ -101,6 +95,7 @@ const DirectChatModal = ({ friend, onClose }) => {
     <div className="social-overlay" onClick={onClose}>
       <div
         className="direct-chat-modal"
+        ref={containerRef}
         role="dialog"
         aria-modal="true"
         aria-label={`Chat con ${friend.username}`}
@@ -137,7 +132,7 @@ const DirectChatModal = ({ friend, onClose }) => {
           )}
         </div>
 
-        {error && <div className="anime-details-error">{error}</div>}
+        {error && <div className="anime-details-error" role="alert">{error}</div>}
 
         <form className="direct-chat-form" onSubmit={handleSend}>
           <input
@@ -149,7 +144,7 @@ const DirectChatModal = ({ friend, onClose }) => {
             aria-label="Mensaje"
             maxLength={1000}
           />
-          <button type="submit" className="btn-details-primary" disabled={sending || !text.trim()}>
+          <button type="submit" className="btn-details-primary" disabled={sending || !text.trim()} aria-label="Enviar mensaje">
             <Send size={15} />
           </button>
         </form>

@@ -123,7 +123,6 @@ module.exports = {
   syncSubscription,
   isBillingConfigured,
   getProviderName,
-  getProviderModule,
   getAvailableProviders,
   resolveProvider,
   verifyStripeSignature: stripeProvider.verifyStripeSignature,

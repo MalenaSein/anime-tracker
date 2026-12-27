@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image as ImageIcon, Loader2, RotateCcw, Trash2, Upload, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { profileAPI } from '../services/api';
+import useModal from '../hooks/useModal';
 
 const TARGET_LABELS = {
   avatar: { title: 'Editar foto de perfil', upload: 'Subir foto', remove: 'Quitar foto de perfil', maxBytes: 1024 * 1024 },
@@ -46,6 +47,7 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
   const fileInputRef = useRef(null);
   const frameRef = useRef(null);
   const dragState = useRef(null);
+  const containerRef = useModal(onClose);
 
   useEffect(() => () => {
     if (filePreview) URL.revokeObjectURL(filePreview);
@@ -276,6 +278,7 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
     <div className="profile-modal-overlay profile-image-overlay" onClick={onClose}>
       <div
         className="profile-sheet"
+        ref={containerRef}
         role="dialog"
         aria-modal="true"
         aria-label={labels.title}

@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { ChevronUp, ChevronDown, MoreVertical, Star, Trash2, Check, PlayCircle, Edit2, X, Save, Tv, Clock } from 'lucide-react';
 import AnimeDetailsModal from './AnimeDetailsModal';
 import AnimeCover from './AnimeCover';
+import useModal from '../hooks/useModal';
 
 const parseCapitulos = (value) => {
   if (value === '' || value === null || value === undefined) return 0;
@@ -96,10 +97,12 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     });
   };
 
-  const resetRatingModal = () => {
+  const resetRatingModal = useCallback(() => {
     setShowRating(false);
     setRating(0);
-  };
+  }, []);
+
+  const ratingModalRef = useModal(resetRatingModal, { enabled: showRating });
 
   const handleFinish = async () => {
     await handleChangeEstado('completado', rating);
@@ -426,11 +429,11 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         {showRating && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: '1rem' }}
             onClick={resetRatingModal}>
-            <div style={{ background: 'var(--surface)', borderRadius: '0.5rem', padding: '1.5rem', maxWidth: '24rem', width: '100%' }} onClick={(e) => e.stopPropagation()}>
+            <div ref={ratingModalRef} role="dialog" aria-modal="true" aria-label={`Calificar ${anime.nombre}`} style={{ background: 'var(--surface)', borderRadius: '0.5rem', padding: '1.5rem', maxWidth: '24rem', width: '100%' }} onClick={(e) => e.stopPropagation()}>
               <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: 'var(--text-strong)', textAlign: 'center' }}>Califica "{anime.nombre}"</h3>
               <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', justifyContent: 'center' }}>
                 {[1,2,3,4,5].map(n => (
-                  <button key={n} onClick={() => setRating(n)} style={{ padding: '0.5rem', border: 'none', background: 'transparent', cursor: 'pointer' }}>
+                  <button key={n} onClick={() => setRating(n)} aria-label={`${n} estrella${n > 1 ? 's' : ''}`} style={{ padding: '0.5rem', border: 'none', background: 'transparent', cursor: 'pointer' }}>
                     <Star size={36} style={{ fill: n <= rating ? 'var(--star)' : 'none', color: n <= rating ? 'var(--star)' : 'var(--border-strong)' }} />
                   </button>
                 ))}
@@ -519,11 +522,11 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
             <input type="number" value={editedData.capitulos_vistos} onChange={(e) => setEditedData({ ...editedData, capitulos_vistos: e.target.value })} style={styles.capsInput} min="0" />
           ) : isWatching ? (
             <div style={styles.capitulosControls}>
-              <button onClick={() => handleUpdateCapitulos(-1)} disabled={updatingCaps} style={{ ...styles.capitulosButton, opacity: updatingCaps ? 0.5 : 1 }} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
+              <button onClick={() => handleUpdateCapitulos(-1)} disabled={updatingCaps} aria-label="Quitar un capítulo visto" style={{ ...styles.capitulosButton, opacity: updatingCaps ? 0.5 : 1 }} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
                 <ChevronDown size={18} />
               </button>
               <span style={styles.capitulosNumber}>{anime.capitulos_vistos}</span>
-              <button onClick={() => handleUpdateCapitulos(1)} disabled={updatingCaps} style={{ ...styles.capitulosButton, opacity: updatingCaps ? 0.5 : 1 }} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
+              <button onClick={() => handleUpdateCapitulos(1)} disabled={updatingCaps} aria-label="Marcar un capítulo más" style={{ ...styles.capitulosButton, opacity: updatingCaps ? 0.5 : 1 }} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
                 <ChevronUp size={18} />
               </button>
             </div>
@@ -538,7 +541,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
             {isEditing && anime.estado !== 'por_ver' ? (
               <div style={{ display: 'flex', gap: '0.2rem' }}>
                 {[1,2,3,4,5].map(n => (
-                  <button key={n} onClick={() => setEditedData({ ...editedData, calificacion: n })} style={{ padding: '0.1rem', border: 'none', background: 'transparent', cursor: 'pointer' }}>
+                  <button key={n} onClick={() => setEditedData({ ...editedData, calificacion: n })} aria-label={`${n} estrella${n > 1 ? 's' : ''}`} style={{ padding: '0.1rem', border: 'none', background: 'transparent', cursor: 'pointer' }}>
                     <Star size={18} style={{ fill: n <= (editedData.calificacion || 0) ? 'var(--star)' : 'none', color: n <= (editedData.calificacion || 0) ? 'var(--star)' : 'var(--text-subtle)' }} />
                   </button>
                 ))}
@@ -558,11 +561,11 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         <div>
           {isEditing ? (
             <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button onClick={handleSaveEdit} style={{ ...styles.iconButton, background: 'var(--success)', color: 'var(--on-primary)' }}><Save size={16} /></button>
-              <button onClick={handleCancelEdit} style={{ ...styles.iconButton, background: 'var(--danger)', color: 'var(--on-primary)' }}><X size={16} /></button>
+              <button onClick={handleSaveEdit} aria-label="Guardar cambios" style={{ ...styles.iconButton, background: 'var(--success)', color: 'var(--on-primary)' }}><Save size={16} /></button>
+              <button onClick={handleCancelEdit} aria-label="Cancelar edición" style={{ ...styles.iconButton, background: 'var(--danger)', color: 'var(--on-primary)' }}><X size={16} /></button>
             </div>
           ) : (
-            <button ref={menuButtonRef} onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }} style={styles.menuButton} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
+            <button ref={menuButtonRef} onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }} aria-label="Acciones del anime" style={styles.menuButton} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
               <MoreVertical size={20} style={{ color: 'var(--text-subtle)' }} />
             </button>
           )}
@@ -629,11 +632,11 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
       {/* Modal calificación */}
       {showRating && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }} onClick={resetRatingModal}>
-          <div style={{ background: 'var(--surface)', borderRadius: '0.5rem', padding: '1.5rem', maxWidth: '24rem', width: '100%' }} onClick={(e) => e.stopPropagation()}>
+          <div ref={ratingModalRef} role="dialog" aria-modal="true" aria-label={`Calificar ${anime.nombre}`} style={{ background: 'var(--surface)', borderRadius: '0.5rem', padding: '1.5rem', maxWidth: '24rem', width: '100%' }} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: 'var(--text-strong)', textAlign: 'center' }}>Califica "{anime.nombre}"</h3>
             <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', justifyContent: 'center' }}>
               {[1,2,3,4,5].map(n => (
-                <button key={n} onClick={() => setRating(n)} style={{ padding: '0.5rem', border: 'none', background: 'transparent', cursor: 'pointer' }}>
+                <button key={n} onClick={() => setRating(n)} aria-label={`${n} estrella${n > 1 ? 's' : ''}`} style={{ padding: '0.5rem', border: 'none', background: 'transparent', cursor: 'pointer' }}>
                   <Star size={32} style={{ fill: n <= rating ? 'var(--star)' : 'none', color: n <= rating ? 'var(--star)' : 'var(--border-strong)' }} />
                 </button>
               ))}

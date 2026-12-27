@@ -4,47 +4,32 @@
 // El estado de sesión global lo maneja App.js con onIdTokenChanged.
 // ============================================
 
-import { useState } from 'react';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
-  signOut,
   updateProfile,
   sendPasswordResetEmail,
   sendEmailVerification
 } from 'firebase/auth';
 import { auth, googleProvider } from '../config/firebase';
 import { authAPI } from '../services/api';
-import { unsubscribeFromPush } from '../services/push';
 
 export const useAuth = () => {
-  const [error, setError] = useState(null);
-
-  const getFreshToken = async () => {
-    if (!auth.currentUser) return null;
-    const token = await auth.currentUser.getIdToken(true);
-    localStorage.setItem('token', token);
-    return token;
-  };
-
   const login = async (email, password) => {
     try {
-      setError(null);
       const result = await signInWithEmailAndPassword(auth, email, password);
       const token = await result.user.getIdToken();
       localStorage.setItem('token', token);
       return { success: true, user: result.user };
     } catch (err) {
       const message = getFirebaseErrorMessage(err.code);
-      setError(message);
       return { success: false, error: message };
     }
   };
 
   const register = async (email, password, username) => {
     try {
-      setError(null);
       const result = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(result.user, { displayName: username });
       await result.user.getIdToken(true);
@@ -77,7 +62,6 @@ export const useAuth = () => {
           }
           localStorage.removeItem('token');
           localStorage.removeItem('user');
-          setError(message);
           return { success: false, error: message };
         }
       }
@@ -98,14 +82,12 @@ export const useAuth = () => {
       };
     } catch (err) {
       const message = getFirebaseErrorMessage(err.code);
-      setError(message);
       return { success: false, error: message };
     }
   };
 
   const loginWithGoogle = async () => {
     try {
-      setError(null);
       const result = await signInWithPopup(auth, googleProvider);
       const token = await result.user.getIdToken();
       localStorage.setItem('token', token);
@@ -115,16 +97,8 @@ export const useAuth = () => {
         return { success: false, cancelled: true };
       }
       const message = getFirebaseErrorMessage(err.code);
-      setError(message);
       return { success: false, error: message };
     }
-  };
-
-  const logout = async () => {
-    await unsubscribeFromPush();
-    await signOut(auth);
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
   };
 
   const resetPassword = async (email) => {
@@ -138,13 +112,10 @@ export const useAuth = () => {
   };
 
   return {
-    error,
     login,
     register,
     loginWithGoogle,
-    logout,
-    resetPassword,
-    getFreshToken
+    resetPassword
   };
 };
 

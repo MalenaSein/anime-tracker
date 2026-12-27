@@ -1,8 +1,9 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   X, Lock, Users, FileText, MessageCircle, UserPlus, Pencil,
   LogOut, Loader2, User
 } from 'lucide-react';
+import useModal from '../hooks/useModal';
 
 const ClubDetailModal = ({
   club,
@@ -16,13 +17,7 @@ const ClubDetailModal = ({
   onLeave,
   onJoin
 }) => {
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  const containerRef = useModal(onClose);
 
   const isOwner = club.owner_username === user?.username;
   const busy = busyKey === `club-${club.id}`;
@@ -32,6 +27,7 @@ const ClubDetailModal = ({
     <div className="social-overlay wa-club-profile-overlay" onClick={onClose}>
       <div
         className="social-modal wa-club-profile-modal"
+        ref={containerRef}
         role="dialog"
         aria-modal="true"
         aria-label={`Perfil de ${club.name}`}

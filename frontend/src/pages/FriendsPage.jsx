@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   X, Users, UserPlus, Check, Search, Trash2, Loader2, User, MessageCircle,
-  Clapperboard, MessageSquare, Plus, MoreVertical, Send, Film, LogOut, Lock, Mail,
+  Clapperboard, Plus, MoreVertical, Send, LogOut, Lock, Mail,
   Image as ImageIcon, Upload
 } from 'lucide-react';
 import { socialAPI, clubAPI } from '../services/api';
@@ -323,11 +323,15 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
 
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onBack();
+      if (event.key !== 'Escape') return;
+      // Escape cierra el panel abierto antes de navegar fuera de la página.
+      if (clubForPosts) { setClubForPosts(null); return; }
+      if (clubForChat) { setClubForChat(null); return; }
+      onBack();
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onBack]);
+  }, [onBack, clubForPosts, clubForChat]);
 
   const handleSearchUsers = async (event) => {
     event.preventDefault();
@@ -578,16 +582,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [friendsWithUnread, initialChatFriendId]);
 
-  const formatTime = (iso) => {
-    if (!iso) return '';
-    const d = new Date(iso);
-    const now = new Date();
-    if (d.toDateString() === now.toDateString()) {
-      return d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-    }
-    return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
-  };
-
   const formatClubTime = (iso) => {
     if (!iso) return '';
     const d = new Date(iso);
@@ -623,6 +617,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
               type="button"
               className="wa-action-btn wa-club-chat-btn"
               title="Chat grupal"
+              aria-label="Abrir chat grupal"
               onClick={(e) => { e.stopPropagation(); openClubChat(club); }}
             >
               <MessageCircle size={16} />
@@ -657,8 +652,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     </li>
   );
 
-  const optionsMenuOpen = React.useRef(false);
-
   return (
     <div className="friends-page">
       <div className="friends-head">
@@ -691,6 +684,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
               value={newClubName}
               onChange={(event) => setNewClubName(event.target.value)}
               placeholder="Nombre del club"
+              aria-label="Nombre del club"
               className="wa-create-input"
               maxLength={80}
             />
@@ -698,6 +692,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
               value={newClubDesc}
               onChange={(event) => setNewClubDesc(event.target.value)}
               placeholder="Descripción (opcional)"
+              aria-label="Descripción del club (opcional)"
               className="wa-create-textarea"
               maxLength={300}
             />
@@ -773,8 +768,8 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       )}
 
       <div className="friends-body">
-        {error && <div className="anime-details-error">{error}</div>}
-        {message && <div className="anime-details-message">{message}</div>}
+        {error && <div className="anime-details-error" role="alert">{error}</div>}
+        {message && <div className="anime-details-message" role="status">{message}</div>}
 
         {loading ? (
           <div className="anime-details-loading">
@@ -799,7 +794,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                   <Search size={14} />
                 </button>
                 {activeTab === 'clubes' && (
-                  <button type="button" className="wa-new-club-btn" onClick={() => setCreatingClub(!creatingClub)}>
+                  <button type="button" className="wa-new-club-btn" aria-label="Crear club" onClick={() => setCreatingClub(!creatingClub)}>
                     <Plus size={14} />
                   </button>
                 )}
@@ -895,6 +890,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                               type="button"
                               className="wa-action-btn"
                               title="Menú"
+                              aria-label="Opciones del amigo"
                               ref={menuOpenFriendId === friend.friendship_id ? menuButtonRef : undefined}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1045,9 +1041,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       </div>
 
       {clubForPosts && (
-        <div className="wa-club-feed-modal">
+        <div className="wa-club-feed-modal" role="dialog" aria-modal="true" aria-label={`Publicaciones de ${clubForPosts.name}`}>
           <div className="wa-club-feed-header">
-            <button type="button" className="wa-action-btn" onClick={() => setClubForPosts(null)}>
+            <button type="button" className="wa-action-btn" aria-label="Cerrar" onClick={() => setClubForPosts(null)}>
               <X size={18} />
             </button>
             <button
@@ -1059,7 +1055,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
               <ClubAvatar name={clubForPosts.name} url={clubForPosts.avatar_url} size={32} />
               <span className="wa-club-feed-name">{clubForPosts.name}</span>
             </button>
-            <button type="button" className="wa-action-btn" title="Nuevo post" onClick={() => {
+            <button type="button" className="wa-action-btn" title="Nuevo post" aria-label="Nuevo post" onClick={() => {
               const content = window.prompt('Escribí tu post:');
               if (content && content.trim()) {
                 clubAPI.createPost(clubForPosts.id, content.trim()).then(() => {
@@ -1096,9 +1092,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       )}
 
       {clubForChat && (
-        <div className="wa-club-chat-modal">
+        <div className="wa-club-chat-modal" role="dialog" aria-modal="true" aria-label={`Chat de ${clubForChat.name}`}>
           <div className="wa-club-chat-header">
-            <button type="button" className="wa-action-btn" onClick={() => setClubForChat(null)}>
+            <button type="button" className="wa-action-btn" aria-label="Cerrar" onClick={() => setClubForChat(null)}>
               <X size={18} />
             </button>
             <button
@@ -1137,7 +1133,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
               className="wa-club-chat-input"
               disabled={clubChatLoading}
             />
-            <button type="submit" className="wa-club-chat-send" disabled={clubChatLoading || !clubChatContent.trim()}>
+            <button type="submit" className="wa-club-chat-send" aria-label="Enviar mensaje" disabled={clubChatLoading || !clubChatContent.trim()}>
               <Send size={18} />
             </button>
           </form>

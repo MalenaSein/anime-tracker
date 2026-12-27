@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import useModal from '../hooks/useModal';
 
 const parseCapitulos = (value) => {
   if (value === '' || value === null || value === undefined) return 0;
@@ -12,6 +13,7 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
     capitulos_vistos: ''
   });
   const [submitting, setSubmitting] = useState(false);
+  const containerRef = useModal(onClose, { enabled: show });
 
   // Efecto para manejar la tecla Enter
   useEffect(() => {
@@ -19,8 +21,6 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
       if (e.key === 'Enter' && show && formData.nombre.trim()) {
         e.preventDefault();
         handleSubmit();
-      } else if (e.key === 'Escape' && show) {
-        onClose();
       }
     };
 
@@ -145,13 +145,21 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
 
   return (
     <div style={styles.overlay} onClick={onClose}>
-      <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <h2 style={styles.title}>Agregar Nuevo Anime</h2>
+      <div
+        ref={containerRef}
+        style={styles.modal}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-anime-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="add-anime-title" style={styles.title}>Agregar Nuevo Anime</h2>
         
         <div style={styles.formContainer}>
           <div>
-            <label style={styles.label}>Nombre</label>
+            <label htmlFor="add-anime-nombre" style={styles.label}>Nombre</label>
             <input
+              id="add-anime-nombre"
               type="text"
               value={formData.nombre}
               onChange={(e) => setFormData({...formData, nombre: e.target.value})}
@@ -163,8 +171,9 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
           </div>
 
           <div>
-            <label style={styles.label}>Capítulos Vistos</label>
+            <label htmlFor="add-anime-capitulos" style={styles.label}>Capítulos Vistos</label>
             <input
+              id="add-anime-capitulos"
               type="number"
               value={formData.capitulos_vistos}
               onChange={(e) => setFormData({...formData, capitulos_vistos: e.target.value})}

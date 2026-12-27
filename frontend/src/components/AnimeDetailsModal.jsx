@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, Star, Tv, Trash2, ExternalLink, Loader2, Save } from 'lucide-react';
 import { ratingAPI, streamingAPI, animeAPI } from '../services/api';
 import AnimeCover from './AnimeCover';
+import useModal from '../hooks/useModal';
 
 const StarsInput = ({ value, onChange, disabled = false, label }) => (
   <div className="rating-stars" role="group" aria-label={label}>
@@ -84,13 +85,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
     return () => { cancelled = true; };
   }, [anime.id]);
 
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  const containerRef = useModal(onClose);
 
   const flashMessage = (text) => {
     setMessage(text);
@@ -238,6 +233,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
     <div className="anime-details-overlay" onClick={onClose}>
       <div
         className="anime-details-modal"
+        ref={containerRef}
         role="dialog"
         aria-modal="true"
         aria-label={`Detalles de ${anime.nombre}`}
@@ -259,8 +255,8 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
           </div>
         ) : (
           <>
-            {error && <div className="anime-details-error">{error}</div>}
-            {message && <div className="anime-details-message">{message}</div>}
+            {error && <div className="anime-details-error" role="alert">{error}</div>}
+            {message && <div className="anime-details-message" role="status">{message}</div>}
 
             <section className="anime-details-info" aria-label="Ficha del anime">
               <AnimeCover

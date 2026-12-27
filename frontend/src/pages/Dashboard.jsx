@@ -37,7 +37,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [showFriends, setShowFriends] = useState(
     initialNav.section === 'friends' || initialNav.section === 'clubs'
   );
-  const [showClubs, setShowClubs] = useState(false);
   const [showSearch, setShowSearch] = useState(initialNav.section === 'search');
   const [showLists, setShowLists] = useState(false);
   const [clubsInitialId, setClubsInitialId] = useState(initialNav.club);
@@ -92,20 +91,8 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     setShowProfile(true);
     setShowStatistics(false);
     setShowSchedule(false);
-    setShowClubs(false);
     setShowSearch(false);
     setShowFriends(false);
-  };
-
-  const openSocial = () => {
-    setFriendsTab('amigos');
-    setClubsInitialId(null);
-    setShowProfile(false);
-    setShowClubs(false);
-    setShowStatistics(false);
-    setShowSchedule(false);
-    setShowSearch(false);
-    setShowFriends(true);
   };
 
   const openFriends = () => {
@@ -113,7 +100,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     setClubsInitialId(null);
     setInitialChatFriendId(null);
     setShowProfile(false);
-    setShowClubs(false);
     setShowStatistics(false);
     setShowSchedule(false);
     setShowSearch(false);
@@ -130,7 +116,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     setShowSchedule(true);
     setShowProfile(false);
     setShowStatistics(false);
-    setShowClubs(false);
     setShowSearch(false);
     setShowFriends(false);
   };
@@ -145,7 +130,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     setClubsInitialId(normalizedId);
     setFriendsTab('clubes');
     setShowProfile(false);
-    setShowClubs(false);
     setShowFriends(true);
     setShowStatistics(false);
     setShowSchedule(false);
@@ -344,7 +328,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     );
   }
 
-  const isListTab = !showProfile && !showStatistics && !showSchedule && !showClubs && !showSearch && !showFriends;
+  const isListTab = !showProfile && !showStatistics && !showSchedule && !showSearch && !showFriends;
 
   return (
     <div className="page-root">
@@ -352,7 +336,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         <Navbar
           user={currentUser}
           onOpenProfile={openProfile}
-          onOpenSocial={openSocial}
+          onOpenSocial={openFriends}
           onOpenClubs={() => openClubs()}
           onOpenChat={openChat}
           onOpenCalendar={openCalendar}
@@ -386,7 +370,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => { setActiveTab(tab.id); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setShowSearch(false); setShowFriends(false); }}
+                  onClick={() => { setActiveTab(tab.id); setShowStatistics(false); setShowSchedule(false); setShowSearch(false); setShowFriends(false); }}
                   className={`nav-tab ${isActive ? 'nav-tab-active' : ''}`}
                 >
                   {tab.label} ({animes.filter(a => a.estado === tab.id).length})
@@ -395,21 +379,21 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
             })}
 
             <button
-              onClick={() => { setShowSearch(true); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setShowFriends(false); }}
+              onClick={() => { setShowSearch(true); setShowStatistics(false); setShowSchedule(false); setShowFriends(false); }}
               className={`nav-tab ${showSearch ? 'nav-tab-active' : ''}`}
             >
               Buscar
             </button>
 
             <button
-              onClick={() => { setShowStatistics(true); setShowSchedule(false); setShowClubs(false); setShowSearch(false); setShowFriends(false); }}
+              onClick={() => { setShowStatistics(true); setShowSchedule(false); setShowSearch(false); setShowFriends(false); }}
               className={`nav-tab ${showStatistics && !showSchedule ? 'nav-tab-active' : ''}`}
             >
               Estadísticas
             </button>
 
             <button
-              onClick={() => { setShowSchedule(true); setShowStatistics(false); setShowClubs(false); setShowSearch(false); setShowFriends(false); }}
+              onClick={() => { setShowSchedule(true); setShowStatistics(false); setShowSearch(false); setShowFriends(false); }}
               className={`nav-tab nav-tab-calendar ${showSchedule ? 'nav-tab-active' : ''}`}
             >
               Calendario
@@ -602,7 +586,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         isListTab={isListTab}
         showStatistics={showStatistics}
         showSchedule={showSchedule}
-        showClubs={showFriends}
         showSearch={showSearch}
         showProfile={showProfile}
         onSelectTab={(tabId) => {
@@ -610,7 +593,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           setShowProfile(false);
           setShowStatistics(false);
           setShowSchedule(false);
-          setShowClubs(false);
           setShowSearch(false);
           setShowFriends(false);
         }}
@@ -618,7 +600,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           setShowProfile(false);
           setShowSchedule(true);
           setShowStatistics(false);
-          setShowClubs(false);
           setShowSearch(false);
           setShowFriends(false);
         }}

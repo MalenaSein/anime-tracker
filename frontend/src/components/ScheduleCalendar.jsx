@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Bell, BellOff, Plus, X, Clock, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Edit2 } from 'lucide-react';
 import { scheduleAPI } from '../services/api';
 import { readStoredDay, writeStoredDay } from '../utils/navigation';
+import useModal from '../hooks/useModal';
 
 const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -488,11 +489,20 @@ const MobileCalendar = ({
           return (
             <div
               key={hour}
+              role="button"
+              tabIndex={0}
+              aria-label={`Agregar horario el ${DAYS[selectedDay]} a las ${hour.toString().padStart(2, '0')}:00`}
               style={{
                 ...styles.hourCard,
                 ...(hasSchedules ? {} : styles.hourCardEmpty)
               }}
               onClick={() => openAddModal(selectedDay, hour)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  openAddModal(selectedDay, hour);
+                }
+              }}
             >
               <div style={styles.hourHeader}>
                 <div style={styles.hourLabel}>
@@ -546,6 +556,9 @@ const CellContent = ({ dayIndex, hour, styles, getSchedulesForCell, openAddModal
 
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-label={`Agregar horario el ${DAYS[dayIndex]} a las ${hour.toString().padStart(2, '0')}:00`}
       style={{
         ...styles.cell,
         ...(isHovered ? styles.cellHover : {})
@@ -553,6 +566,12 @@ const CellContent = ({ dayIndex, hour, styles, getSchedulesForCell, openAddModal
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={() => openAddModal(dayIndex, hour)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openAddModal(dayIndex, hour);
+        }
+      }}
     >
       {cellSchedules.map((schedule) => {
         const anime = animes.find(a => a.id === schedule.anime_id);
@@ -625,6 +644,7 @@ const AddScheduleModal = ({
   const [isSecondaryHovered, setIsSecondaryHovered] = useState(false);
   const [isSelectFocused, setIsSelectFocused] = useState(false);
   const [isMinuteFocused, setIsMinuteFocused] = useState(false);
+  const containerRef = useModal(onClose);
 
   const selectedDayName = selectedCell ? DAYS[selectedCell.day] : '';
   const selectedHourFormatted = selectedCell
@@ -633,9 +653,9 @@ const AddScheduleModal = ({
 
   return (
     <div style={styles.modal} onClick={onClose}>
-      <div style={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+      <div style={styles.modalContent} ref={containerRef} role="dialog" aria-modal="true" aria-labelledby="add-schedule-title" onClick={(e) => e.stopPropagation()}>
         <div style={styles.modalHeader}>
-          <h2 style={styles.modalTitle}>{editing ? 'Editar Horario' : 'Agregar Horario'}</h2>
+          <h2 id="add-schedule-title" style={styles.modalTitle}>{editing ? 'Editar Horario' : 'Agregar Horario'}</h2>
           <p style={styles.modalSubtitle}>
             {editing
               ? `${DAYS[Number(formData.day) || 0]} a las ${String(formData.hour ?? '0').padStart(2, '0')}:${formData.minute || '00'}`
@@ -733,7 +753,7 @@ const AddScheduleModal = ({
         </div>
 
         {errorMsg && (
-          <div style={{
+          <div role="alert" style={{
             background: 'var(--danger-bg)', color: 'var(--danger)', borderRadius: '0.5rem',
             padding: '0.75rem', marginBottom: '1rem', fontSize: '0.875rem', fontWeight: '500'
           }}>
@@ -966,7 +986,7 @@ const ScheduleCalendar = ({ animes }) => {
       </div>
 
       {errorMsg && !showAddModal && (
-        <div style={{
+        <div role="alert" style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem',
           background: 'var(--danger-bg)', color: 'var(--danger)', borderRadius: '0.5rem',
           padding: '0.75rem 1rem', marginBottom: '1rem', fontSize: '0.875rem', fontWeight: '500',

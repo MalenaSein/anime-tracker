@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Plus, Trash2, Loader2, ListChecks, Pencil } from 'lucide-react';
 import { listAPI } from '../services/api';
 import AnimeCover from './AnimeCover';
+import useModal from '../hooks/useModal';
 
 const MAX_LISTS = 50;
 
@@ -36,14 +37,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
     return () => { cancelled = true; };
   }, [show]);
 
-  useEffect(() => {
-    if (!show) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [show, onClose]);
+  const containerRef = useModal(onClose, { enabled: show });
 
   if (!show) return null;
 
@@ -165,6 +159,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
     <div className="social-overlay" onClick={onClose}>
       <div
         className="anime-lists-modal"
+        ref={containerRef}
         role="dialog"
         aria-modal="true"
         aria-label="Listas personalizadas"
@@ -179,7 +174,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
           </button>
         </div>
 
-        {error && <div className="anime-details-error">{error}</div>}
+        {error && <div className="anime-details-error" role="alert">{error}</div>}
 
         <form className="anime-lists-create" onSubmit={handleCreate}>
           <input

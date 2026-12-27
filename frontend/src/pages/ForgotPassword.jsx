@@ -49,8 +49,9 @@ const ForgotPassword = ({ onBack }) => {
             {error && <div className="form-error" role="alert">{error}</div>}
 
             <div className="field">
-              <label className="field-label">Email</label>
+              <label htmlFor="forgot-email" className="field-label">Email</label>
               <input
+                id="forgot-email"
                 type="email"
                 className="input-field"
                 value={email}

@@ -241,7 +241,3 @@ exports.removeItem = async (req, res) => {
     return sendDbErrorOr500(res, error);
   }
 };
-
-exports.MAX_LISTS_PER_USER = MAX_LISTS_PER_USER;
-exports.MAX_LIST_ITEMS = MAX_LIST_ITEMS;
-exports.MAX_LIST_NAME = MAX_LIST_NAME;

@@ -8,6 +8,7 @@ import { authAPI, notificationAPI } from '../services/api';
 import PremiumModal from '../components/PremiumModal';
 import NotificationButton from '../components/NotificationButton';
 import { useTheme } from '../hooks/useTheme';
+import useModal from '../hooks/useModal';
 
 const NOTIFICATION_OPTIONS = [
   {
@@ -98,8 +99,6 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
     return () => { cancelled = true; };
   }, [show, view]);
 
-  if (!show) return null;
-
   const needsPassword = user?.hasPassword === true;
 
   const reset = () => {
@@ -116,6 +115,10 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
     reset();
     onClose();
   };
+
+  const containerRef = useModal(handleClose, { enabled: show });
+
+  if (!show) return null;
 
   const goToMenu = () => {
     setView('menu');
@@ -175,6 +178,7 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
     <div className="settings-page-overlay" onClick={handleClose}>
       <div
         className="settings-page-card"
+        ref={containerRef}
         role="dialog"
         aria-modal="true"
         aria-label="Configuración"

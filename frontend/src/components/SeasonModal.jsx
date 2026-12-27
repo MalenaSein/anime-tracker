@@ -1,17 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import useModal from '../hooks/useModal';
+
 const SeasonModal = ({ show, onClose, animes, onSelect }) => {
   const [error, setError] = useState('');
   const [selecting, setSelecting] = useState(false);
   const titleId = 'season-modal-title';
-
-  useEffect(() => {
-    if (!show) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [show, onClose]);
+  const containerRef = useModal(onClose, { enabled: show });
 
   if (!show) return null;
 
@@ -103,6 +97,7 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
     <div style={styles.overlay} onClick={onClose}>
       <div
         style={styles.modal}
+        ref={containerRef}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

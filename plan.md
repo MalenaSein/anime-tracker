@@ -13,15 +13,15 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 | Ítem | Estado |
 | --- | --- |
-| Commit | `540ceb64` + **lote 3 de cierre** (sync de Stripe, ESLint, refresco de este doc) |
-| Tests backend | **204/204 pasan** (`npm --prefix backend test`) |
-| Tests frontend | **86/86 pasan**, 23 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
-| ESLint frontend | **0 errores** (`npx eslint src/...`) |
-| Build local | OK — `main.3c93ab23.js` + `main.87b15067.css` |
+| Commit | `540ceb64` + **lote 3** (sync de Stripe, ESLint) + **lote 4** (limpieza de código muerto, accesibilidad y tests) |
+| Tests backend | **210/210 pasan** (`npm --prefix backend test`) |
+| Tests frontend | **82/82 pasan**, 22 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
+| ESLint frontend | **0 errores** (`npx eslint src`) |
+| Build local | OK — `build/static/js/main.9c570cfe.js` + `main.e83ddb0a.css` |
 | Rama | `main` |
 | Deploy Render / Pages | **Por verificar** (no comprobado en esta auditoría) |
 
-> **Actualización (lote 3):** se cerraron los últimos items de §4 (3 errores de ESLint que rompían el build) y el item **H1** (§3): `stripeProvider` ahora implementa `syncSubscription` y `billingProvider.syncSubscription` reconcilia **todos** los proveedores configurados cuando no se pide uno explícito. Los lotes 1 y 2 (`afbce960`, `540ceb64`) ya habían resuelto el resto de §4. §5, §6 y §8 siguen pendientes de decisión/ejecución.
+> **Actualización (lote 4):** se ejecutaron §5 (código muerto), §6 (accesibilidad) y §7 (tests) del plan. Se borraron los 4 archivos muertos y se quitaron los símbolos/estados no usados; se creó el hook `useModal` (Escape + focus trap + restauración de foco) y se adoptó en todos los modales, con labels/`aria-label`/`role="dialog"`/`role="alert"`; se agregaron tests (`useModal`, `adsController`, a11y de `AddAnimeModal`). El lote 3 cerró §4 (ESLint) y H1 (sync de Stripe). Queda §8 (deuda técnica) y lo operativo.
 
 **Stack:** React 18 (CRA 5) + Firebase Auth + PWA (SW solo shell) en el frontend; Node 20 + Express 4 + MySQL/TiDB + Firebase Admin + Web Push en el backend. Deploy: Pages (frontend) y Render (backend).
 
@@ -80,65 +80,64 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 ---
 
-## 5. Código muerto y no usado (documentado; decidir borrar o reactivar)
+## 5. Código muerto y no usado — ✅ resuelto (lote 4)
 
+> Decisión tomada: **eliminar**. Se borraron los archivos 100% muertos y se quitaron los símbolos/estados sin uso listados abajo. §5 queda cerrado.
 
-> Decisión acordada: **documentar para decidir luego**, no eliminar todavía.
+### 5.1 Archivos completos sin uso en producción — borrados
 
-### 5.1 Archivos completos sin uso en producción
+- `frontend/src/pages/ClubsPage.jsx` (+ `ClubsPage.test.js` + mock en `Dashboard.mobile.test.js`) — lo reemplaza `FriendsPage`.
+- `frontend/src/components/SocialModal.jsx` (+ `SocialModal.test.js` + mock en `Dashboard.mobile.test.js`).
+- `frontend/src/constants/animeTypes.js` (`ANIME_TYPES` sin referencias).
+- `backend/diagnosticoDB.js` (script CLI standalone sin referencias).
 
-| Archivo | Notas |
-| --- | --- |
-| `frontend/src/pages/ClubsPage.jsx` | ~1182 líneas. Ya **no se importa** en producción (lo reemplazó `FriendsPage`); solo lo referencia `ClubsPage.test.js` y un mock en `Dashboard.mobile.test.js`. |
-| `frontend/src/components/SocialModal.jsx` | ~472 líneas. Ya **no se importa** en producción; solo `SocialModal.test.js` y mock en `Dashboard.mobile.test.js`. |
-| `frontend/src/constants/animeTypes.js` | `ANIME_TYPES` sin ninguna referencia. |
-| `backend/diagnosticoDB.js` | Script CLI standalone (usa `console.*`), no está en ningún `package.json` ni referenciado. |
+### 5.2 Estado / símbolos muertos — eliminados
 
-### 5.2 Estado / símbolos muertos
+- `frontend/src/pages/Dashboard.jsx`: estado `showClubs` (siempre `false`) eliminado; props/`setShowClubs` y uso en `isListTab` removidos.
+- `frontend/src/pages/FriendsPage.jsx`: imports `MessageSquare`/`Film`, `formatTime` y ref `optionsMenuOpen` removidos.
+- `frontend/src/services/api.js`: `authAPI.register`/`authAPI.login` y `adsAPI.getConsent` removidos.
+- `frontend/src/hooks/useAuth.js`: ya no retorna `logout`/`getFreshToken`/`error` (y se quitó la lógica interna sin uso).
+- `frontend/src/config/firebase.js`: default export `app` removido.
+- `frontend/src/serviceWorkerRegistration.js`: export `unregister` y logs de depuración removidos.
+- `frontend/src/index.js`: `console.log` de debug removidos.
+- `backend/services/imageService.js`: `obtenerImagenAnime` y su export removidos.
+- `backend/config/storage.js`: `ensureUploadDirs` y `AVATAR_DIR`/`BANNER_DIR`/`CLUB_AVATAR_DIR`/`CLUB_COVER_DIR` removidos.
+- `backend/utils/avatarStorage.js`: `isLocalClubAvatarUrl`/`isLocalClubCoverUrl` y export de `sniffImageType` removidos.
+- `backend/services/billingProvider.js`: export `getProviderModule` removido (sigue interno).
+- `backend/controllers/listController.js`: re-exports `MAX_*` removidos.
+- `backend/routes/adsRoutes.js` + `adsController.getConsent`: `GET /api/ads/consent` removido (sin cliente).
 
-| Ubicación | Ítem |
-| --- | --- |
-| `frontend/src/pages/Dashboard.jsx:36` | `showClubs` nunca se pone en `true` (`setShowClubs(true)` no existe); a `MobileNav` se le pasa `showClubs={showFriends}`. |
-| `frontend/src/pages/FriendsPage.jsx:4` | Imports sin usar `MessageSquare`, `Film`; `formatTime` definido y sin usar; ref `optionsMenuOpen` sin usar. |
-| `frontend/src/services/api.js:132-142` | `authAPI.register`/`authAPI.login` nunca consumidos (login usa Firebase). |
-| `frontend/src/services/api.js:275` | `adsAPI.getConsent` nunca consumido. |
-| `frontend/src/hooks/useAuth.js` | `logout`, `getFreshToken`, `error` retornados y nunca consumidos. |
-| `frontend/src/config/firebase.js:27` | Default export `app` sin importar. |
-| `frontend/src/serviceWorkerRegistration.js:89` | `unregister()` exportado; solo se llama `register()`. |
-| `backend/services/imageService.js:116-119,276` | `obtenerImagenAnime` definido/exportado, nunca importado. |
-| `backend/config/storage.js` | `ensureUploadDirs` y `AVATAR_DIR`/`BANNER_DIR`/`CLUB_AVATAR_DIR`/`CLUB_COVER_DIR` sin usar (imágenes en `media`). |
-| `backend/utils/avatarStorage.js:118-124,172-178` | `isLocalClubAvatarUrl`, `isLocalClubCoverUrl`, export de `sniffImageType` sin usar. |
-| `backend/services/billingProvider.js:102` | Export `getProviderModule` solo uso interno. |
-| `backend/controllers/listController.js:245-247` | Exports `MAX_LISTS_PER_USER`/`MAX_LIST_ITEMS`/`MAX_LIST_NAME` sin importar. |
-| `backend/routes/adsRoutes.js:6` | `GET /api/ads/consent` sin consumidor en el frontend. |
+### 5.3 Código duplicado — unificado
 
-### 5.3 Código duplicado
-
-- `frontend/src/pages/Dashboard.jsx:106-115` (`openSocial`) y `:117-126` (`openFriends`) son idénticos.
+- `Dashboard.jsx`: `openSocial` y `openFriends` eran idénticos; quedó un único `openFriends` (usado por Navbar/NotificationBell y `openChat`).
 
 ---
 
-## 6. Accesibilidad pendiente
+## 6. Accesibilidad — ✅ mayormente resuelto (lote 4)
 
-- **Labels sin `htmlFor`/`id`**: `Login.jsx`, `Register.jsx`, `ForgotPassword.jsx`, `AddAnimeModal.jsx`, `ImportAnimeModal.jsx`, `ScheduleCalendar.jsx` (selects de horario), `FriendsPage.jsx` (crear club).
-- **Sin `role="dialog"`/`aria-modal`**: `AddAnimeModal.jsx`, `ImportAnimeModal.jsx`, `ScheduleCalendar.jsx` (`AddScheduleModal`), `AnimeCard.jsx` (overlays de calificar).
-- **Sin manejo de Escape**: `ImportAnimeModal.jsx`, `ProfileEditModal.jsx`, `ProfileImageEditor.jsx`, `ClubEditModal.jsx`, `SettingsPage.jsx` (y su `PremiumModal`).
-- **Botones solo-icono sin `aria-label`**: cierre de `ImportAnimeModal`, chevrons de `ScheduleCalendar`, estrellas del modal de calificar en `AnimeCard`, minimizar/cerrar de `MusicPlayer`.
-- **Contenedores de error/éxito sin `role="alert"`/`role="status"`**: `AnimeDetailsModal`, `AnimeListsModal`, `FriendsPage`, `ClubsPage` (muerto), `DirectChatModal`, `WatchPartyModal`, `PublicProfileModal`, `ClubEditModal`, `ClubInviteModal`.
-- **Sin focus trap ni retorno de foco** al cerrar modales (sistémico).
-- **Logs de depuración en consola**: `index.js` y `serviceWorkerRegistration.js` (mensajes con emoji); revisar si se mantienen.
+Se creó el hook **`frontend/src/hooks/useModal.js`** (Escape + focus trap con Tab/Shift+Tab + restauración de foco al cerrar) y se adoptó en todos los modales/páginas-overlay:
+
+- **Focus trap + retorno de foco**: ✅ en `AddAnimeModal`, `ImportAnimeModal`, `AnimeDetailsModal`, `AnimeListsModal`, `SeasonModal`, `ProfileEditModal`, `ProfileImageEditor`, `ClubDetailModal`, `ClubEditModal`, `ClubInviteModal`, `PublicProfileModal`, `DirectChatModal`, `WatchPartyModal`, `ScheduleCalendar` (`AddScheduleModal`), `AnimeCard` (overlays de calificar), `FriendsPage` (feed/chat de club), `SettingsPage`.
+- **`role="dialog"`/`aria-modal="true"`**: añadidos donde faltaban (`AddAnimeModal`, `ImportAnimeModal`, `AnimeCard`, `AddScheduleModal`, overlays de `FriendsPage`).
+- **Escape**: unificado vía `useModal` (incluye `SettingsPage`, `ClubEditModal`, `ProfileEditModal`, `ProfileImageEditor`, `ImportAnimeModal`, `AnimeCard`, `MusicPlayer` vía handler).
+- **Labels asociados** (`htmlFor`/`id`): `Login`, `Register`, `ForgotPassword`, `AddAnimeModal`, `ImportAnimeModal`, crear club en `FriendsPage`.
+- **`aria-label` en botones solo-icono**: send de `DirectChatModal`/`WatchPartyModal`, close de `ImportAnimeModal`, estrellas/caps/save/menu de `AnimeCard`, acciones de `FriendsPage`, minimizar/cerrar de `MusicPlayer`.
+- **`role="alert"`/`role="status"`**: error/aviso en `AnimeDetailsModal`, `AnimeListsModal`, `DirectChatModal`, `WatchPartyModal`, `PublicProfileModal`, `ClubEditModal`, `ClubInviteModal`, `FriendsPage`, `ScheduleCalendar`, `ImportAnimeModal`, `ForgotPassword`.
+- **Horas del calendario**: las celdas clickeables ahora son `role="button"` + `tabIndex` + `onKeyDown` (Enter/Espacio).
+
+**Pendiente menor:** el celular del calendario `PremiumModal` no tiene overlay propio (se incrusta en `SettingsPage`), así que hereda el del contenedor.
 
 ---
 
 ## 7. Cobertura de tests
 
-**Backend (26 archivos `.test.js` + helper `httpTestClient`, `node --test`; 204 tests):** `adsService`, `animeCovers`, `animeImport`, `animeSearch`, `auth`, `avatarStorage`, `billingPayload`, `billingProvider`, `billing`, `clubCommunity`, `dbErrors`, `directWatch`, `httpIntegration`, `lists`, `logger`, `mercadoPagoProvider`, `mercadoPagoWebhook`, `notifications`, `profileXp`, `pushSubscription`, `ratingStreaming`, `scheduleController`, `scheduler`, `social`, `stripeProvider` (nuevo), `validation`.
+**Backend (27 archivos `.test.js` + helper `httpTestClient`, `node --test`; 210 tests):** `adsController` (nuevo), `adsService`, `animeCovers`, `animeImport`, `animeSearch`, `auth`, `avatarStorage`, `billingPayload`, `billingProvider`, `billing`, `clubCommunity`, `dbErrors`, `directWatch`, `httpIntegration`, `lists`, `logger`, `mercadoPagoProvider`, `mercadoPagoWebhook`, `notifications`, `profileXp`, `pushSubscription`, `ratingStreaming`, `scheduleController`, `scheduler`, `social`, `stripeProvider`, `validation`.
 
-**Frontend (23 suites, CRA/Jest; 86 tests):** `AddAnimeModal`, `AdSlot`, `AnimeCard`, `AnimeListsModal`, `DetailsAndProfile`, `DirectWatch`, `Filters`, `MobileNav`, `NotificationBell`, `PublicProfileModal`, `ScheduleCalendar`, `SearchAnime`, `SocialModal`, `ClubsPage`, `Dashboard.mobile`, `Dashboard.nav`, `FriendsPage`, `ProfilePage`, `SettingsPage`, `api`, `importParser`, `navigation`, `user`.
+**Frontend (22 suites, CRA/Jest; 82 tests):** `AddAnimeModal` (+ a11y), `AdSlot`, `AnimeCard`, `AnimeListsModal`, `DetailsAndProfile`, `DirectWatch`, `Filters`, `MobileNav`, `NotificationBell`, `PublicProfileModal`, `ScheduleCalendar`, `SearchAnime`, `Dashboard.mobile`, `Dashboard.nav`, `FriendsPage`, `ProfilePage`, `SettingsPage`, `api`, `importParser`, `navigation`, `user`, `useModal` (nuevo).
 
 **Falta cubrir (prioridad):**
-- Backend: `stripeProvider` (🚧 cubierto el `syncSubscription`; faltan las ramas `checkout.session.completed` / `invoice.payment_failed` y `handleWebhook`), `animeController` CRUD/ownership (incluye `nota`), `notificationController`, `adsController`, `authController` legacy, `imageService` real (`obtenerDatosAnime`/`buscarAnimes`), `pushNotificationService`, `initDatabase` (tablas/migraciones), rate limit.
-- Frontend: `Statistics`, `Navbar`, `MusicPlayer`, `PremiumModal`, `ProfileImageEditor`, `AddAnimeModal` (a11y), `ImportAnimeModal`, `SeasonModal`, `AnimeDetailsModal` (nota/reseña).
+- Backend: `stripeProvider` (🚧 cubierto `syncSubscription`; faltan `checkout.session.completed` / `invoice.payment_failed` y `handleWebhook`), `animeController` CRUD/ownership (incluye `nota`), `notificationController`, `authController` legacy, `imageService` real (`obtenerDatosAnime`/`buscarAnimes`), `pushNotificationService`, `initDatabase` (tablas/migraciones), rate limit.
+- Frontend: `Statistics`, `Navbar`, `MusicPlayer`, `PremiumModal`, `ProfileImageEditor`, `ImportAnimeModal`, `SeasonModal`, `AnimeDetailsModal` (nota/reseña).
 
 ---
 
@@ -146,8 +145,8 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 1. **Migraciones gestionadas:** `initDatabase.js` corre `ALTER TABLE` en cada arranque; conviene un runner de migraciones versionadas (locks, rollback).
 2. **Contratos/constantes compartidos** entre frontend y backend para no duplicar límites de longitud.
-3. **Eliminar o reactivar código muerto** de §5 (decidir por archivo; hoy rompe/cubre nada).
-4. **Accesibilidad sistemática** (§6): un componente `Modal` base con `role`, Escape, focus trap y `aria-*` reduciría la deuda de forma transversal.
+3. ~~**Eliminar o reactivar código muerto** de §5.~~ **✅ hecho (lote 4).**
+4. ~~**Accesibilidad sistemática** (§6): hook/`Modal` base con `role`, Escape, focus trap y `aria-*`.~~ **✅ hecho (lote 4, vía `useModal`).**
 5. **Unificar carga de billing**: `useEntitlements` dispara dos fetches separados en `Dashboard` y `PremiumModal`; cachear/centralizar.
 6. ~~**Manejo de errores de DB consistente** en la ruta de media (503) y logging en `billingController`.~~ **✅ hecho (lote 2).**
 
@@ -176,13 +175,13 @@ Redeploy de Render con los commits pendientes; verificar `/health` y tablas nuev
 - ⏳ Método de pago internacional (MoR: Paddle/Lemon Squeezy).
 - ⏳ Recomendaciones, deep links nativos (app links) y offline real de datos.
 
-### Fase G — Cierre end-to-end de bugs y deuda — 🟡 parcial
+### Fase G — Cierre end-to-end de bugs y deuda — 🟢 casi completa
 Objetivo: dejar el repo sin items abiertos de §3, §4, §5 y §6.
 1. **Bugs de §4**: ✅ todos resueltos (lotes 1–3). §4 sin pendientes de código.
 2. **Stripe `syncSubscription`** (H1): ✅ implementado + sync multi-proveedor + tests.
-3. **Eliminar o reactivar** el código muerto de §5: ⏳ pendiente (decisión por archivo) y quitar logs de depuración.
-4. **Accesibilidad de §6**: ⏳ pendiente (labels, `role="dialog"`, Escape, focus trap, `role="alert"`).
-5. **Tests faltantes de §7**: 🟡 en curso (regresiones de bugs + `stripeProvider` agregados; quedan módulos de §7).
+3. **Eliminar o reactivar** el código muerto de §5: ✅ archivos borrados, símbolos/estado removidos y logs de depuración quitados (lote 4).
+4. **Accesibilidad de §6**: ✅ hook `useModal` (Escape + focus trap + restauración de foco) aplicado a todos los modales; labels, `aria-label`, `role="dialog"` y `role="alert"`/`role="status"` (lote 4).
+5. **Tests faltantes de §7**: 🟡 parcial (agregados `useModal`, `adsController` y a11y de `AddAnimeModal`; quedan módulos listados en §7).
 6. **Deuda técnica de §8**: ⏳ pendiente (empezando por migraciones versionadas; el item 6 ya está hecho).
 
 ---

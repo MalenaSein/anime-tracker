@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Star, Trophy, Save, Loader2, User, Image as ImageIcon, Lock } from 'lucide-react';
 import { profileAPI } from '../services/api';
+import useModal from '../hooks/useModal';
 
 const PublicProfileModal = ({ username, onClose }) => {
   const [loading, setLoading] = useState(true);
@@ -43,14 +44,7 @@ const PublicProfileModal = ({ username, onClose }) => {
     return () => { cancelled = true; };
   }, [username]);
 
-  useEffect(() => {
-    if (!username) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [username, onClose]);
+  const containerRef = useModal(onClose, { enabled: Boolean(username) });
 
   if (!username) return null;
 
@@ -65,6 +59,7 @@ const PublicProfileModal = ({ username, onClose }) => {
     <div className="social-overlay" onClick={onClose}>
       <div
         className="social-modal"
+        ref={containerRef}
         role="dialog"
         aria-modal="true"
         aria-label={`Perfil de ${username}`}
@@ -78,7 +73,7 @@ const PublicProfileModal = ({ username, onClose }) => {
         </div>
 
         <div className="social-body">
-          {error && !privateProfile && <div className="anime-details-error">{error}</div>}
+          {error && !privateProfile && <div className="anime-details-error" role="alert">{error}</div>}
 
           {loading ? (
             <div className="anime-details-loading">

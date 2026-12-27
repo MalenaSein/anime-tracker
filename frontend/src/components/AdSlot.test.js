@@ -6,7 +6,6 @@ import { adsAPI } from '../services/api';
 jest.mock('../services/api', () => ({
   adsAPI: {
     getForSlot: jest.fn(),
-    getConsent: jest.fn(),
     setConsent: jest.fn()
   }
 }));

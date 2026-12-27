@@ -21,13 +21,8 @@ export function register(config) {
     // Fix crítico #2: PUBLIC_URL da el base path correcto (/anime-tracker en producción)
     const swUrl = `${process.env.PUBLIC_URL || ''}/sw-anime.js`;
 
-    console.log('📋 Registrando SW desde:', swUrl);
-
     if (isLocalhost) {
       checkValidServiceWorker(swUrl, config);
-      navigator.serviceWorker.ready.then(() => {
-        console.log('✅ SW activo en localhost');
-      });
     } else {
       registerValidSW(swUrl, config);
     }
@@ -41,8 +36,6 @@ function registerValidSW(swUrl, config) {
       scope: `${process.env.PUBLIC_URL || ''}/`
     })
     .then((registration) => {
-      console.log('✅ SW registrado, scope:', registration.scope);
-
       registration.onupdatefound = () => {
         const installingWorker = registration.installing;
         if (!installingWorker) return;
@@ -50,10 +43,8 @@ function registerValidSW(swUrl, config) {
         installingWorker.onstatechange = () => {
           if (installingWorker.state === 'installed') {
             if (navigator.serviceWorker.controller) {
-              console.log('🔄 Nueva versión del SW disponible');
               if (config?.onUpdate) config.onUpdate(registration);
             } else {
-              console.log('📦 Contenido cacheado para uso offline');
               if (config?.onSuccess) config.onSuccess(registration);
             }
           }
@@ -82,14 +73,6 @@ function checkValidServiceWorker(swUrl, config) {
       }
     })
     .catch(() => {
-      console.log('📡 Sin conexión — app en modo offline');
+      // Sin conexión — la app sigue en modo offline
     });
-}
-
-export function unregister() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.ready
-      .then((registration) => registration.unregister())
-      .catch((error) => console.error(error.message));
-  }
 }

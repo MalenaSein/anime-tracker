@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X, Loader2, Minus, Plus, Send, Clapperboard, User } from 'lucide-react';
 import { socialAPI, animeAPI } from '../services/api';
 import AnimeCover from './AnimeCover';
+import useModal from '../hooks/useModal';
 
 const POLL_MS = 4000;
 const POSITION_STEP = 5;
@@ -23,14 +24,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   const listRef = useRef(null);
-
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  const containerRef = useModal(onClose);
 
   // Cargar la lista de animes para elegir con qué empezar (cuando se invita).
   useEffect(() => {
@@ -152,6 +146,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
     <div className="social-overlay" onClick={onClose}>
       <div
         className="watch-party-modal"
+        ref={containerRef}
         role="dialog"
         aria-modal="true"
         aria-label="Ver en conjunto"
@@ -165,7 +160,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
         </div>
 
         <div className="watch-party-body">
-          {error && <div className="anime-details-error">{error}</div>}
+          {error && <div className="anime-details-error" role="alert">{error}</div>}
 
           {!party ? (
             busy ? (
@@ -270,7 +265,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
                     aria-label="Mensaje de la sesión"
                     maxLength={500}
                   />
-                  <button type="submit" className="btn-details-primary" disabled={!text.trim()}>
+                  <button type="submit" className="btn-details-primary" disabled={!text.trim()} aria-label="Enviar mensaje">
                     <Send size={15} />
                   </button>
                 </form>
