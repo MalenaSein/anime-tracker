@@ -36,6 +36,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   window.innerWidth = 1024;
+  window.sessionStorage.clear();
   jest.clearAllMocks();
 });
 
@@ -45,6 +46,8 @@ test('ScheduleCalendar crea un horario para un anime', async () => {
     id: 1, anime_id: 5, day: 0, hour: 0, minute: 0, notification_enabled: true
   });
 
+  // Fija el día mostrado en Lunes (0) para que el test no dependa de la fecha.
+  window.sessionStorage.setItem('animeTracker:calendarDay', '0');
   window.innerWidth = 480;
   mount(<ScheduleCalendar animes={[{ id: 5, nombre: 'One Piece', estado: 'viendo' }]} />);
   await flush();
@@ -94,6 +97,8 @@ test('ScheduleCalendar permite editar un horario existente', async () => {
     id: 11, anime_id: 5, day: 3, hour: 0, minute: 0, notification_enabled: true, anime_nombre: 'One Piece'
   });
 
+  // Fija el día mostrado en Lunes (0) para que el test no dependa de la fecha.
+  window.sessionStorage.setItem('animeTracker:calendarDay', '0');
   window.innerWidth = 480;
   mount(<ScheduleCalendar animes={[{ id: 5, nombre: 'One Piece', estado: 'viendo' }]} />);
   await flush();
@@ -128,4 +133,51 @@ test('ScheduleCalendar permite editar un horario existente', async () => {
     day: 3,
     hour: 0
   }));
+});
+
+const DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const todayIndex = () => (new Date().getDay() + 6) % 7;
+
+test('en mobile el calendario abre en el día actual y lo marca como Hoy', async () => {
+  window.sessionStorage.clear();
+  scheduleAPI.getAll.mockResolvedValue([]);
+
+  window.innerWidth = 480;
+  mount(<ScheduleCalendar animes={[]} />);
+  await flush();
+
+  const index = todayIndex();
+  expect(container.textContent).toContain(DAY_NAMES[index]);
+  expect(container.textContent).toContain('Hoy');
+  expect(window.sessionStorage.getItem('animeTracker:calendarDay')).toBe(String(index));
+});
+
+test('en mobile el calendario conserva el día guardado en sessionStorage', async () => {
+  const stored = (todayIndex() + 1) % 7;
+  window.sessionStorage.setItem('animeTracker:calendarDay', String(stored));
+  scheduleAPI.getAll.mockResolvedValue([]);
+
+  window.innerWidth = 480;
+  mount(<ScheduleCalendar animes={[]} />);
+  await flush();
+
+  expect(container.textContent).toContain(DAY_NAMES[stored]);
+  expect(container.textContent).not.toContain('Hoy');
+});
+
+test('en mobile al navegar se persiste el nuevo día', async () => {
+  window.sessionStorage.clear();
+  scheduleAPI.getAll.mockResolvedValue([]);
+
+  window.innerWidth = 480;
+  mount(<ScheduleCalendar animes={[]} />);
+  await flush();
+
+  const next = (todayIndex() + 1) % 7;
+  const nextButton = container.querySelector('button[aria-label="Día siguiente"]');
+  act(() => {
+    nextButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+
+  expect(window.sessionStorage.getItem('animeTracker:calendarDay')).toBe(String(next));
 });

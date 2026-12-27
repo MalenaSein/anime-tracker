@@ -18,30 +18,34 @@ import SearchAnime from '../components/SearchAnime';
 import AnimeListsModal from '../components/AnimeListsModal';
 import AdSlot from '../components/AdSlot';
 import useEntitlements from '../hooks/useEntitlements';
+import { parseNavState, buildNavQuery } from '../utils/navigation';
 
 const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const { entitlements, refresh: refreshEntitlements } = useEntitlements();
+  const [initialNav] = useState(() => parseNavState(window.location.search));
   const [animes, setAnimes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
-  const [activeTab, setActiveTab] = useState('viendo');
-  const [showStatistics, setShowStatistics] = useState(false);
-  const [showSchedule, setShowSchedule] = useState(false);
+  const [activeTab, setActiveTab] = useState(initialNav.tab);
+  const [showStatistics, setShowStatistics] = useState(initialNav.section === 'statistics');
+  const [showSchedule, setShowSchedule] = useState(initialNav.section === 'calendar');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [showSeasonModal, setShowSeasonModal] = useState(false);
-  const [showProfile, setShowProfile] = useState(false);
+  const [showProfile, setShowProfile] = useState(initialNav.section === 'profile');
   const [showSettings, setShowSettings] = useState(false);
-  const [showFriends, setShowFriends] = useState(false);
+  const [showFriends, setShowFriends] = useState(
+    initialNav.section === 'friends' || initialNav.section === 'clubs'
+  );
   const [showClubs, setShowClubs] = useState(false);
-  const [showSearch, setShowSearch] = useState(false);
+  const [showSearch, setShowSearch] = useState(initialNav.section === 'search');
   const [showLists, setShowLists] = useState(false);
-  const [clubsInitialId, setClubsInitialId] = useState(null);
-  const [initialChatFriendId, setInitialChatFriendId] = useState(null);
-  const [friendsTab, setFriendsTab] = useState('amigos');
+  const [clubsInitialId, setClubsInitialId] = useState(initialNav.club);
+  const [initialChatFriendId, setInitialChatFriendId] = useState(initialNav.chat);
+  const [friendsTab, setFriendsTab] = useState(initialNav.section === 'clubs' ? 'clubes' : 'amigos');
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentUser, setCurrentUser] = useState(user);
-  const [filters, setFilters] = useState({ rating: '', sortBy: 'updated' });
+  const [filters, setFilters] = useState({ rating: '', sortBy: 'updated', search: '' });
   const [message, setMessage] = useState(null);
   const messageTimer = useRef(null);
 
@@ -55,32 +59,9 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const social = params.get('social');
     const billing = params.get('billing');
-    const view = params.get('view');
-    const clubParam = params.get('club');
-    const chatParam = params.get('chat');
-    if (!social && !billing && view !== 'clubs' && view !== 'calendar') return;
+    if (!billing) return;
 
-    if (view === 'calendar') {
-      setShowSchedule(true);
-      setShowFriends(false);
-      setShowProfile(false);
-      setShowStatistics(false);
-      setShowSearch(false);
-      setActiveTab('');
-      closeClubsQuery();
-    } else if (view === 'clubs' || social === 'clubs') {
-      const clubId = Number(clubParam);
-      setClubsInitialId(Number.isInteger(clubId) && clubId > 0 ? clubId : null);
-      setFriendsTab('clubes');
-      setShowFriends(true);
-    } else if (social === 'friends' || social === 'watch-party') {
-      const chatId = Number(chatParam);
-      setInitialChatFriendId(Number.isInteger(chatId) && chatId > 0 ? chatId : null);
-      setFriendsTab('amigos');
-      setShowFriends(true);
-    }
     if (billing === 'success') {
       notify('success', 'Pago recibido. Premium puede tardar unos segundos en activarse.');
       const reconcile = () => billingAPI.sync().catch(() => null).then(() => refreshEntitlements());
@@ -93,10 +74,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
       refreshEntitlements();
     }
 
-    if (social === 'clubs') params.set('view', 'clubs');
-    params.delete('social');
     params.delete('billing');
-    params.delete('chat');
     const query = params.toString();
     window.history.replaceState(
       {},
@@ -113,7 +91,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     setShowClubs(false);
     setShowSearch(false);
     setShowFriends(false);
-    closeClubsQuery();
   };
 
   const openSocial = () => {
@@ -152,8 +129,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     setShowClubs(false);
     setShowSearch(false);
     setShowFriends(false);
-    setActiveTab('');
-    closeClubsQuery();
   };
 
   const closeFriends = () => {
@@ -171,23 +146,34 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     setShowStatistics(false);
     setShowSchedule(false);
     setShowSearch(false);
-    const params = new URLSearchParams(window.location.search);
-    params.delete('social');
-    params.delete('billing');
-    params.set('view', 'clubs');
-    if (normalizedId) params.set('club', String(normalizedId));
-    else params.delete('club');
-    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}${window.location.hash}`);
   };
 
-  const closeClubsQuery = () => {
-    const params = new URLSearchParams(window.location.search);
-    if (!params.has('view') && !params.has('club')) return;
-    params.delete('view');
-    params.delete('club');
-    const query = params.toString();
-    window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
-  };
+  // Sección canónica derivada del estado, usada para persistir la ubicación.
+  const section = showProfile
+    ? 'profile'
+    : showFriends
+      ? (friendsTab === 'clubes' ? 'clubs' : 'friends')
+      : showSearch
+        ? 'search'
+        : showSchedule
+          ? 'calendar'
+          : showStatistics
+            ? 'statistics'
+            : 'animes';
+
+  // Único punto que escribe la URL: refleja la navegación para poder
+  // restaurarla al recargar. Usa replaceState para no llenar el historial.
+  useEffect(() => {
+    const query = buildNavQuery(
+      { section, tab: activeTab, club: clubsInitialId, chat: initialChatFriendId },
+      window.location.search
+    );
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+    );
+  }, [section, activeTab, clubsInitialId, initialChatFriendId]);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -315,6 +301,11 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const getFilteredAnimes = () => {
     let filtered = animes.filter(a => a.estado === activeTab);
 
+    const searchTerm = (filters.search || '').trim().toLowerCase();
+    if (searchTerm) {
+      filtered = filtered.filter(a => (a.nombre || '').toLowerCase().includes(searchTerm));
+    }
+
     if (filters.rating) {
       const exactRating = parseInt(filters.rating);
       filtered = filtered.filter(a => a.calificacion === exactRating);
@@ -391,7 +382,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => { setActiveTab(tab.id); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setShowSearch(false); setShowFriends(false); closeClubsQuery(); }}
+                  onClick={() => { setActiveTab(tab.id); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setShowSearch(false); setShowFriends(false); }}
                   className={`nav-tab ${isActive ? 'nav-tab-active' : ''}`}
                 >
                   {tab.label} ({animes.filter(a => a.estado === tab.id).length})
@@ -400,21 +391,21 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
             })}
 
             <button
-              onClick={() => { setShowSearch(true); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setActiveTab(''); setShowFriends(false); closeClubsQuery(); }}
+              onClick={() => { setShowSearch(true); setShowStatistics(false); setShowSchedule(false); setShowClubs(false); setShowFriends(false); }}
               className={`nav-tab ${showSearch ? 'nav-tab-active' : ''}`}
             >
               Buscar
             </button>
 
             <button
-              onClick={() => { setShowStatistics(true); setShowSchedule(false); setShowClubs(false); setShowSearch(false); setShowFriends(false); closeClubsQuery(); }}
+              onClick={() => { setShowStatistics(true); setShowSchedule(false); setShowClubs(false); setShowSearch(false); setShowFriends(false); }}
               className={`nav-tab ${showStatistics && !showSchedule ? 'nav-tab-active' : ''}`}
             >
               Estadísticas
             </button>
 
             <button
-              onClick={() => { setShowSchedule(true); setShowStatistics(false); setShowClubs(false); setShowSearch(false); setActiveTab(''); setShowFriends(false); closeClubsQuery(); }}
+              onClick={() => { setShowSchedule(true); setShowStatistics(false); setShowClubs(false); setShowSearch(false); setShowFriends(false); }}
               className={`nav-tab nav-tab-calendar ${showSchedule ? 'nav-tab-active' : ''}`}
             >
               Calendario
@@ -423,7 +414,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
             {!isMobile && (
               <>
                 <button
-                  onClick={() => { openFriends(); closeClubsQuery(); }}
+                  onClick={() => { openFriends(); }}
                   className={`nav-tab ${showFriends && friendsTab === 'amigos' ? 'nav-tab-active' : ''}`}
                 >
                   Amigos
@@ -531,10 +522,16 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
 
               {filteredAnimes.length === 0 ? (
                 <div className="list-empty">
-                  {activeTab === 'viendo' && 'No hay animes en esta categoría'}
-                  {activeTab === 'por_ver' && 'No hay animes en "Por Ver". Agregá algunos para empezar.'}
-                  {activeTab === 'completado' && 'No hay animes completados con estos filtros'}
-                  {activeTab === 'abandonado' && 'No hay animes abandonados con estos filtros'}
+                  {(filters.search || '').trim()
+                    ? `No se encontraron animes con ese nombre en esta categoría`
+                    : (
+                      <>
+                        {activeTab === 'viendo' && 'No hay animes en esta categoría'}
+                        {activeTab === 'por_ver' && 'No hay animes en "Por Ver". Agregá algunos para empezar.'}
+                        {activeTab === 'completado' && 'No hay animes completados con estos filtros'}
+                        {activeTab === 'abandonado' && 'No hay animes abandonados con estos filtros'}
+                      </>
+                    )}
                 </div>
               ) : isMobile ? (
                 <div>
@@ -612,7 +609,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           setShowClubs(false);
           setShowSearch(false);
           setShowFriends(false);
-          closeClubsQuery();
         }}
         onShowSchedule={() => {
           setShowProfile(false);
@@ -621,8 +617,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           setShowClubs(false);
           setShowSearch(false);
           setShowFriends(false);
-          setActiveTab('');
-          closeClubsQuery();
         }}
         onOpenProfile={openProfile}
         onOpenFriends={openFriends}

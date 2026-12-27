@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Filter } from 'lucide-react';
+import { Filter, Search, X } from 'lucide-react';
 
 // ============================================
 // COMPONENTE FILTERS
@@ -64,6 +64,37 @@ const Filters = ({ filters, setFilters, isMobile = false }) => {
       background: 'var(--sunken)',
       color: 'var(--text)'
     },
+    searchWrapper: {
+      position: 'relative',
+      display: 'flex',
+      alignItems: 'center'
+    },
+    searchIcon: {
+      position: 'absolute',
+      left: isMobile ? '0.55rem' : '0.6rem',
+      color: 'var(--text-subtle)',
+      pointerEvents: 'none'
+    },
+    searchInput: {
+      width: '100%',
+      padding: isMobile ? '0.45rem 2rem 0.45rem 1.85rem' : '0.5rem 2.2rem 0.5rem 2.1rem',
+      border: '1px solid var(--border)',
+      borderRadius: '0.375rem',
+      fontSize: isMobile ? '0.85rem' : '0.875rem',
+      background: 'var(--sunken)',
+      color: 'var(--text)'
+    },
+    clearSearch: {
+      position: 'absolute',
+      right: '0.35rem',
+      display: 'flex',
+      alignItems: 'center',
+      background: 'transparent',
+      border: 'none',
+      cursor: 'pointer',
+      color: 'var(--text-muted)',
+      padding: '0.2rem'
+    },
     clearButton: {
       background: 'var(--danger)',
       color: 'var(--on-primary)',
@@ -98,6 +129,35 @@ const Filters = ({ filters, setFilters, isMobile = false }) => {
 
       {showFilters && (
         <div id="filters-panel" style={styles.filtersGrid}>
+          <div style={{ ...styles.filterGroup, gridColumn: '1 / -1' }}>
+            <label htmlFor="filter-search" style={styles.label}>Buscar</label>
+            <div style={styles.searchWrapper}>
+              <Search size={isMobile ? 15 : 16} style={styles.searchIcon} aria-hidden="true" />
+              <input
+                id="filter-search"
+                type="search"
+                value={filters.search || ''}
+                onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+                placeholder="Buscar anime por nombre..."
+                aria-label="Buscar anime por nombre en mi biblioteca"
+                autoComplete="off"
+                maxLength={100}
+                style={styles.searchInput}
+              />
+              {filters.search ? (
+                <button
+                  type="button"
+                  onClick={() => setFilters({ ...filters, search: '' })}
+                  style={styles.clearSearch}
+                  aria-label="Limpiar búsqueda"
+                  title="Limpiar búsqueda"
+                >
+                  <X size={isMobile ? 14 : 16} />
+                </button>
+              ) : null}
+            </div>
+          </div>
+
           <div style={styles.filterGroup}>
             <label htmlFor="filter-rating" style={styles.label}>Calificación</label>
             <select
@@ -134,7 +194,7 @@ const Filters = ({ filters, setFilters, isMobile = false }) => {
 
           <div style={{ display: 'flex', alignItems: 'flex-end' }}>
             <button
-              onClick={() => setFilters({ rating: '', sortBy: 'updated' })}
+              onClick={() => setFilters({ rating: '', sortBy: 'updated', search: '' })}
               style={styles.clearButton}
               onMouseOver={(e) => e.target.style.background = 'var(--danger-hover)'}
               onMouseOut={(e) => e.target.style.background = 'var(--danger)'}

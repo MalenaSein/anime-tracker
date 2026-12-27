@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Bell, BellOff, Plus, X, Clock, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Edit2 } from 'lucide-react';
 import { scheduleAPI } from '../services/api';
+import { readStoredDay, writeStoredDay } from '../utils/navigation';
 
 const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = ['00', '15', '30', '45'];
+
+// Índice de hoy en el arreglo DAYS (0 = Lunes). Usa la fecha local del
+// dispositivo, así que respeta la zona horaria del usuario.
+const getTodayIndex = () => (new Date().getDay() + 6) % 7;
 
 const createStyles = (isMobile) => ({
   container: {
@@ -63,6 +68,25 @@ const createStyles = (isMobile) => ({
     fontSize: '1.25rem',
     fontWeight: '700',
     color: 'var(--text-strong)'
+  },
+  dayTitleGroup: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '0.25rem'
+  },
+  todayBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    background: 'var(--primary-soft)',
+    color: 'var(--primary)',
+    border: '1px solid var(--primary)',
+    borderRadius: '1rem',
+    padding: '0.1rem 0.5rem',
+    fontSize: '0.65rem',
+    fontWeight: '700',
+    letterSpacing: '0.05em',
+    textTransform: 'uppercase'
   },
   hoursList: {
     display: 'flex',
@@ -427,21 +451,28 @@ const ScheduleItemComponent = ({ schedule, anime, onDelete, onToggle, onEdit, st
 const MobileCalendar = ({
   styles, animes, selectedDay, navigateDay, getSchedulesForCell, openAddModal, onDelete, onToggle, onEdit
 }) => {
+  const isToday = selectedDay === getTodayIndex();
+
   return (
     <div style={styles.mobileContainer}>
       <div style={styles.daySelector}>
         <button
           onClick={() => navigateDay(-1)}
           style={styles.navButton}
+          aria-label="Día anterior"
           onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
           onMouseOut={(e) => e.target.style.background = 'var(--border)'}
         >
           <ChevronLeft size={24} />
         </button>
-        <div style={styles.dayTitle}>{DAYS[selectedDay]}</div>
+        <div style={styles.dayTitleGroup}>
+          <div style={styles.dayTitle}>{DAYS[selectedDay]}</div>
+          {isToday && <span style={styles.todayBadge}>Hoy</span>}
+        </div>
         <button
           onClick={() => navigateDay(1)}
           style={styles.navButton}
+          aria-label="Día siguiente"
           onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
           onMouseOut={(e) => e.target.style.background = 'var(--border)'}
         >
@@ -755,7 +786,10 @@ const ScheduleCalendar = ({ animes }) => {
   const [editingScheduleId, setEditingScheduleId] = useState(null);
   const [selectedCell, setSelectedCell] = useState(null);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
-  const [selectedDay, setSelectedDay] = useState(0);
+  const [selectedDay, setSelectedDay] = useState(() => {
+    const stored = readStoredDay();
+    return stored !== null ? stored : getTodayIndex();
+  });
   const [errorMsg, setErrorMsg] = useState('');
   const [formData, setFormData] = useState({
     animeId: '',
@@ -779,6 +813,11 @@ const ScheduleCalendar = ({ animes }) => {
   useEffect(() => {
     loadSchedules();
   }, []);
+
+  // Conserva el día elegido (mobile) para restaurarlo al recargar.
+  useEffect(() => {
+    writeStoredDay(selectedDay);
+  }, [selectedDay]);
 
   const loadSchedules = async () => {
     try {

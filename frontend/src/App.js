@@ -8,6 +8,7 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import ForgotPassword from './pages/ForgotPassword';
 import VerifyEmail from './pages/VerifyEmail';
+import { clearNavStorage, clearNavUrl } from './utils/navigation';
 
 const App = () => {
   const [currentUser, setCurrentUser] = useState(null);
@@ -63,6 +64,8 @@ const App = () => {
         } else {
           localStorage.removeItem('token');
           localStorage.removeItem('user');
+          clearNavStorage();
+          clearNavUrl();
           setCurrentUser(null);
         }
       } catch (error) {
@@ -114,6 +117,8 @@ const App = () => {
     await unsubscribeFromPush();
     const { signOut } = await import('firebase/auth');
     await signOut(auth);
+    clearNavStorage();
+    clearNavUrl();
     setScreen('login');
   };
 
