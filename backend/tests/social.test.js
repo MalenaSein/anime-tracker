@@ -252,7 +252,7 @@ test('joinClub devuelve 404 si el club no existe', async () => {
 
 test('deleteClub solo permite al dueño eliminar', async () => {
   const restoreDb = mockQuery(async (sql) => {
-    if (sql.startsWith('SELECT owner_id FROM clubs WHERE id = ?')) {
+    if (sql.startsWith('SELECT owner_id, avatar_url, cover_url FROM clubs WHERE id = ?')) {
       return [[{ owner_id: 2 }]];
     }
     throw new Error(`Query no esperada: ${sql}`);
@@ -262,6 +262,33 @@ test('deleteClub solo permite al dueño eliminar', async () => {
     const res = createRes();
     await socialController.deleteClub({ user: { id: 1 }, params: { id: '5' } }, res);
     assert.equal(res.statusCode, 403);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('deleteClub borra las imágenes locales del club de la base', async () => {
+  const avatarUrl = '/uploads/club-avatars/5-aaa.png';
+  const coverUrl = '/uploads/club-covers/5-bbb.jpg';
+  const deleted = [];
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.startsWith('SELECT owner_id, avatar_url, cover_url FROM clubs WHERE id = ?')) {
+      return [[{ owner_id: 1, avatar_url: avatarUrl, cover_url: coverUrl }]];
+    }
+    if (sql.startsWith('DELETE FROM clubs')) return [{}];
+    if (sql.startsWith('DELETE FROM media')) {
+      deleted.push(params[0]);
+      return [{}];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.deleteClub({ user: { id: 1 }, params: { id: '5' } }, res);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(deleted.sort(), [avatarUrl, coverUrl].sort());
   } finally {
     restoreDb();
   }

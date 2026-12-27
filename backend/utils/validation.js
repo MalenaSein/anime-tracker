@@ -1,5 +1,9 @@
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// usuarios.email es VARCHAR(100); más allá de eso MySQL falla/trunca en modo
+// estricto, así que la validación acota la longitud antes de llegar a la DB.
+const EMAIL_MAX_LENGTH = 100;
+
 const ESTADOS_ANIME = ['viendo', 'completado', 'abandonado', 'por_ver'];
 const MINUTOS_VALIDOS = [0, 15, 30, 45];
 
@@ -7,7 +11,9 @@ const isNonEmptyString = (value) =>
   typeof value === 'string' && value.trim().length > 0;
 
 const isValidEmail = (value) =>
-  typeof value === 'string' && EMAIL_REGEX.test(value.trim());
+  typeof value === 'string'
+  && value.trim().length <= EMAIL_MAX_LENGTH
+  && EMAIL_REGEX.test(value.trim());
 
 const toInteger = (value) => {
   if (typeof value === 'boolean') return null;

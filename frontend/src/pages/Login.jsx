@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import ThemeToggle from '../components/ThemeToggle';
+import { usernameFromEmail } from '../utils/user';
 
 const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
   const [formData, setFormData] = useState({ email: '', password: '' });
@@ -22,7 +23,7 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
         onLogin({
           id: result.user.uid,
           authMethod: 'firebase',
-          username: result.user.displayName || result.user.email.split('@')[0],
+          username: result.user.displayName || usernameFromEmail(result.user.email),
           email: result.user.email,
           emailVerified: Boolean(result.user.emailVerified)
         });
@@ -45,7 +46,7 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
         onLogin({
           id: result.user.uid,
           authMethod: 'firebase',
-          username: result.user.displayName || result.user.email.split('@')[0],
+          username: result.user.displayName || usernameFromEmail(result.user.email),
           email: result.user.email,
           emailVerified: Boolean(result.user.emailVerified),
           photoURL: result.user.photoURL

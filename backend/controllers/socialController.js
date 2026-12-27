@@ -460,7 +460,7 @@ exports.getClubs = async (req, res) => {
 // Resuelve el valor de una imagen de club a una ruta/URL almacenable.
 // Acepta: undefined (sin cambios), null/'' (limpiar), data URL base64
 // (sube archivo) o URL https válida.
-function resolveClubImage(value, currentUrl, kind, clubId) {
+function resolveClubImage(value, currentUrl, kind, clubId, executor = db) {
   if (value === undefined) {
     return { url: currentUrl };
   }
@@ -478,7 +478,7 @@ function resolveClubImage(value, currentUrl, kind, clubId) {
       return { error: `Imagen inválida. Usá PNG, JPG o WebP de hasta ${megabytes} MB` };
     }
     const save = kind === 'cover' ? saveClubCover : saveClubAvatar;
-    return save(clubId, parsed.buffer, parsed.ext)
+    return save(clubId, parsed.buffer, parsed.ext, executor)
       .then((url) => ({ url, removed: currentUrl }));
   }
   if (isValidHttpsUrl(value)) {
@@ -532,12 +532,12 @@ exports.createClub = async (req, res) => {
 
     // Imágenes opcionales (data URL base64 o URL https). Se resuelven después
     // del insert para poder nombrar los archivos con el id del club.
-    const avatarResult = await resolveClubImage(req.body?.avatar_url, null, 'avatar', result.insertId);
+    const avatarResult = await resolveClubImage(req.body?.avatar_url, null, 'avatar', result.insertId, connection);
     if (avatarResult.error) {
       await connection.rollback();
       return res.status(400).json({ error: avatarResult.error });
     }
-    const coverResult = await resolveClubImage(req.body?.cover_url, null, 'cover', result.insertId);
+    const coverResult = await resolveClubImage(req.body?.cover_url, null, 'cover', result.insertId, connection);
     if (coverResult.error) {
       await connection.rollback();
       return res.status(400).json({ error: coverResult.error });
@@ -744,7 +744,7 @@ exports.deleteClub = async (req, res) => {
       return res.status(400).json({ error: 'Club inválido' });
     }
 
-    const [rows] = await db.query('SELECT owner_id FROM clubs WHERE id = ?', [clubId]);
+    const [rows] = await db.query('SELECT owner_id, avatar_url, cover_url FROM clubs WHERE id = ?', [clubId]);
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Club no encontrado' });
     }
@@ -753,6 +753,10 @@ exports.deleteClub = async (req, res) => {
     }
 
     await db.query('DELETE FROM clubs WHERE id = ? AND owner_id = ?', [clubId, userId]);
+    // El borrado en cascada elimina las filas de clubes, pero no las imágenes
+    // guardadas en `media`: las limpiamos explícitamente para no dejar huérfanas.
+    deleteLocalClubAvatarUrl(rows[0].avatar_url);
+    deleteLocalClubCoverUrl(rows[0].cover_url);
     res.json({ message: 'Club eliminado' });
   } catch (error) {
     logger.error('❌ Error eliminando club:', error);

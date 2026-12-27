@@ -108,3 +108,27 @@ test('AnimeCard permite finalizar sin calificación', async () => {
     calificacion: 0
   }));
 });
+
+test('AnimeCard suma capítulos aunque el valor llegue como string', async () => {
+  const onUpdate = jest.fn().mockResolvedValue(true);
+  mount(
+    <AnimeCard
+      anime={{ id: 5, nombre: 'Naruto', tipo: 'Shonen', estado: 'viendo', capitulos_vistos: '10', calificacion: 0 }}
+      isWatching
+      onUpdate={onUpdate}
+      onDelete={jest.fn()}
+      isMobile
+    />
+  );
+
+  const plusButton = container.querySelector('button[aria-label="Sumar capítulo"]');
+  await act(async () => {
+    plusButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(onUpdate).toHaveBeenCalledWith(5, expect.objectContaining({
+    capitulos_vistos: 11
+  }));
+});

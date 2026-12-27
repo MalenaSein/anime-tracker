@@ -217,27 +217,9 @@ const authMiddleware = async (req, res, next) => {
       });
     }
 
+    let decoded;
     try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      // Los tokens viejos no incluían email; se completa desde la DB para que
-      // los flujos que lo necesitan (p. ej. checkout Premium) funcionen.
-      let email = decoded.email || null;
-      if (!email && decoded.id) {
-        const [rows] = await db.query('SELECT email FROM usuarios WHERE id = ? LIMIT 1', [decoded.id]);
-        email = rows[0]?.email || null;
-      }
-
-      req.user = {
-        id: decoded.id,
-        username: decoded.username,
-        email,
-        authMethod: 'jwt_legacy'
-      };
-
-      logger.debug('Auth JWT legacy OK (id %d)', decoded.id);
-      return next();
-
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch (jwtError) {
       if (jwtError.name === 'TokenExpiredError') {
         return res.status(401).json({
@@ -247,6 +229,43 @@ const authMiddleware = async (req, res, next) => {
       }
       return res.status(401).json({ error: 'Token inválido' });
     }
+
+    if (!decoded.id) {
+      return res.status(401).json({ error: 'Token inválido' });
+    }
+
+    // Un token legacy puede sobrevivir a una cuenta borrada. Verificamos que el
+    // usuario exista para no caer en un FK error no mapeado (500) al escribir.
+    let userRow;
+    try {
+      const [rows] = await db.query(
+        'SELECT id, email, username FROM usuarios WHERE id = ? LIMIT 1',
+        [decoded.id]
+      );
+      userRow = rows[0];
+    } catch (dbError) {
+      logger.error('DB error en authMiddleware (legacy):', dbError.message);
+      return res.status(503).json({
+        error: 'Base de datos no disponible. Intentá nuevamente más tarde.'
+      });
+    }
+
+    if (!userRow) {
+      return res.status(401).json({
+        error: 'Tu cuenta ya no existe. Iniciá sesión nuevamente.',
+        code: 'USER_NOT_FOUND'
+      });
+    }
+
+    req.user = {
+      id: decoded.id,
+      username: userRow.username || decoded.username,
+      email: userRow.email || decoded.email || null,
+      authMethod: 'jwt_legacy'
+    };
+
+    logger.debug('Auth JWT legacy OK (id %d)', decoded.id);
+    return next();
 
   } catch (error) {
     logger.error('Error en authMiddleware:', error.message);

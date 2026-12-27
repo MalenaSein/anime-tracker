@@ -48,9 +48,9 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
   const progress = data?.progress || {};
   const achievements = data?.achievements || [];
   const accentColor = profile.accent_color || '#8e3a4b';
-  const username = user.username || 'usuario';
+  const username = user?.username || 'usuario';
 
-  const avatarUrl = profile.avatar_url || user.avatarUrl || '';
+  const avatarUrl = profile.avatar_url || user?.avatarUrl || '';
   const bannerUrl = profile.banner_url || '';
   const showAvatar = Boolean(avatarUrl) && brokenAvatar !== avatarUrl;
   const showBanner = Boolean(bannerUrl) && brokenBanner !== bannerUrl;

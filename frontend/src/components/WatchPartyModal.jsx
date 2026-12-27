@@ -34,7 +34,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
 
   // Cargar la lista de animes para elegir con qué empezar (cuando se invita).
   useEffect(() => {
-    if (partyId || !friend) return undefined;
+    if (partyId || !friendId) return undefined;
     let cancelled = false;
     setAnimesLoading(true);
     animeAPI.getAll()

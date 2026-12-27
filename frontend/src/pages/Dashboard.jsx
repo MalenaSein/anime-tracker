@@ -60,13 +60,14 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const billing = params.get('billing');
-    if (!billing) return;
+    if (!billing) return undefined;
 
+    let reconcileTimer = null;
     if (billing === 'success') {
       notify('success', 'Pago recibido. Premium puede tardar unos segundos en activarse.');
       const reconcile = () => billingAPI.sync().catch(() => null).then(() => refreshEntitlements());
       reconcile();
-      window.setTimeout(reconcile, 4000);
+      reconcileTimer = window.setTimeout(reconcile, 4000);
     } else if (billing === 'cancel') {
       notify('error', 'Pago cancelado.');
     } else if (billing === 'portal') {
@@ -81,6 +82,9 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
       '',
       `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
     );
+    return () => {
+      if (reconcileTimer) window.clearTimeout(reconcileTimer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

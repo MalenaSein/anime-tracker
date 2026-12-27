@@ -55,6 +55,7 @@ exports.createCheckout = async (req, res) => {
     });
     res.json(session);
   } catch (error) {
+    logger.error('❌ Error creando checkout:', error);
     const status = error.statusCode || 503;
     res.status(status).json({ error: error.message, code: error.code || 'BILLING_ERROR' });
   }
@@ -67,6 +68,7 @@ exports.createPortal = async (req, res) => {
     const session = await billingProvider.createPortalSession(req.user.id, { provider });
     res.json(session);
   } catch (error) {
+    logger.error('❌ Error creando sesión del portal:', error);
     const status = error.statusCode || 503;
     res.status(status).json({ error: error.message, code: error.code || 'BILLING_ERROR' });
   }
@@ -78,6 +80,7 @@ exports.sync = async (req, res) => {
     const result = await billingProvider.syncSubscription(req.user.id, { provider });
     res.json({ ...result, entitlements: await getEntitlements(req.user.id) });
   } catch (error) {
+    logger.error('❌ Error sincronizando suscripción:', error);
     const status = error.statusCode || 503;
     res.status(status).json({ error: error.message, code: error.code || 'BILLING_ERROR' });
   }
@@ -88,6 +91,7 @@ exports.webhook = async (req, res) => {
     await billingProvider.handleWebhook(req, req.params.provider);
     res.json({ received: true });
   } catch (error) {
+    logger.error('❌ Error procesando webhook de pago:', error);
     const status = error.statusCode || 503;
     res.status(status).json({ error: error.message, code: error.code || 'BILLING_ERROR' });
   }

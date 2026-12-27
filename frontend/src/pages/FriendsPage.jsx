@@ -301,6 +301,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     };
     load();
     return () => { cancelled = true; };
+    // loadClubs depende de clubQuery/clubsOffset que este efecto resetea; se
+    // recarga por pestaña. Evitamos re-disparos al cambiar esos valores.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
   // Deep-link: si se abrió la página apuntando a un club puntual, abrimos su

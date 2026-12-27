@@ -20,6 +20,9 @@ test('isValidEmail valida formato de email', () => {
   assert.equal(isValidEmail('test@example.com'), true);
   assert.equal(isValidEmail('test@'), false);
   assert.equal(isValidEmail('sin-arroba.com'), false);
+  // usuarios.email es VARCHAR(100): se rechaza lo que exceda el tope.
+  assert.equal(isValidEmail(`${'a'.repeat(95)}@example.com`), false);
+  assert.equal(isValidEmail(`${'a'.repeat(88)}@example.com`), true);
 });
 
 test('toInteger convierte solo números enteros', () => {

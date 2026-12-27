@@ -32,6 +32,7 @@ const { isPushConfigured } = require('./services/pushNotificationService');
 const { isSchedulerRunning } = require('./jobs/notificationScheduler');
 const { UPLOAD_DIR, PUBLIC_UPLOAD_PATH } = require('./config/storage');
 const db = require('./config/database');
+const { sendDbErrorOr500 } = require('./utils/dbErrors');
 
 const app = express();
 
@@ -97,7 +98,7 @@ app.get(`${PUBLIC_UPLOAD_PATH}/:folder/:file`, async (req, res, next) => {
     return res.send(rows[0].bytes);
   } catch (error) {
     logger.error('❌ Error sirviendo imagen:', error.message);
-    return res.status(500).json({ error: 'No se pudo cargar la imagen' });
+    return sendDbErrorOr500(res, error, 'No se pudo cargar la imagen');
   }
 });
 

@@ -19,6 +19,11 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
   const [menuHeight, setMenuHeight] = useState(200);
   const menuButtonRef = useRef(null);
   const menuRef = useRef(null);
+  const menuActionTimerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (menuActionTimerRef.current) clearTimeout(menuActionTimerRef.current);
+  }, []);
 
   // Mide la altura real del menú una vez montado para decidir si abre hacia
   // arriba o hacia abajo sin asumir un alto fijo.
@@ -70,7 +75,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     if (updatingCaps) return;
     setUpdatingCaps(true);
     try {
-      const newCaps = Math.max(0, anime.capitulos_vistos + delta);
+      const newCaps = Math.max(0, parseCapitulos(anime.capitulos_vistos) + delta);
       await onUpdate(anime.id, {
         capitulos_vistos: newCaps,
         estado: anime.estado,
@@ -84,7 +89,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
 
   const handleChangeEstado = async (nuevoEstado, calificacion = null) => {
     await onUpdate(anime.id, {
-      capitulos_vistos: anime.capitulos_vistos,
+      capitulos_vistos: parseCapitulos(anime.capitulos_vistos),
       estado: nuevoEstado,
       calificacion: calificacion !== null ? calificacion : anime.calificacion,
       nombre: anime.nombre
@@ -132,7 +137,9 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
 
   const handleMenuAction = async (action) => {
     setShowMenu(false);
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await new Promise((resolve) => {
+      menuActionTimerRef.current = setTimeout(resolve, 50);
+    });
     action();
   };
 

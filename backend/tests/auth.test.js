@@ -237,6 +237,8 @@ test('authMiddleware vincula cuenta legacy cuando el email está verificado', as
 test('deleteAccount borra las imágenes locales de avatar y banner de la base', async () => {
   const avatarUrl = '/uploads/avatars/1-abc.png';
   const bannerUrl = '/uploads/banners/1-def.jpg';
+  const clubAvatar = '/uploads/club-avatars/9-aaa.png';
+  const clubCover = '/uploads/club-covers/9-bbb.jpg';
   const deleted = [];
 
   const restoreDb = mockQuery(async (sql, params) => {
@@ -245,6 +247,9 @@ test('deleteAccount borra las imágenes locales de avatar y banner de la base', 
     }
     if (sql.includes('SELECT avatar_url, banner_url FROM user_profiles')) {
       return [[{ avatar_url: avatarUrl, banner_url: bannerUrl }]];
+    }
+    if (sql.includes('SELECT avatar_url, cover_url FROM clubs WHERE owner_id = ?')) {
+      return [[{ avatar_url: clubAvatar, cover_url: clubCover }]];
     }
     if (sql.startsWith('DELETE FROM media')) {
       deleted.push(params[0]);
@@ -260,7 +265,10 @@ test('deleteAccount borra las imágenes locales de avatar y banner de la base', 
     await new Promise((resolve) => setImmediate(resolve));
 
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(deleted.sort(), [avatarUrl, bannerUrl].sort());
+    assert.deepEqual(
+      deleted.sort(),
+      [avatarUrl, bannerUrl, clubAvatar, clubCover].sort()
+    );
   } finally {
     restoreDb();
   }

@@ -4,7 +4,7 @@ import { animeAPI, authAPI, profileAPI } from '../services/api';
 
 const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpdated }) => {
   const profile = data?.profile || {};
-  const [username, setUsername] = useState(user.username || '');
+  const [username, setUsername] = useState(user?.username || '');
   const [bio, setBio] = useState(profile.bio || '');
   const [accentColor, setAccentColor] = useState(profile.accent_color || '#8e3a4b');
   const [favoriteAnimeId, setFavoriteAnimeId] = useState(

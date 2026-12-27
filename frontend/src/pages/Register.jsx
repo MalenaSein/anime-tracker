@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import ThemeToggle from '../components/ThemeToggle';
+import { usernameFromEmail } from '../utils/user';
 
 const Register = ({ onRegister, onSwitchToLogin }) => {
   const [formData, setFormData] = useState({
@@ -62,7 +63,7 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
         onRegister({
           id: result.user.uid,
           authMethod: 'firebase',
-          username: result.user.displayName || result.user.email.split('@')[0],
+          username: result.user.displayName || usernameFromEmail(result.user.email),
           email: result.user.email,
           emailVerified: Boolean(result.user.emailVerified),
           photoURL: result.user.photoURL

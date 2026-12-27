@@ -71,11 +71,14 @@ function parseImageDataUrl(value, maxBytes = MAX_AVATAR_BYTES) {
 // tener filesystem efímero (p. ej. Render): así las imágenes sobreviven a
 // los deploys y reinicios. La ruta pública se mantiene igual y se sirve
 // desde `GET /uploads/:folder/:file` (ver app.js).
-async function saveImage(publicFolder, ownerId, buffer, ext) {
+//
+// `executor` permite pasar la conexión de una transacción abierta para que la
+// fila `media` se revierta junto con el resto (evita blobs huérfanos).
+async function saveImage(publicFolder, ownerId, buffer, ext, executor = db) {
   const fileName = `${ownerId}-${crypto.randomBytes(8).toString('hex')}.${ext}`;
   const publicPath = `${PUBLIC_UPLOAD_PATH}/${publicFolder}/${fileName}`;
 
-  await db.query(
+  await executor.query(
     'INSERT INTO media (path, mime, bytes) VALUES (?, ?, ?)',
     [publicPath, MIME_BY_EXT[ext] || 'application/octet-stream', buffer]
   );
@@ -84,23 +87,23 @@ async function saveImage(publicFolder, ownerId, buffer, ext) {
 }
 
 // Guarda el avatar y devuelve su ruta pública relativa (/uploads/avatars/...).
-function saveAvatar(userId, buffer, ext) {
-  return saveImage('avatars', userId, buffer, ext);
+function saveAvatar(userId, buffer, ext, executor) {
+  return saveImage('avatars', userId, buffer, ext, executor);
 }
 
 // Guarda el banner y devuelve su ruta pública relativa (/uploads/banners/...).
-function saveBanner(userId, buffer, ext) {
-  return saveImage('banners', userId, buffer, ext);
+function saveBanner(userId, buffer, ext, executor) {
+  return saveImage('banners', userId, buffer, ext, executor);
 }
 
 // Guarda el avatar de un club (/uploads/club-avatars/...).
-function saveClubAvatar(clubId, buffer, ext) {
-  return saveImage('club-avatars', clubId, buffer, ext);
+function saveClubAvatar(clubId, buffer, ext, executor) {
+  return saveImage('club-avatars', clubId, buffer, ext, executor);
 }
 
 // Guarda la portada de un club (/uploads/club-covers/...).
-function saveClubCover(clubId, buffer, ext) {
-  return saveImage('club-covers', clubId, buffer, ext);
+function saveClubCover(clubId, buffer, ext, executor) {
+  return saveImage('club-covers', clubId, buffer, ext, executor);
 }
 
 function isLocalImageUrl(url, folder) {

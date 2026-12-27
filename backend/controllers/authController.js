@@ -8,7 +8,12 @@ const {
 } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { getEntitlements } = require('../services/entitlements');
-const { deleteLocalAvatarUrl, deleteLocalBannerUrl } = require('../utils/avatarStorage');
+const {
+  deleteLocalAvatarUrl,
+  deleteLocalBannerUrl,
+  deleteLocalClubAvatarUrl,
+  deleteLocalClubCoverUrl
+} = require('../utils/avatarStorage');
 const logger = require('../utils/logger');
 
 const signToken = (user) => {
@@ -231,9 +236,19 @@ exports.deleteAccount = async (req, res) => {
       'SELECT avatar_url, banner_url FROM user_profiles WHERE user_id = ? LIMIT 1',
       [userId]
     );
+    // Imágenes de los clubes del usuario (el borrado en cascada elimina las
+    // filas de clubes, pero no las imágenes guardadas en `media`).
+    const [ownedClubs] = await db.query(
+      'SELECT avatar_url, cover_url FROM clubs WHERE owner_id = ?',
+      [userId]
+    );
     await db.query('DELETE FROM usuarios WHERE id = ?', [userId]);
     deleteLocalAvatarUrl(profiles[0]?.avatar_url);
     deleteLocalBannerUrl(profiles[0]?.banner_url);
+    for (const club of ownedClubs) {
+      deleteLocalClubAvatarUrl(club.avatar_url);
+      deleteLocalClubCoverUrl(club.cover_url);
+    }
 
     if (user.firebase_uid && admin.apps.length) {
       try {

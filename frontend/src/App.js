@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard';
 import ForgotPassword from './pages/ForgotPassword';
 import VerifyEmail from './pages/VerifyEmail';
 import { clearNavStorage, clearNavUrl } from './utils/navigation';
+import { usernameFromEmail } from './utils/user';
 
 const App = () => {
   const [currentUser, setCurrentUser] = useState(null);
@@ -29,7 +30,7 @@ const App = () => {
 
           let user = {
             id: firebaseUser.uid,
-            username: firebaseUser.displayName || firebaseUser.email.split('@')[0],
+            username: firebaseUser.displayName || usernameFromEmail(firebaseUser.email),
             email: firebaseUser.email,
             photoURL: firebaseUser.photoURL,
             authMethod: 'firebase',
@@ -133,7 +134,7 @@ const App = () => {
       let user = {
         ...(currentUser || {}),
         id: firebaseUser.uid,
-        username: firebaseUser.displayName || firebaseUser.email.split('@')[0],
+        username: firebaseUser.displayName || usernameFromEmail(firebaseUser.email),
         email: firebaseUser.email,
         photoURL: firebaseUser.photoURL,
         authMethod: 'firebase',

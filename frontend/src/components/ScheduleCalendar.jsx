@@ -890,7 +890,7 @@ const ScheduleCalendar = ({ animes }) => {
   };
 
   const getSchedulesForCell = (dayIndex, hour) => {
-    return schedules.filter(s => s.day === dayIndex && s.hour === hour);
+    return schedules.filter(s => Number(s.day) === Number(dayIndex) && Number(s.hour) === Number(hour));
   };
 
   const openAddModal = (dayIndex, hour) => {

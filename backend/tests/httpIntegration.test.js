@@ -91,7 +91,7 @@ test('rechaza JWT expirado con código TOKEN_EXPIRED', async () => {
 
 test('acepta un JWT legacy válido y devuelve los animes del usuario', async () => {
   const restore = mockDb([
-    ['SELECT email FROM usuarios', [[{ email: 'tester@example.com' }]]],
+    ['SELECT id, email, username FROM usuarios', [[{ id: 1, email: 'tester@example.com', username: 'tester' }]]],
     [/SELECT \* FROM animes/, [[{ id: 7, nombre: 'Bleach', estado: 'viendo' }]]]
   ]);
 
@@ -105,8 +105,23 @@ test('acepta un JWT legacy válido y devuelve los animes del usuario', async () 
   }
 });
 
+test('rechaza un JWT legacy válido si la cuenta ya no existe', async () => {
+  const restore = mockDb([
+    ['SELECT id, email, username FROM usuarios', [[]]]
+  ]);
+
+  try {
+    const res = await request(server, 'GET', '/api/animes', { token: legacyToken() });
+    assert.equal(res.status, 401);
+    assert.equal(res.body.code, 'USER_NOT_FOUND');
+  } finally {
+    restore();
+  }
+});
+
 test('IDOR: actualizar un anime ajeno devuelve 404', async () => {
   const restore = mockDb([
+    ['SELECT id, email, username FROM usuarios', [[{ id: 1, email: 'tester@example.com', username: 'tester' }]]],
     // La comprobación de pertenencia (id + user_id) no encuentra filas.
     [/SELECT \* FROM animes WHERE id = \? AND user_id = \?/, [[]]]
   ]);
@@ -124,6 +139,7 @@ test('IDOR: actualizar un anime ajeno devuelve 404', async () => {
 
 test('IDOR: calificaciones de un anime ajeno devuelven 404', async () => {
   const restore = mockDb([
+    ['SELECT id, email, username FROM usuarios', [[{ id: 1, email: 'tester@example.com', username: 'tester' }]]],
     [/SELECT id FROM animes WHERE id = \? AND user_id = \?/, [[]]]
   ]);
 
@@ -137,6 +153,7 @@ test('IDOR: calificaciones de un anime ajeno devuelven 404', async () => {
 
 test('IDOR: actualizar un horario ajeno devuelve 404', async () => {
   const restore = mockDb([
+    ['SELECT id, email, username FROM usuarios', [[{ id: 1, email: 'tester@example.com', username: 'tester' }]]],
     [/SELECT \* FROM schedules WHERE id = \? AND user_id = \?/, [[]]]
   ]);
 
