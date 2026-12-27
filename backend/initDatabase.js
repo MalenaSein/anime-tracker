@@ -994,7 +994,7 @@ async function initDatabase() {
       await db.query(`
         CREATE TABLE media (
           id BIGINT AUTO_INCREMENT PRIMARY KEY,
-          path VARCHAR(500) NOT NULL,
+          path VARCHAR(255) NOT NULL,
           mime VARCHAR(100) NOT NULL,
           bytes LONGBLOB NOT NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
