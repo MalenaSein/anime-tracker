@@ -1,13 +1,22 @@
 import React from 'react';
-import { TrendingUp, Award, Star, BarChart3 } from 'lucide-react';
+import { TrendingUp, Award, Star, BarChart3, Layers } from 'lucide-react';
+
+const STATUS_META = [
+  { key: 'viendo', label: 'Viendo', className: 'is-watching' },
+  { key: 'por_ver', label: 'Por Ver', className: 'is-pending' },
+  { key: 'completado', label: 'Completados', className: 'is-completed' },
+  { key: 'abandonado', label: 'Abandonados', className: 'is-dropped' }
+];
 
 // ============================================
 // COMPONENTE STATISTICS
 // ============================================
 const Statistics = ({ animes }) => {
+  const total = animes.length;
   const totalEpisodes = animes.reduce((sum, a) => sum + (a.capitulos_vistos || 0), 0);
   const completedAnimes = animes.filter(a => a.estado === 'completado').length;
-  
+  const completionRate = total > 0 ? Math.round((completedAnimes / total) * 100) : 0;
+
   const genreStats = animes.reduce((acc, anime) => {
     (anime.generos || '')
       .split(',')
@@ -22,119 +31,97 @@ const Statistics = ({ animes }) => {
   const topGenres = Object.entries(genreStats)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
+  const maxGenreCount = topGenres.length > 0 ? topGenres[0][1] : 0;
 
   const avgRating = animes
     .filter(a => a.calificacion > 0)
     .reduce((sum, a, _, arr) => sum + a.calificacion / arr.length, 0)
     .toFixed(1);
 
-  const styles = {
-    container: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-      gap: '1.5rem',
-      marginBottom: '2rem'
-    },
-    card: {
-      background: 'var(--surface)',
-      borderRadius: '0.75rem',
-      padding: '1.5rem',
-      border: '1px solid var(--border)'
-    },
-    cardHeader: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '0.75rem',
-      marginBottom: '1rem'
-    },
-    cardTitle: {
-      fontSize: '0.95rem',
-      fontWeight: '500',
-      color: 'var(--text-muted)'
-    },
-    statNumber: {
-      fontSize: '2.5rem',
-      fontWeight: '700',
-      color: 'var(--text-strong)',
-      lineHeight: 1
-    },
-    statLabel: {
-      fontSize: '0.875rem',
-      color: 'var(--text-subtle)',
-      marginTop: '0.5rem'
-    },
-    typeList: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '0.75rem'
-    },
-    typeItem: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center'
-    },
-    typeName: {
-      fontSize: '0.875rem',
-      color: 'var(--text)'
-    },
-    typeCount: {
-      background: 'var(--surface-2)',
-      color: 'var(--primary)',
-      padding: '0.25rem 0.75rem',
-      borderRadius: '1rem',
-      fontSize: '0.875rem',
-      fontWeight: '600'
-    }
-  };
+  const statusCounts = STATUS_META.map((meta) => ({
+    ...meta,
+    count: animes.filter(a => a.estado === meta.key).length
+  }));
 
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <div style={styles.cardHeader}>
-          <TrendingUp size={24} style={{ color: 'var(--primary)' }} />
-          <span style={styles.cardTitle}>Episodios Totales</span>
-        </div>
-        <div style={styles.statNumber}>{totalEpisodes}</div>
-        <div style={styles.statLabel}>episodios vistos</div>
+    <section className="stats-dashboard">
+      <div className="stats-kpi-row">
+        <article className="stats-kpi">
+          <span className="stats-kpi-icon is-primary"><TrendingUp size={18} /></span>
+          <span className="stats-kpi-value">{totalEpisodes}</span>
+          <span className="stats-kpi-label">Episodios vistos</span>
+        </article>
+        <article className="stats-kpi">
+          <span className="stats-kpi-icon is-success"><Award size={18} /></span>
+          <span className="stats-kpi-value">{completedAnimes}</span>
+          <span className="stats-kpi-label">de {total} completados</span>
+        </article>
+        <article className="stats-kpi">
+          <span className="stats-kpi-icon is-star"><Star size={18} /></span>
+          <span className="stats-kpi-value">{avgRating || '0.0'}</span>
+          <span className="stats-kpi-label">Rating promedio</span>
+        </article>
       </div>
 
-      <div style={styles.card}>
-        <div style={styles.cardHeader}>
-          <Award size={24} style={{ color: 'var(--success)' }} />
-          <span style={styles.cardTitle}>Completados</span>
-        </div>
-        <div style={styles.statNumber}>{completedAnimes}</div>
-        <div style={styles.statLabel}>de {animes.length} totales</div>
-      </div>
+      <div className="stats-panels">
+        <article className="stats-card stats-progress">
+          <h3><TrendingUp size={16} /> Progreso</h3>
+          <div className="stats-donut" style={{ '--p': completionRate }}>
+            <span className="stats-donut-value">{completionRate}%</span>
+          </div>
+          <p className="stats-caption">
+            {completedAnimes} de {total} {total === 1 ? 'anime completado' : 'animes completados'}
+          </p>
+        </article>
 
-      <div style={styles.card}>
-        <div style={styles.cardHeader}>
-          <Star size={24} style={{ color: 'var(--star)' }} />
-          <span style={styles.cardTitle}>Rating Promedio</span>
-        </div>
-        <div style={styles.statNumber}>{avgRating || '0.0'}</div>
-        <div style={styles.statLabel}>⭐ de 5 estrellas</div>
-      </div>
-
-      <div style={styles.card}>
-        <div style={styles.cardHeader}>
-          <BarChart3 size={24} style={{ color: 'var(--primary)' }} />
-          <span style={styles.cardTitle}>Top Géneros</span>
-        </div>
-        <div style={styles.typeList}>
-          {topGenres.length > 0 ? topGenres.map(([genre, count]) => (
-            <div key={genre} style={styles.typeItem}>
-              <span style={styles.typeName}>{genre}</span>
-              <span style={styles.typeCount}>{count}</span>
-            </div>
-          )) : (
-            <span style={{ color: 'var(--text-subtle)', fontSize: '0.875rem' }}>
-              Sin datos
-            </span>
+        <article className="stats-card stats-genres">
+          <h3><BarChart3 size={16} /> Top Géneros</h3>
+          {topGenres.length > 0 ? (
+            <ul className="stats-genre-list">
+              {topGenres.map(([genre, count]) => (
+                <li key={genre} className="stats-genre-item">
+                  <span className="stats-genre-name">{genre}</span>
+                  <span className="stats-bar-track">
+                    <span
+                      className="stats-bar-fill"
+                      style={{ width: `${maxGenreCount ? (count / maxGenreCount) * 100 : 0}%` }}
+                    />
+                  </span>
+                  <span className="stats-genre-count">{count}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="stats-empty">Sin datos</p>
           )}
-        </div>
+        </article>
       </div>
-    </div>
+
+      <article className="stats-card stats-status">
+        <h3><Layers size={16} /> Distribución por estado</h3>
+        <div className="stats-status-bar">
+          {statusCounts.map((status) => (
+            status.count > 0 ? (
+              <span
+                key={status.key}
+                className={`stats-status-seg ${status.className}`}
+                style={{ flexGrow: status.count }}
+                title={`${status.label}: ${status.count}`}
+              />
+            ) : null
+          ))}
+        </div>
+        <ul className="stats-status-legend">
+          {statusCounts.map((status) => (
+            <li key={status.key} className="stats-status-legend-item">
+              <span className={`stats-status-dot ${status.className}`} />
+              <span className="stats-status-label">{status.label}</span>
+              <span className="stats-status-count">{status.count}</span>
+            </li>
+          ))}
+        </ul>
+      </article>
+    </section>
   );
 };
 

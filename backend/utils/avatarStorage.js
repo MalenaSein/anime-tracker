@@ -5,6 +5,8 @@ const logger = require('../utils/logger');
 const {
   AVATAR_DIR,
   BANNER_DIR,
+  CLUB_AVATAR_DIR,
+  CLUB_COVER_DIR,
   PUBLIC_UPLOAD_PATH,
   MAX_AVATAR_BYTES,
   MAX_BANNER_BYTES,
@@ -79,6 +81,16 @@ function saveBanner(userId, buffer, ext) {
   return saveImage(BANNER_DIR, 'banners', userId, buffer, ext);
 }
 
+// Guarda el avatar de un club (/uploads/club-avatars/...).
+function saveClubAvatar(clubId, buffer, ext) {
+  return saveImage(CLUB_AVATAR_DIR, 'club-avatars', clubId, buffer, ext);
+}
+
+// Guarda la portada de un club (/uploads/club-covers/...).
+function saveClubCover(clubId, buffer, ext) {
+  return saveImage(CLUB_COVER_DIR, 'club-covers', clubId, buffer, ext);
+}
+
 function isLocalImageUrl(url, folder) {
   return typeof url === 'string' && url.startsWith(`${PUBLIC_UPLOAD_PATH}/${folder}/`);
 }
@@ -89,6 +101,14 @@ function isLocalAvatarUrl(url) {
 
 function isLocalBannerUrl(url) {
   return isLocalImageUrl(url, 'banners');
+}
+
+function isLocalClubAvatarUrl(url) {
+  return isLocalImageUrl(url, 'club-avatars');
+}
+
+function isLocalClubCoverUrl(url) {
+  return isLocalImageUrl(url, 'club-covers');
 }
 
 function deleteLocalImageUrl(directory, folder, url) {
@@ -116,14 +136,30 @@ function deleteLocalBannerUrl(url) {
   deleteLocalImageUrl(BANNER_DIR, 'banners', url);
 }
 
+// Borra un avatar de club local previo. Ignora URLs externas y errores.
+function deleteLocalClubAvatarUrl(url) {
+  deleteLocalImageUrl(CLUB_AVATAR_DIR, 'club-avatars', url);
+}
+
+// Borra una portada de club local previa. Ignora URLs externas y errores.
+function deleteLocalClubCoverUrl(url) {
+  deleteLocalImageUrl(CLUB_COVER_DIR, 'club-covers', url);
+}
+
 module.exports = {
   parseImageDataUrl,
   saveAvatar,
   saveBanner,
+  saveClubAvatar,
+  saveClubCover,
   isLocalAvatarUrl,
   isLocalBannerUrl,
+  isLocalClubAvatarUrl,
+  isLocalClubCoverUrl,
   deleteLocalAvatarUrl,
   deleteLocalBannerUrl,
+  deleteLocalClubAvatarUrl,
+  deleteLocalClubCoverUrl,
   sniffImageType,
   MAX_AVATAR_BYTES,
   MAX_BANNER_BYTES

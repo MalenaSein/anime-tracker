@@ -18,11 +18,13 @@ const MEDIA_URL_KEYS = new Set([
   'avatar_url',
   'avatarUrl',
   'banner_url',
+  'cover_url',
   'owner_avatar',
   'host_avatar',
   'guest_avatar',
   'actor_avatar',
-  'club_avatar'
+  'club_avatar',
+  'club_cover'
 ]);
 
 export const resolveMediaUrl = (value) => {
@@ -409,10 +411,22 @@ export const clubAPI = {
     return jsonRequest(`/clubs${query ? `?${query}` : ''}`);
   },
 
-  create: ({ name, description, is_private }) => jsonRequest('/clubs', {
+  create: ({ name, description, is_private, avatar_url, cover_url }) => jsonRequest('/clubs', {
     method: 'POST',
     headers: JSON_HEADERS,
-    body: JSON.stringify({ name, description, is_private: Boolean(is_private) })
+    body: JSON.stringify({
+      name,
+      description,
+      is_private: Boolean(is_private),
+      avatar_url,
+      cover_url
+    })
+  }),
+
+  update: (id, data) => jsonRequest(`/clubs/${id}`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(data)
   }),
 
   get: (id) => jsonRequest(`/clubs/${id}`),

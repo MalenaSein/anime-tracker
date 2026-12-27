@@ -88,6 +88,17 @@ test('PublicProfileModal muestra un error si el perfil no es público', async ()
   expect(container.textContent).toContain('Perfil no encontrado');
 });
 
+test('PublicProfileModal avisa cuando el perfil es privado', async () => {
+  const privateError = new Error('Este perfil es privado');
+  privateError.code = 'PROFILE_PRIVATE';
+  profileAPI.getPublic.mockRejectedValue(privateError);
+  mount(<PublicProfileModal username="privado" onClose={jest.fn()} />);
+  await flush();
+
+  expect(container.textContent).toContain('Este perfil es privado');
+  expect(container.querySelector('.public-profile-private')).not.toBeNull();
+});
+
 test('PublicProfileModal muestra la portada predeterminada si el usuario no tiene banner', async () => {
   profileAPI.getPublic.mockResolvedValue({
     profile: {

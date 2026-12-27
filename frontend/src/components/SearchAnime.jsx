@@ -46,21 +46,25 @@ const SearchAnime = ({ onAdd }) => {
 
   return (
     <section className="search-anime">
-      <form className="search-anime-form" onSubmit={handleSearch} role="search">
-        <div className="search-anime-input-wrap">
-          <Search size={18} aria-hidden="true" />
-          <input
-            type="search"
-            value={term}
-            onChange={(event) => setTerm(event.target.value)}
-            placeholder="Buscá un anime por nombre..."
-            aria-label="Buscar anime"
-            maxLength={100}
-            autoComplete="off"
-          />
-        </div>
-        <button type="submit" className="btn btn-primary" disabled={loading || !term.trim()}>
-          {loading ? 'Buscando...' : 'Buscar'}
+      <form className="social-inline-form" onSubmit={handleSearch} role="search">
+        <input
+          type="search"
+          value={term}
+          onChange={(event) => setTerm(event.target.value)}
+          className="anime-details-input"
+          placeholder="Buscá un anime por nombre..."
+          aria-label="Buscar anime"
+          maxLength={100}
+          autoComplete="off"
+        />
+        <button
+          type="submit"
+          className="btn-details-primary wa-search-btn"
+          disabled={loading || !term.trim()}
+          aria-label="Buscar"
+          title="Buscar"
+        >
+          {loading ? <Loader2 size={14} className="spin" /> : <Search size={14} />}
         </button>
       </form>
 

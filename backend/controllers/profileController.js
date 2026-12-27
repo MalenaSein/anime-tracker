@@ -201,8 +201,11 @@ exports.getPublicProfile = async (req, res) => {
       [username]
     );
 
-    if (rows.length === 0 || !rows[0].is_public) {
+    if (rows.length === 0) {
       return res.status(404).json({ error: 'Perfil no encontrado' });
+    }
+    if (!rows[0].is_public) {
+      return res.status(403).json({ error: 'Este perfil es privado', code: 'PROFILE_PRIVATE' });
     }
 
     const row = rows[0];

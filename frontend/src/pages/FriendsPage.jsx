@@ -1,12 +1,16 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   X, Users, UserPlus, Check, Search, Trash2, Loader2, User, MessageCircle,
-  Clapperboard, MessageSquare, Plus, MoreVertical, Send, Film, LogOut, Lock, Mail
+  Clapperboard, MessageSquare, Plus, MoreVertical, Send, Film, LogOut, Lock, Mail,
+  Image as ImageIcon, Upload
 } from 'lucide-react';
 import { socialAPI, clubAPI } from '../services/api';
 import PublicProfileModal from '../components/PublicProfileModal';
 import DirectChatModal from '../components/DirectChatModal';
 import WatchPartyModal from '../components/WatchPartyModal';
+import ClubDetailModal from '../components/ClubDetailModal';
+import ClubEditModal from '../components/ClubEditModal';
+import ClubInviteModal from '../components/ClubInviteModal';
 
 const EMPTY_FRIENDS = { friends: [], incoming: [], outgoing: [], friendsCount: 0 };
 
@@ -30,7 +34,14 @@ const ClubAvatar = ({ name, url, size = 44 }) => (
   </span>
 );
 
-const FriendsPage = ({ user, onBack, onOpenClubs }) => {
+const readImageAsDataUrl = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+  reader.readAsDataURL(file);
+});
+
+const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initialClubId = null }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -51,11 +62,18 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   const [chatFriend, setChatFriend] = useState(null);
   const [inviteFriend, setInviteFriend] = useState(null);
   const [openPartyId, setOpenPartyId] = useState(null);
-  const [activeTab, setActiveTab] = useState('amigos');
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [creatingClub, setCreatingClub] = useState(false);
   const [newClubName, setNewClubName] = useState('');
   const [newClubDesc, setNewClubDesc] = useState('');
   const [newClubPrivate, setNewClubPrivate] = useState(false);
+  const [newClubAvatar, setNewClubAvatar] = useState(null);
+  const [newClubAvatarUrl, setNewClubAvatarUrl] = useState('');
+  const [newClubCover, setNewClubCover] = useState(null);
+  const [newClubCoverUrl, setNewClubCoverUrl] = useState('');
+  const [clubDetail, setClubDetail] = useState(null);
+  const [editingClub, setEditingClub] = useState(null);
+  const [invitingClub, setInvitingClub] = useState(null);
   const [clubInvites, setClubInvites] = useState([]);
   const [clubChatId, setClubChatId] = useState(null);
   const [clubChatMessages, setClubChatMessages] = useState([]);
@@ -70,6 +88,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   const menuButtonRef = useRef(null);
   const menuDropdownRef = useRef(null);
   const flashTimerRef = useRef(null);
+  const initialClubHandledRef = useRef(false);
 
   useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
 
@@ -213,6 +232,18 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     }
   };
 
+  const openClubDetail = async (club) => {
+    setClubDetail(club);
+    if (club.joined) {
+      try {
+        const detail = await clubAPI.get(club.id);
+        setClubDetail((current) => (current && current.id === detail.id ? detail : current));
+      } catch {
+        // Sin permisos/detalle: nos quedamos con la info básica de la lista.
+      }
+    }
+  };
+
   const sendClubMessage = async (event) => {
     event.preventDefault();
     if (!clubChatContent.trim()) return;
@@ -266,6 +297,22 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     load();
     return () => { cancelled = true; };
   }, [activeTab]);
+
+  // Deep-link: si se abrió la página apuntando a un club puntual, abrimos su
+  // detalle una vez que la lista esté cargada.
+  useEffect(() => {
+    if (initialClubHandledRef.current || !initialClubId) return;
+    const found = clubs.find((club) => club.id === initialClubId);
+    if (!found) return;
+    initialClubHandledRef.current = true;
+    setClubDetail(found);
+    if (found.joined) {
+      clubAPI.get(found.id).then((detail) => {
+        setClubDetail((current) => (current && current.id === detail.id ? detail : current));
+      }).catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clubs, initialClubId]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -390,6 +437,39 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     }
   };
 
+  const handleJoinFromDetail = async (club) => {
+    await handleJoinClub(club);
+    openClubDetail({ ...club, joined: true });
+  };
+
+  const handleLeaveFromDetail = async (club) => {
+    await handleLeaveClub(club);
+    setClubDetail(null);
+  };
+
+  const handleEditSaved = (updated) => {
+    setClubs((previous) => previous.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
+    setClubDetail((current) => (current && current.id === updated.id ? { ...current, ...updated } : current));
+    setEditingClub(null);
+    flash('Club actualizado');
+  };
+
+  const handleCreateImage = async (kind, file) => {
+    if (!file) return;
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      if (kind === 'cover') {
+        setNewClubCover(dataUrl);
+        setNewClubCoverUrl('');
+      } else {
+        setNewClubAvatar(dataUrl);
+        setNewClubAvatarUrl('');
+      }
+    } catch (err) {
+      setError(err.message || 'No se pudo leer la imagen');
+    }
+  };
+
   const handleCreateClub = async (event) => {
     event.preventDefault();
     setError('');
@@ -401,12 +481,22 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     }
     setBusyKey('create-club');
     try {
-      const data = await clubAPI.create({ name, description: desc, is_private: newClubPrivate });
+      const data = await clubAPI.create({
+        name,
+        description: desc,
+        is_private: newClubPrivate,
+        avatar_url: newClubAvatar || newClubAvatarUrl.trim() || undefined,
+        cover_url: newClubCover || newClubCoverUrl.trim() || undefined
+      });
       flash('Club creado');
       setCreatingClub(false);
       setNewClubName('');
       setNewClubDesc('');
       setNewClubPrivate(false);
+      setNewClubAvatar(null);
+      setNewClubAvatarUrl('');
+      setNewClubCover(null);
+      setNewClubCoverUrl('');
       setClubs((previous) => [{ ...data, joined: true }, ...previous]);
     } catch (err) {
       setError(err.message || 'No se pudo crear el club');
@@ -490,7 +580,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     <li
       key={club.id}
       className={`social-item wa-club-item ${club.joined ? 'wa-club-joined' : ''}`}
-      onClick={() => { if (club.joined) openClubPosts(club); }}
+      onClick={() => openClubDetail(club)}
     >
       <div className="wa-club-left">
         <ClubAvatar name={club.name} url={club.avatar_url} size={44} />
@@ -590,6 +680,57 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
               className="wa-create-textarea"
               maxLength={300}
             />
+
+            <div className="wa-create-images">
+              <div className="wa-create-image-field">
+                <span className="wa-create-image-preview">
+                  {(newClubCover || newClubCoverUrl.trim()) ? (
+                    <img src={newClubCover || newClubCoverUrl.trim()} alt="Portada" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                  ) : (
+                    <span><ImageIcon size={18} /> Sin portada</span>
+                  )}
+                </span>
+                <div className="wa-create-image-buttons">
+                  <label className="btn-details-secondary wa-file-btn">
+                    <Upload size={13} /> Portada
+                    <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => handleCreateImage('cover', event.target.files?.[0])} />
+                  </label>
+                </div>
+                <input
+                  type="text"
+                  value={newClubCoverUrl}
+                  onChange={(event) => { setNewClubCoverUrl(event.target.value); setNewClubCover(null); }}
+                  placeholder="o URL https de portada"
+                  className="wa-create-input"
+                  aria-label="URL de portada"
+                />
+              </div>
+
+              <div className="wa-create-image-field">
+                <span className="wa-create-image-preview wa-create-image-preview-avatar">
+                  {(newClubAvatar || newClubAvatarUrl.trim()) ? (
+                    <img src={newClubAvatar || newClubAvatarUrl.trim()} alt="Foto" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                  ) : (
+                    <span>{newClubName.trim().charAt(0).toUpperCase() || '?'}</span>
+                  )}
+                </span>
+                <div className="wa-create-image-buttons">
+                  <label className="btn-details-secondary wa-file-btn">
+                    <Upload size={13} /> Foto
+                    <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => handleCreateImage('avatar', event.target.files?.[0])} />
+                  </label>
+                </div>
+                <input
+                  type="text"
+                  value={newClubAvatarUrl}
+                  onChange={(event) => { setNewClubAvatarUrl(event.target.value); setNewClubAvatar(null); }}
+                  placeholder="o URL https de foto"
+                  className="wa-create-input"
+                  aria-label="URL de foto"
+                />
+              </div>
+            </div>
+
             <label className="wa-create-private">
               <input
                 type="checkbox"
@@ -638,7 +779,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                 </button>
                 {activeTab === 'clubes' && (
                   <button type="button" className="wa-new-club-btn" onClick={() => setCreatingClub(!creatingClub)}>
-                    <Plus size={18} />
+                    <Plus size={14} />
                   </button>
                 )}
               </form>
@@ -813,7 +954,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
                       {clubInvites.map((invitation) => (
                         <li key={invitation.id} className="social-item wa-club-item">
                           <div className="wa-club-left">
-                            <ClubAvatar name={invitation.club_name} size={44} />
+                            <ClubAvatar name={invitation.club_name} url={invitation.avatar_url} size={44} />
                             <div className="wa-club-info" style={{ marginLeft: '0.5rem' }}>
                               <div className="wa-club-name">
                                 {invitation.is_private && <Lock size={12} className="wa-club-lock" />}
@@ -970,6 +1111,36 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
             </button>
           </form>
         </div>
+      )}
+
+      {clubDetail && (
+        <ClubDetailModal
+          club={clubDetail}
+          user={user}
+          busyKey={busyKey}
+          onClose={() => setClubDetail(null)}
+          onOpenPosts={() => openClubPosts(clubDetail)}
+          onOpenChat={() => openClubChat(clubDetail)}
+          onEdit={() => setEditingClub(clubDetail)}
+          onInvite={() => setInvitingClub(clubDetail)}
+          onLeave={() => handleLeaveFromDetail(clubDetail)}
+          onJoin={() => handleJoinFromDetail(clubDetail)}
+        />
+      )}
+
+      {editingClub && (
+        <ClubEditModal
+          club={editingClub}
+          onClose={() => setEditingClub(null)}
+          onSaved={handleEditSaved}
+        />
+      )}
+
+      {invitingClub && (
+        <ClubInviteModal
+          club={invitingClub}
+          onClose={() => setInvitingClub(null)}
+        />
       )}
 
       {profileUsername && (

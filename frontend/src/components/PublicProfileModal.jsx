@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { X, Star, Trophy, Save, Loader2, User, Image as ImageIcon } from 'lucide-react';
+import { X, Star, Trophy, Save, Loader2, User, Image as ImageIcon, Lock } from 'lucide-react';
 import { profileAPI } from '../services/api';
 
 const PublicProfileModal = ({ username, onClose }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [privateProfile, setPrivateProfile] = useState(false);
   const [data, setData] = useState(null);
   const [brokenBanner, setBrokenBanner] = useState('');
 
@@ -22,13 +23,17 @@ const PublicProfileModal = ({ username, onClose }) => {
     const load = async () => {
       setLoading(true);
       setError('');
+      setPrivateProfile(false);
       setData(null);
       setBrokenBanner('');
       try {
         const result = await profileAPI.getPublic(username);
         if (!cancelled) setData(result);
       } catch (err) {
-        if (!cancelled) setError(err.message || 'No se pudo cargar el perfil');
+        if (!cancelled) {
+          setPrivateProfile(err.code === 'PROFILE_PRIVATE');
+          setError(err.message || 'No se pudo cargar el perfil');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -73,11 +78,17 @@ const PublicProfileModal = ({ username, onClose }) => {
         </div>
 
         <div className="social-body">
-          {error && <div className="anime-details-error">{error}</div>}
+          {error && !privateProfile && <div className="anime-details-error">{error}</div>}
 
           {loading ? (
             <div className="anime-details-loading">
               <Loader2 size={20} className="spin" /> Cargando perfil...
+            </div>
+          ) : privateProfile ? (
+            <div className="public-profile-private">
+              <Lock size={30} />
+              <strong>Este perfil es privado</strong>
+              <span>Pedile a @{username} que active su perfil público para poder verlo.</span>
             </div>
           ) : profile ? (
             <>

@@ -238,8 +238,8 @@ test('updateMyProfile valida bio, avatar y color', async () => {
   }
 });
 
-test('getPublicProfile oculta perfiles privados o inexistentes', async () => {
-  const restoreDb = mockQuery(async (sql) => {
+test('getPublicProfile distingue perfil privado (403) de inexistente (404)', async () => {
+  const restorePrivate = mockQuery(async (sql) => {
     if (sql.includes('FROM usuarios u')) {
       return [[{ id: 1, username: 'privado', is_public: false }]];
     }
@@ -249,9 +249,26 @@ test('getPublicProfile oculta perfiles privados o inexistentes', async () => {
   try {
     const res = createRes();
     await profileController.getPublicProfile({ params: { username: 'privado' } }, res);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.error, 'Este perfil es privado');
+    assert.equal(res.body.code, 'PROFILE_PRIVATE');
+  } finally {
+    restorePrivate();
+  }
+
+  const restoreMissing = mockQuery(async (sql) => {
+    if (sql.includes('FROM usuarios u')) {
+      return [[]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await profileController.getPublicProfile({ params: { username: 'nadie' } }, res);
     assert.equal(res.statusCode, 404);
   } finally {
-    restoreDb();
+    restoreMissing();
   }
 });
 

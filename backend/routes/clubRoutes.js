@@ -5,6 +5,7 @@ const authMiddleware = require('../middleware/authMiddleware');
 
 router.get('/', authMiddleware, socialController.getClubs);
 router.post('/', authMiddleware, socialController.createClub);
+router.put('/:id', authMiddleware, socialController.updateClub);
 
 // Invitaciones: rutas globales antes que "/:id" para evitar colisiones.
 router.get('/invitations', authMiddleware, socialController.getMyInvitations);

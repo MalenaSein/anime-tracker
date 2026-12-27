@@ -497,3 +497,85 @@ test('respondClubInvitation no permite responder invitaciones ajenas', async () 
     restoreDb();
   }
 });
+
+test('updateClub rechaza a quien no es dueño', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.startsWith('SELECT id, name, description, is_private, avatar_url, cover_url, owner_id FROM clubs')) {
+      return [[{ id: 5, name: 'Club', description: null, is_private: 0, avatar_url: null, cover_url: null, owner_id: 2 }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.updateClub(
+      { user: { id: 1 }, params: { id: '5' }, body: { name: 'Nuevo nombre' } },
+      res
+    );
+    assert.equal(res.statusCode, 403);
+    assert.match(res.body.error, /dueño/);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('updateClub del dueño actualiza campos e imágenes https', async () => {
+  const queries = [];
+  const restoreDb = mockQuery(async (sql, params) => {
+    queries.push({ sql, params });
+    if (sql.startsWith('SELECT id, name, description, is_private, avatar_url, cover_url, owner_id FROM clubs')) {
+      return [[{ id: 5, name: 'Viejo', description: 'desc', is_private: 0, avatar_url: null, cover_url: null, owner_id: 1 }]];
+    }
+    if (sql.includes('SELECT id FROM clubs WHERE LOWER(name)')) {
+      return [[]];
+    }
+    if (sql.startsWith('UPDATE clubs SET name')) {
+      return [{}];
+    }
+    if (sql.includes('FROM clubs c') && sql.includes('WHERE c.id = ?')) {
+      return [[{
+        id: 5, name: 'Nuevo', description: 'desc', owner_id: 1, is_private: 0,
+        avatar_url: 'https://cdn.example/avatar.png', cover_url: null,
+        owner_username: 'ana', owner_avatar: null, member_count: 1, joined: 1
+      }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.updateClub(
+      {
+        user: { id: 1 },
+        params: { id: '5' },
+        body: { name: 'Nuevo', is_private: true, avatar_url: 'https://cdn.example/avatar.png' }
+      },
+      res
+    );
+    assert.equal(res.statusCode, 200);
+    const update = queries.find((q) => q.sql.startsWith('UPDATE clubs SET name'));
+    assert.deepEqual(update.params, ['Nuevo', 'desc', true, 'https://cdn.example/avatar.png', null, 5]);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('updateClub valida nombre corto', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.startsWith('SELECT id, name, description, is_private, avatar_url, cover_url, owner_id FROM clubs')) {
+      return [[{ id: 5, name: 'Viejo', description: null, is_private: 0, avatar_url: null, cover_url: null, owner_id: 1 }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.updateClub(
+      { user: { id: 1 }, params: { id: '5' }, body: { name: 'ab' } },
+      res
+    );
+    assert.equal(res.statusCode, 400);
+  } finally {
+    restoreDb();
+  }
+});

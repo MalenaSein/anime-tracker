@@ -1,6 +1,15 @@
 const db = require('../config/database');
-const { isNonEmptyString, toInteger } = require('../utils/validation');
+const { isNonEmptyString, toInteger, isValidHttpsUrl } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
+const {
+  parseImageDataUrl,
+  saveClubAvatar,
+  saveClubCover,
+  deleteLocalClubAvatarUrl,
+  deleteLocalClubCoverUrl,
+  MAX_AVATAR_BYTES,
+  MAX_BANNER_BYTES
+} = require('../utils/avatarStorage');
 const notificationService = require('../services/notificationService');
 const logger = require('../utils/logger');
 
@@ -81,7 +90,7 @@ async function fetchFriendsPayload(userId) {
 
 async function fetchClub(clubId, userId) {
   const [rows] = await db.query(
-    `SELECT c.id, c.name, c.description, c.owner_id, c.is_private, c.created_at,
+    `SELECT c.id, c.name, c.description, c.owner_id, c.is_private, c.avatar_url, c.cover_url, c.created_at,
             u.username AS owner_username, p.avatar_url AS owner_avatar,
             (SELECT COUNT(*) FROM club_members cm WHERE cm.club_id = c.id) AS member_count,
             EXISTS(SELECT 1 FROM club_members cme WHERE cme.club_id = c.id AND cme.user_id = ?) AS joined
@@ -394,7 +403,7 @@ exports.getClubs = async (req, res) => {
     const offset = offsetRaw !== null && offsetRaw >= 0 ? offsetRaw : 0;
     const params = [userId];
 
-    let sql = `SELECT c.id, c.name, c.description, c.owner_id, c.is_private, c.created_at,
+    let sql = `SELECT c.id, c.name, c.description, c.owner_id, c.is_private, c.avatar_url, c.cover_url, c.created_at,
                       u.username AS owner_username,
                       (SELECT COUNT(*) FROM club_members cm WHERE cm.club_id = c.id) AS member_count,
                       EXISTS(SELECT 1 FROM club_members cme WHERE cme.club_id = c.id AND cme.user_id = ?) AS joined
@@ -444,6 +453,41 @@ exports.getClubs = async (req, res) => {
   }
 };
 
+// Resuelve el valor de una imagen de club a una ruta/URL almacenable.
+// Acepta: undefined (sin cambios), null/'' (limpiar), data URL base64
+// (sube archivo) o URL https válida.
+function resolveClubImage(value, currentUrl, kind, clubId) {
+  if (value === undefined) {
+    return { url: currentUrl };
+  }
+  if (value === null || value === '') {
+    return { url: null, removed: currentUrl };
+  }
+  if (typeof value !== 'string') {
+    return { error: 'Imagen inválida' };
+  }
+  if (value.startsWith('data:')) {
+    const maxBytes = kind === 'cover' ? MAX_BANNER_BYTES : MAX_AVATAR_BYTES;
+    const parsed = parseImageDataUrl(value, maxBytes);
+    if (!parsed) {
+      const megabytes = Math.max(1, Math.round(maxBytes / (1024 * 1024)));
+      return { error: `Imagen inválida. Usá PNG, JPG o WebP de hasta ${megabytes} MB` };
+    }
+    const save = kind === 'cover' ? saveClubCover : saveClubAvatar;
+    return { url: save(clubId, parsed.buffer, parsed.ext), removed: currentUrl };
+  }
+  if (isValidHttpsUrl(value)) {
+    return { url: value.trim(), removed: currentUrl };
+  }
+  return { error: 'La URL de la imagen debe ser https válida' };
+}
+
+function deleteClubImageUrl(kind, url) {
+  if (!url) return;
+  if (kind === 'cover') deleteLocalClubCoverUrl(url);
+  else deleteLocalClubAvatarUrl(url);
+}
+
 exports.createClub = async (req, res) => {
   let connection;
   try {
@@ -480,6 +524,25 @@ exports.createClub = async (req, res) => {
       `INSERT INTO club_members (club_id, user_id, role) VALUES (?, ?, 'owner')`,
       [result.insertId, userId]
     );
+
+    // Imágenes opcionales (data URL base64 o URL https). Se resuelven después
+    // del insert para poder nombrar los archivos con el id del club.
+    const avatarResult = resolveClubImage(req.body?.avatar_url, null, 'avatar', result.insertId);
+    if (avatarResult.error) {
+      await connection.rollback();
+      return res.status(400).json({ error: avatarResult.error });
+    }
+    const coverResult = resolveClubImage(req.body?.cover_url, null, 'cover', result.insertId);
+    if (coverResult.error) {
+      await connection.rollback();
+      return res.status(400).json({ error: coverResult.error });
+    }
+    if (avatarResult.url || coverResult.url) {
+      await connection.query(
+        'UPDATE clubs SET avatar_url = ?, cover_url = ? WHERE id = ?',
+        [avatarResult.url, coverResult.url, result.insertId]
+      );
+    }
     await connection.commit();
 
     const club = await fetchClub(result.insertId, userId);
@@ -493,6 +556,91 @@ exports.createClub = async (req, res) => {
     return sendDbErrorOr500(res, error);
   } finally {
     if (connection) connection.release();
+  }
+};
+
+exports.updateClub = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const clubId = parseId(req.params.id);
+    if (clubId === null) {
+      return res.status(400).json({ error: 'Club inválido' });
+    }
+
+    const [rows] = await db.query(
+      'SELECT id, name, description, is_private, avatar_url, cover_url, owner_id FROM clubs WHERE id = ?',
+      [clubId]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Club no encontrado' });
+    }
+    const current = rows[0];
+    if (Number(current.owner_id) !== Number(userId)) {
+      return res.status(403).json({ error: 'Solo el dueño puede editar el club' });
+    }
+
+    const body = req.body || {};
+
+    let name = current.name;
+    if (body.name !== undefined) {
+      name = typeof body.name === 'string' ? body.name.trim() : '';
+      if (!isNonEmptyString(name) || name.length < 3 || name.length > 80) {
+        return res.status(400).json({ error: 'El nombre del club debe tener entre 3 y 80 caracteres' });
+      }
+      const [existing] = await db.query(
+        'SELECT id FROM clubs WHERE LOWER(name) = LOWER(?) AND id <> ?',
+        [name, clubId]
+      );
+      if (existing.length > 0) {
+        return res.status(409).json({ error: 'Ya existe un club con ese nombre' });
+      }
+    }
+
+    let description = current.description;
+    if (body.description !== undefined) {
+      description = typeof body.description === 'string' ? body.description.trim() : '';
+      if (description.length > 300) {
+        return res.status(400).json({ error: 'La descripción no puede superar los 300 caracteres' });
+      }
+    }
+
+    let isPrivate = Boolean(Number(current.is_private));
+    if (body.is_private !== undefined) {
+      if (typeof body.is_private !== 'boolean') {
+        return res.status(400).json({ error: 'is_private debe ser booleano' });
+      }
+      isPrivate = body.is_private;
+    }
+
+    const avatarResult = resolveClubImage(body.avatar_url, current.avatar_url, 'avatar', clubId);
+    if (avatarResult.error) {
+      return res.status(400).json({ error: avatarResult.error });
+    }
+    const coverResult = resolveClubImage(body.cover_url, current.cover_url, 'cover', clubId);
+    if (coverResult.error) {
+      return res.status(400).json({ error: coverResult.error });
+    }
+
+    await db.query(
+      `UPDATE clubs SET name = ?, description = ?, is_private = ?, avatar_url = ?, cover_url = ?
+       WHERE id = ?`,
+      [name, description || null, isPrivate, avatarResult.url, coverResult.url, clubId]
+    );
+
+    if (avatarResult.removed && avatarResult.removed !== avatarResult.url) {
+      deleteClubImageUrl('avatar', avatarResult.removed);
+    }
+    if (coverResult.removed && coverResult.removed !== coverResult.url) {
+      deleteClubImageUrl('cover', coverResult.removed);
+    }
+
+    res.json(await fetchClub(clubId, userId));
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Ya existe un club con ese nombre' });
+    }
+    logger.error('❌ Error actualizando club:', error);
+    return sendDbErrorOr500(res, error);
   }
 };
 
@@ -716,7 +864,7 @@ exports.getMyInvitations = async (req, res) => {
     const [rows] = await db.query(
       `SELECT ci.id, ci.club_id, ci.created_at,
               c.name AS club_name, c.description AS club_description,
-              c.is_private, u.username AS inviter_username,
+              c.is_private, c.avatar_url, c.cover_url, u.username AS inviter_username,
               (SELECT COUNT(*) FROM club_members cm WHERE cm.club_id = c.id) AS member_count
        FROM club_invitations ci
        JOIN clubs c ON c.id = ci.club_id

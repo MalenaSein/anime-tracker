@@ -716,6 +716,8 @@ async function initDatabase() {
           description VARCHAR(300) NULL,
           owner_id INT NOT NULL,
           is_private BOOLEAN NOT NULL DEFAULT FALSE,
+          avatar_url VARCHAR(500) NULL,
+          cover_url VARCHAR(500) NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           FOREIGN KEY (owner_id) REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -727,13 +729,20 @@ async function initDatabase() {
       const [clubCols] = await db.query(`
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clubs'
-        AND COLUMN_NAME = 'is_private'
       `);
-      if (clubCols.length === 0) {
-        await db.query(
-          `ALTER TABLE clubs ADD COLUMN is_private BOOLEAN NOT NULL DEFAULT FALSE AFTER owner_id`
-        ).catch((error) => logger.warn('⚠️ No se pudo agregar is_private a clubs:', error.message));
-        logger.info('✅ Columna is_private agregada a clubs');
+      const clubColumnNames = clubCols.map((column) => column.COLUMN_NAME);
+      const clubMigrations = [
+        { name: 'is_private', definition: 'BOOLEAN NOT NULL DEFAULT FALSE AFTER owner_id' },
+        { name: 'avatar_url', definition: 'VARCHAR(500) NULL' },
+        { name: 'cover_url', definition: 'VARCHAR(500) NULL' }
+      ];
+      for (const migration of clubMigrations) {
+        if (!clubColumnNames.includes(migration.name)) {
+          await db.query(
+            `ALTER TABLE clubs ADD COLUMN ${migration.name} ${migration.definition}`
+          ).catch((error) => logger.warn(`⚠️ No se pudo agregar ${migration.name} a clubs:`, error.message));
+          logger.info(`✅ Columna ${migration.name} agregada a clubs`);
+        }
       }
       logger.info('✅ Tabla "clubs" verificada');
     }

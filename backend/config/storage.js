@@ -6,6 +6,8 @@ const path = require('path');
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
 const AVATAR_DIR = path.join(UPLOAD_DIR, 'avatars');
 const BANNER_DIR = path.join(UPLOAD_DIR, 'banners');
+const CLUB_AVATAR_DIR = path.join(UPLOAD_DIR, 'club-avatars');
+const CLUB_COVER_DIR = path.join(UPLOAD_DIR, 'club-covers');
 
 // Ruta pública con la que se sirven los archivos (coincide con el static de app.js).
 const PUBLIC_UPLOAD_PATH = process.env.PUBLIC_UPLOAD_PATH || '/uploads';
@@ -18,12 +20,16 @@ const MAX_BANNER_BYTES = Number(process.env.BANNER_MAX_BYTES) || 2 * 1024 * 1024
 function ensureUploadDirs() {
   fs.mkdirSync(AVATAR_DIR, { recursive: true });
   fs.mkdirSync(BANNER_DIR, { recursive: true });
+  fs.mkdirSync(CLUB_AVATAR_DIR, { recursive: true });
+  fs.mkdirSync(CLUB_COVER_DIR, { recursive: true });
 }
 
 module.exports = {
   UPLOAD_DIR,
   AVATAR_DIR,
   BANNER_DIR,
+  CLUB_AVATAR_DIR,
+  CLUB_COVER_DIR,
   PUBLIC_UPLOAD_PATH,
   MAX_AVATAR_BYTES,
   MAX_BANNER_BYTES,
