@@ -63,6 +63,25 @@ npm start
 - **Frontend (GitHub Pages):** el workflow `.github/workflows/deploy.yml` compila y
   publica `frontend/build`. Requiere los secrets `REACT_APP_FIREBASE_*`.
 
+### Persistencia de imágenes (importante)
+
+Las imágenes subidas (foto de perfil, banner e imágenes de clubes) se guardan en disco.
+En Render el sistema de archivos es **efímero**: sin un disco persistente, la carpeta de
+uploads se borra en cada deploy/reinicio y las imágenes pasan a dar **404** (en el perfil
+se ve el ícono genérico y el gradiente). El navegador puede seguir mostrándolas un tiempo
+por caché, por eso a veces "se ven en el celular pero no en la compu".
+
+Para persistirlas, elegí una de estas opciones (los discos requieren un plan pago):
+
+- **Dashboard:** en el servicio → **Disks → Add Disk**, mount path `/var/data`, y luego
+  seteá la variable de entorno `UPLOAD_DIR=/var/data/uploads` (y redesplegá).
+- **Blueprint:** el repo incluye `render.yaml` con el disco y `UPLOAD_DIR` ya configurados.
+  Si el servicio ya existe y lo manejás desde el Dashboard, usá la opción anterior para no
+  duplicar el servicio.
+
+Las imágenes subidas antes de configurar el disco no se recuperan (los archivos ya no
+están): hay que volver a subirlas una vez que el disco esté activo.
+
 ## Importar animes en lote
 
 La app tiene un botón **Importar lista** en el dashboard. Acepta:
