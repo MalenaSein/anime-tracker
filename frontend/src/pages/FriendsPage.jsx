@@ -41,7 +41,7 @@ const readImageAsDataUrl = (file) => new Promise((resolve, reject) => {
   reader.readAsDataURL(file);
 });
 
-const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initialClubId = null }) => {
+const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initialClubId = null, initialChatFriendId = null }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -89,6 +89,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
   const menuDropdownRef = useRef(null);
   const flashTimerRef = useRef(null);
   const initialClubHandledRef = useRef(false);
+  const initialChatHandledRef = useRef(false);
 
   useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
 
@@ -560,6 +561,19 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       return bTime - aTime;
     });
   }, [friendsData.friends, unreadByFriend, lastMsgByFriend]);
+
+  // Deep-link: al tocar una notificación de mensaje privado, abrimos la
+  // conversación con ese remitente una vez que la lista de amigos cargó.
+  useEffect(() => {
+    if (initialChatHandledRef.current || !initialChatFriendId) return;
+    const friend = friendsWithUnread.find(
+      (item) => Number(item.user_id) === Number(initialChatFriendId)
+    );
+    if (!friend) return;
+    initialChatHandledRef.current = true;
+    setChatFriend(friend);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [friendsWithUnread, initialChatFriendId]);
 
   const formatTime = (iso) => {
     if (!iso) return '';

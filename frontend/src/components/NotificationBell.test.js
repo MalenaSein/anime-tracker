@@ -190,3 +190,49 @@ test('NotificationBell carga más notificaciones con el cursor', async () => {
   expect(notificationAPI.getAll).toHaveBeenCalledWith({ before: 2, limit: 30 });
   expect(container.textContent).toContain('Notificación vieja');
 });
+
+test('NotificationBell abre la conversación privada del remitente', async () => {
+  notificationAPI.getAll.mockResolvedValue({
+    notifications: [{
+      id: 5,
+      type: 'direct_message',
+      actor_id: 42,
+      actor_username: 'ana',
+      title: 'Mensaje de ana',
+      body: 'hola, ¿viste el capítulo?',
+      created_at: new Date().toISOString(),
+      read: false,
+      count: 2
+    }],
+    unreadCount: 1
+  });
+
+  const onOpenChat = jest.fn();
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+
+  act(() => {
+    root.render(<NotificationBell onOpenSocial={jest.fn()} onOpenChat={onOpenChat} />);
+  });
+  await flush();
+
+  const bell = container.querySelector('button[aria-label^="Notificaciones"]');
+  act(() => {
+    bell.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  expect(container.textContent).toContain('ana');
+  expect(container.textContent).toContain('hola, ¿viste el capítulo?');
+
+  const item = Array.from(container.querySelectorAll('button'))
+    .find((button) => button.textContent.includes('hola, ¿viste el capítulo?'));
+  await act(async () => {
+    item.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(onOpenChat).toHaveBeenCalledWith(42);
+});

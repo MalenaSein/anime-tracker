@@ -44,7 +44,8 @@ async function notifyClubMembers({ clubId, actorId, actorName, type, title, body
         type,
         title,
         body,
-        link
+        link,
+        clubId
       }, type);
     }
   } catch (error) {
@@ -815,7 +816,8 @@ exports.inviteToClub = async (req, res) => {
       type: 'club_invite',
       title: `Invitación al club ${access.club_name}`,
       body: `${actorUsername(req)} te invitó a unirte a "${access.club_name}"`,
-      link: `?view=clubs&club=${clubId}`
+      link: `?view=clubs&club=${clubId}`,
+      clubId
     }, 'invitar a club');
 
     res.status(201).json({
@@ -1300,6 +1302,19 @@ exports.getDirectMessages = async (req, res) => {
       [friendId, userId]
     );
 
+    // Coherencia de la campanita: la notificación privada de ese remitente
+    // pasa a leída al abrir la conversación. Best-effort: no debe impedir
+    // abrir el chat si falla.
+    try {
+      await db.query(
+        `UPDATE notifications SET read_at = CURRENT_TIMESTAMP
+         WHERE user_id = ? AND actor_id = ? AND type = 'direct_message' AND read_at IS NULL`,
+        [userId, friendId]
+      );
+    } catch (notifError) {
+      logger.warn('⚠️ No se pudieron marcar las notificaciones privadas como leídas:', notifError.message);
+    }
+
     res.json({
       messages: page.reverse().map((row) => mapDirectMessage(row, userId)),
       hasMore,
@@ -1341,7 +1356,8 @@ exports.createDirectMessage = async (req, res) => {
       type: 'direct_message',
       title: `Mensaje de ${actorUsername(req)}`,
       body: validation.content.slice(0, 180),
-      link: `?social=friends&chat=${userId}`
+      link: `?social=friends&chat=${userId}`,
+      group: true
     }, 'mensaje directo');
 
     res.status(201).json(mapDirectMessage(rows[0], userId));

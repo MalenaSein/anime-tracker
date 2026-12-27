@@ -37,6 +37,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [showSearch, setShowSearch] = useState(false);
   const [showLists, setShowLists] = useState(false);
   const [clubsInitialId, setClubsInitialId] = useState(null);
+  const [initialChatFriendId, setInitialChatFriendId] = useState(null);
   const [friendsTab, setFriendsTab] = useState('amigos');
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [currentUser, setCurrentUser] = useState(user);
@@ -58,14 +59,25 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     const billing = params.get('billing');
     const view = params.get('view');
     const clubParam = params.get('club');
-    if (!social && !billing && view !== 'clubs') return;
+    const chatParam = params.get('chat');
+    if (!social && !billing && view !== 'clubs' && view !== 'calendar') return;
 
-    if (view === 'clubs' || social === 'clubs') {
+    if (view === 'calendar') {
+      setShowSchedule(true);
+      setShowFriends(false);
+      setShowProfile(false);
+      setShowStatistics(false);
+      setShowSearch(false);
+      setActiveTab('');
+      closeClubsQuery();
+    } else if (view === 'clubs' || social === 'clubs') {
       const clubId = Number(clubParam);
       setClubsInitialId(Number.isInteger(clubId) && clubId > 0 ? clubId : null);
       setFriendsTab('clubes');
       setShowFriends(true);
     } else if (social === 'friends' || social === 'watch-party') {
+      const chatId = Number(chatParam);
+      setInitialChatFriendId(Number.isInteger(chatId) && chatId > 0 ? chatId : null);
       setFriendsTab('amigos');
       setShowFriends(true);
     }
@@ -84,6 +96,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     if (social === 'clubs') params.set('view', 'clubs');
     params.delete('social');
     params.delete('billing');
+    params.delete('chat');
     const query = params.toString();
     window.history.replaceState(
       {},
@@ -117,12 +130,30 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const openFriends = () => {
     setFriendsTab('amigos');
     setClubsInitialId(null);
+    setInitialChatFriendId(null);
     setShowProfile(false);
     setShowClubs(false);
     setShowStatistics(false);
     setShowSchedule(false);
     setShowSearch(false);
     setShowFriends(true);
+  };
+
+  const openChat = (friendId) => {
+    openFriends();
+    const id = Number(friendId);
+    if (Number.isInteger(id) && id > 0) setInitialChatFriendId(id);
+  };
+
+  const openCalendar = () => {
+    setShowSchedule(true);
+    setShowProfile(false);
+    setShowStatistics(false);
+    setShowClubs(false);
+    setShowSearch(false);
+    setShowFriends(false);
+    setActiveTab('');
+    closeClubsQuery();
   };
 
   const closeFriends = () => {
@@ -328,6 +359,8 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           onOpenProfile={openProfile}
           onOpenSocial={openSocial}
           onOpenClubs={() => openClubs()}
+          onOpenChat={openChat}
+          onOpenCalendar={openCalendar}
         />
 
         {loadError && (
@@ -423,6 +456,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
             onOpenClubs={openClubs}
             initialTab={friendsTab}
             initialClubId={clubsInitialId}
+            initialChatFriendId={initialChatFriendId}
           />
         ) : showSearch ? (
           <SearchAnime onAdd={addFromSearch} />

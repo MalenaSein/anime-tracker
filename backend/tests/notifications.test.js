@@ -231,3 +231,75 @@ test('notifyUser envía si la categoría está activada', async () => {
     restoreDb();
   }
 });
+
+test('clampText recorta títulos y cuerpos a los límites de la tabla', () => {
+  assert.equal(notificationService.TITLE_MAX, 150);
+  assert.equal(notificationService.BODY_MAX, 500);
+  assert.equal(notificationService.clampText('x'.repeat(200), 150).length, 150);
+  assert.equal(notificationService.clampText('x'.repeat(600), 500).length, 500);
+  assert.equal(notificationService.clampText(null, 150), '');
+});
+
+test('createNotification trunca title/body antes de insertar', async () => {
+  let insertedParams;
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.startsWith('INSERT INTO notifications')) {
+      insertedParams = params;
+      return [{ insertId: 42 }];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    await notificationService.createNotification({
+      userId: 1,
+      type: 'calendar',
+      title: `🎬 Nuevo episodio: ${'a'.repeat(300)}`,
+      body: 'b'.repeat(800),
+      animeId: 7
+    });
+    assert.equal(insertedParams[3].length, 150);
+    assert.equal(insertedParams[4].length, 500);
+    assert.equal(insertedParams[6], 7);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('notifyUser agrupa mensajes privados del mismo remitente', async () => {
+  let updatedParams;
+  let inserted = false;
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('FROM notification_settings')) return [[{ enabled: 1 }]];
+    if (sql.includes("type = 'direct_message'") && sql.includes('read_at IS NULL')) {
+      return [[{ id: 77, count: 2 }]];
+    }
+    if (sql.startsWith('UPDATE notifications')) {
+      updatedParams = params;
+      return [{}];
+    }
+    if (sql.startsWith('INSERT INTO notifications')) {
+      inserted = true;
+      return [{ insertId: 78 }];
+    }
+    return [[]];
+  });
+
+  try {
+    const result = await notificationService.notifyUser({
+      userId: 1,
+      actorId: 5,
+      type: 'direct_message',
+      title: 'Mensaje de ana',
+      body: 'segundo mensaje',
+      link: '?social=friends&chat=5',
+      group: true
+    });
+    assert.equal(inserted, false, 'No debe insertar una fila nueva');
+    assert.equal(result.id, 77);
+    assert.equal(result.count, 3);
+    assert.equal(updatedParams[2], 3);
+  } finally {
+    restoreDb();
+  }
+});

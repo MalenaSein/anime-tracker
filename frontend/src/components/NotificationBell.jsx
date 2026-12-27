@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, CheckCheck, Loader2, UserPlus, Users, MessageSquare, FileText, Calendar } from 'lucide-react';
+import {
+  Bell, CheckCheck, Loader2, UserPlus, Users, Calendar,
+  MessageCircle, Clapperboard, User
+} from 'lucide-react';
 import { notificationAPI } from '../services/api';
+
+const CLUB_TYPES = ['club_post', 'club_chat', 'club_invite'];
+const FRIEND_TYPES = ['friend_request', 'friend_accepted', 'watch_party_invite', 'watch_party_message'];
 
 function formatRelativeTime(value) {
   if (!value) return '';
@@ -17,7 +23,77 @@ function formatRelativeTime(value) {
   return date.toLocaleDateString('es-AR');
 }
 
-const NotificationBell = ({ onOpenSocial, onOpenClubs }) => {
+function notificationHeadline(notification) {
+  if (notification.type === 'direct_message' && notification.actor_username) {
+    return notification.actor_username;
+  }
+  return notification.title;
+}
+
+// Miniatura por tipo: portada del anime, avatar del club (o iniciales) y
+// avatar del remitente. Reutiliza el lenguaje visual de Amigos/Clubes.
+function NotificationThumb({ notification }) {
+  const { type, anime_imagen, club_avatar, club_name, actor_avatar } = notification;
+
+  if (type === 'calendar') {
+    return (
+      <span className="notification-thumb">
+        {anime_imagen
+          ? <img src={anime_imagen} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+          : <Calendar size={18} />}
+      </span>
+    );
+  }
+
+  if (CLUB_TYPES.includes(type)) {
+    const initial = club_name ? club_name.charAt(0).toUpperCase() : null;
+    return (
+      <span className="notification-thumb">
+        {club_avatar
+          ? <img src={club_avatar} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+          : (initial ? <span className="notification-thumb-initial">{initial}</span> : <Users size={18} />)}
+      </span>
+    );
+  }
+
+  if (type === 'friend_request') {
+    return (
+      <span className="notification-thumb">
+        {actor_avatar
+          ? <img src={actor_avatar} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+          : <UserPlus size={18} />}
+      </span>
+    );
+  }
+
+  if (type === 'watch_party_invite' || type === 'watch_party_message') {
+    return (
+      <span className="notification-thumb">
+        {actor_avatar
+          ? <img src={actor_avatar} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+          : <Clapperboard size={18} />}
+      </span>
+    );
+  }
+
+  if (type === 'direct_message') {
+    return (
+      <span className="notification-thumb">
+        {actor_avatar
+          ? <img src={actor_avatar} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+          : <MessageCircle size={18} />}
+      </span>
+    );
+  }
+
+  return (
+    <span className="notification-thumb">
+      <User size={18} />
+    </span>
+  );
+}
+
+const NotificationBell = ({ onOpenSocial, onOpenClubs, onOpenChat, onOpenCalendar }) => {
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -109,29 +185,44 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs }) => {
       });
     }
 
-    if (notification.type === 'friend_request' || notification.type === 'friend_accepted'
-        || notification.type === 'direct_message' || notification.type === 'watch_party_invite'
-        || notification.type === 'watch_party_message') {
+    if (notification.type === 'direct_message') {
+      setOpen(false);
+      if (onOpenChat && notification.actor_id) {
+        onOpenChat(notification.actor_id);
+      } else if (onOpenSocial) {
+        onOpenSocial('friends');
+      }
+      return;
+    }
+
+    if (FRIEND_TYPES.includes(notification.type)) {
       setOpen(false);
       if (onOpenSocial) onOpenSocial('friends');
       return;
     }
 
-    if (notification.type === 'club_post' || notification.type === 'club_chat'
-        || notification.type === 'club_invite') {
+    if (CLUB_TYPES.includes(notification.type)) {
       setOpen(false);
       if (onOpenClubs) {
-        let clubId = null;
-        try {
-          const url = new URL(notification.link || '', window.location.origin);
-          const raw = url.searchParams.get('club');
-          const parsed = Number(raw);
-          if (Number.isInteger(parsed) && parsed > 0) clubId = parsed;
-        } catch {
-          clubId = null;
+        let clubId = Number(notification.club_id) || null;
+        if (!clubId) {
+          try {
+            const url = new URL(notification.link || '', window.location.origin);
+            const raw = url.searchParams.get('club');
+            const parsed = Number(raw);
+            if (Number.isInteger(parsed) && parsed > 0) clubId = parsed;
+          } catch {
+            clubId = null;
+          }
         }
         onOpenClubs(clubId);
       }
+      return;
+    }
+
+    if (notification.type === 'calendar') {
+      setOpen(false);
+      if (onOpenCalendar) onOpenCalendar();
       return;
     }
 
@@ -227,29 +318,38 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs }) => {
           ) : (
             <>
               <ul className="notification-list">
-                {notifications.map((notification) => (
-                  <li key={notification.id}>
-                    <button
-                      type="button"
-                      className={`notification-item ${notification.read ? '' : 'is-unread'}`}
-                      onClick={() => handleNotificationClick(notification)}
-                      role="menuitem"
-                    >
-                      <span className="notification-icon" aria-hidden="true">
-                        {notification.type === 'friend_request' ? <UserPlus size={16} />
-                          : notification.type === 'calendar' ? <Calendar size={16} />
-                            : notification.type === 'club_post' ? <FileText size={16} />
-                              : notification.type === 'club_chat' ? <MessageSquare size={16} />
-                                : <Users size={16} />}
-                      </span>
-                      <span className="notification-content">
-                        <span className="notification-title">{notification.title}</span>
-                        <span className="notification-body">{notification.body}</span>
-                        <span className="notification-time">{formatRelativeTime(notification.created_at)}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                {notifications.map((notification) => {
+                  const count = Number(notification.count || 1);
+                  return (
+                    <li key={notification.id}>
+                      <button
+                        type="button"
+                        className={`notification-item ${notification.read ? '' : 'is-unread'}`}
+                        onClick={() => handleNotificationClick(notification)}
+                        role="menuitem"
+                      >
+                        <NotificationThumb notification={notification} />
+                        <span className="notification-content">
+                          <span className="notification-toprow">
+                            <span className="notification-title">
+                              {notificationHeadline(notification)}
+                            </span>
+                            {!notification.read && (
+                              <span className="notification-dot" aria-hidden="true" />
+                            )}
+                            {count > 1 && (
+                              <span className="notification-count">{count}</span>
+                            )}
+                          </span>
+                          <span className="notification-body">{notification.body}</span>
+                          <span className="notification-time">
+                            {formatRelativeTime(notification.created_at)}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
               {nextCursor && (
                 <div style={{ padding: '0.5rem 0.85rem 0.75rem', textAlign: 'center' }}>

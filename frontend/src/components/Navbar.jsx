@@ -2,7 +2,7 @@ import React from 'react';
 import { User } from 'lucide-react';
 import NotificationBell from './NotificationBell';
 
-const Navbar = ({ user, onOpenProfile, onOpenSocial, onOpenClubs }) => {
+const Navbar = ({ user, onOpenProfile, onOpenSocial, onOpenClubs, onOpenChat, onOpenCalendar }) => {
   return (
     <div className="navbar">
       <div className="navbar-brand">
@@ -14,7 +14,12 @@ const Navbar = ({ user, onOpenProfile, onOpenSocial, onOpenClubs }) => {
       </div>
 
       <div className="navbar-actions">
-        <NotificationBell onOpenSocial={onOpenSocial} onOpenClubs={onOpenClubs} />
+        <NotificationBell
+          onOpenSocial={onOpenSocial}
+          onOpenClubs={onOpenClubs}
+          onOpenChat={onOpenChat}
+          onOpenCalendar={onOpenCalendar}
+        />
 
         <button
           type="button"

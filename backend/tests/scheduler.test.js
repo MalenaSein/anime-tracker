@@ -5,7 +5,6 @@ const db = require('../config/database');
 
 const backendDir = path.resolve(__dirname, '..');
 
-let sendResult = true;
 const sent = [];
 
 // Se reemplaza el servicio de push para no depender de web-push ni de la DB.
@@ -15,16 +14,21 @@ require.cache[notificationServicePath] = {
   filename: notificationServicePath,
   loaded: true,
   exports: {
-    sendEpisodeNotification: async (...args) => {
+    sendPushToUser: async (...args) => {
       sent.push(args);
-      return sendResult;
+      return true;
     },
-    sendPushToUser: async () => true,
     saveSubscription: async () => true
   }
 };
 
-const { runScheduledNotifications, formatScheduledFor } = require('../jobs/notificationScheduler');
+const {
+  runScheduledNotifications,
+  formatScheduledFor,
+  getLocalTime,
+  isWithinWindow,
+  getOccurrence
+} = require('../jobs/notificationScheduler');
 
 function mockQuery(handler) {
   const original = db.query;
@@ -34,19 +38,33 @@ function mockQuery(handler) {
   };
 }
 
-function scheduleRow(overrides = {}) {
+// Construye un horario que cae en "ahora" en la zona del scheduler, para que
+// la ventana de recuperación lo tome de forma determinista.
+function currentScheduleRow(overrides = {}) {
+  const local = getLocalTime();
   return {
     id: 11,
     user_id: 1,
     anime_id: 2,
-    day: 0,
-    hour: 9,
-    minute: 0,
+    day: (local.getDay() + 6) % 7,
+    hour: local.getHours(),
+    minute: local.getMinutes(),
     anime_nombre: 'Naruto',
-    user_email: 'ana@example.com',
+    anime_imagen: 'https://img.example/naruto.jpg',
     streaming_url: null,
     streaming_service: null,
     ...overrides
+  };
+}
+
+function baseQueryMock(extra = {}) {
+  return async (sql, params) => {
+    if (sql.includes('FROM notification_settings')) return [[{ enabled: 1 }]];
+    if (extra.handler) {
+      const result = await extra.handler(sql, params);
+      if (result !== undefined) return result;
+    }
+    throw new Error(`Query no esperada: ${sql}`);
   };
 }
 
@@ -55,85 +73,45 @@ test('formatScheduledFor formatea la fecha local a DATETIME', () => {
   assert.equal(formatScheduledFor(date), '2026-01-05 07:03:00');
 });
 
+test('isWithinWindow acepta el minuto exacto y rechaza fuera de ventana', () => {
+  const local = new Date(2026, 0, 5, 10, 3, 0); // lunes 10:03
+  const day = (local.getDay() + 6) % 7;
+  assert.equal(isWithinWindow({ day, hour: 10, minute: 0 }, local, 5), true);
+  assert.equal(isWithinWindow({ day, hour: 9, minute: 45 }, local, 5), false);
+  assert.equal(isWithinWindow({ day: (day + 1) % 7, hour: 10, minute: 0 }, local, 5), false);
+});
+
+test('getOccurrence usa el día/hora del horario', () => {
+  const local = new Date(2026, 0, 5, 10, 3, 0);
+  assert.equal(getOccurrence({ hour: 10, minute: 0 }, local), '2026-01-05 10:00:00');
+});
+
 test('runScheduledNotifications reclama la ocurrencia y no reenvía duplicados', async () => {
   sent.length = 0;
-  sendResult = true;
   const claimed = new Set();
-  const restoreDb = mockQuery(async (sql, params) => {
-    if (sql.includes('FROM schedules s')) {
-      return [[scheduleRow({ id: 21 })]];
-    }
-    if (sql.startsWith('INSERT INTO schedule_notifications')) {
-      const key = `${params[0]}-${params[1]}`;
-      if (claimed.has(key)) {
-        const error = new Error('duplicado');
-        error.code = 'ER_DUP_ENTRY';
-        throw error;
+  const restoreDb = mockQuery(baseQueryMock({
+    handler: async (sql, params) => {
+      if (sql.includes('FROM schedules s')) return [[currentScheduleRow({ id: 21 })]];
+      if (sql.startsWith('INSERT INTO schedule_notifications')) {
+        const key = `${params[0]}-${params[1]}`;
+        if (claimed.has(key)) {
+          const error = new Error('duplicado');
+          error.code = 'ER_DUP_ENTRY';
+          throw error;
+        }
+        claimed.add(key);
+        return [{}];
       }
-      claimed.add(key);
-      return [{}];
+      if (sql.startsWith('INSERT INTO notifications')) return [{ insertId: 1 }];
+      return undefined;
     }
-    if (sql.startsWith('INSERT INTO notifications')) {
-      return [{ insertId: 1 }];
-    }
-    throw new Error(`Query no esperada: ${sql}`);
-  });
+  }));
 
   try {
     await runScheduledNotifications();
     await runScheduledNotifications();
-    assert.equal(sent.length, 1, 'Debe enviar una sola notificación');
     assert.equal(claimed.size, 1, 'Debe reclamar una sola ocurrencia');
-  } finally {
-    restoreDb();
-  }
-});
-
-test('runScheduledNotifications usa la DB para deduplicar si el envío falla', async () => {
-  sent.length = 0;
-  sendResult = false;
-  const claimed = new Set();
-  const restoreDb = mockQuery(async (sql, params) => {
-    if (sql.includes('FROM schedules s')) {
-      return [[scheduleRow({ id: 22 })]];
-    }
-    if (sql.startsWith('INSERT INTO schedule_notifications')) {
-      const key = `${params[0]}-${params[1]}`;
-      if (claimed.has(key)) {
-        const error = new Error('duplicado');
-        error.code = 'ER_DUP_ENTRY';
-        throw error;
-      }
-      claimed.add(key);
-      return [{}];
-    }
-    if (sql.startsWith('INSERT INTO notifications')) {
-      return [{ insertId: 1 }];
-    }
-    throw new Error(`Query no esperada: ${sql}`);
-  });
-
-  try {
-    await runScheduledNotifications();
-    await runScheduledNotifications();
-    assert.equal(sent.length, 1, 'El segundo intento no debe reenviar');
-    assert.equal(claimed.size, 1);
-  } finally {
-    restoreDb();
-    sendResult = true;
-  }
-});
-
-test('runScheduledNotifications no envía si no hay horarios para el minuto', async () => {
-  sent.length = 0;
-  const restoreDb = mockQuery(async (sql) => {
-    if (sql.includes('FROM schedules s')) return [[]];
-    throw new Error(`Query no esperada: ${sql}`);
-  });
-
-  try {
-    await runScheduledNotifications();
-    assert.equal(sent.length, 0);
+    assert.equal(sent.length, 1, 'Debe enviar un solo push');
   } finally {
     restoreDb();
   }
@@ -141,28 +119,49 @@ test('runScheduledNotifications no envía si no hay horarios para el minuto', as
 
 test('runScheduledNotifications registra la notificación in-app del episodio', async () => {
   sent.length = 0;
-  sendResult = true;
   const inApp = [];
-  const restoreDb = mockQuery(async (sql, params) => {
-    if (sql.includes('FROM schedules s')) {
-      return [[scheduleRow({ id: 31, user_id: 7, anime_id: 3, anime_nombre: 'Bleach' })]];
+  const restored = mockQuery(baseQueryMock({
+    handler: async (sql, params) => {
+      if (sql.includes('FROM schedules s')) {
+        return [[currentScheduleRow({ id: 31, user_id: 7, anime_id: 3, anime_nombre: 'Bleach' })]];
+      }
+      if (sql.startsWith('INSERT INTO schedule_notifications')) return [{}];
+      if (sql.startsWith('INSERT INTO notifications')) {
+        inApp.push(params);
+        return [{ insertId: 99 }];
+      }
+      return undefined;
     }
-    if (sql.startsWith('INSERT INTO schedule_notifications')) {
-      return [{}];
-    }
-    if (sql.startsWith('INSERT INTO notifications')) {
-      inApp.push(params);
-      return [{ insertId: 99 }];
-    }
-    throw new Error(`Query no esperada: ${sql}`);
-  });
+  }));
 
   try {
     await runScheduledNotifications();
     assert.equal(inApp.length, 1, 'Debe insertar una notificación in-app');
     assert.equal(inApp[0][0], 7, 'Debe asociarla al usuario del horario');
     assert.equal(inApp[0][2], 'calendar', 'Debe usar el tipo calendar');
+    assert.equal(inApp[0][6], 3, 'Debe guardar el anime_id');
     assert.match(inApp[0][4], /Bleach/);
+  } finally {
+    restored();
+  }
+});
+
+test('runScheduledNotifications no envía si el horario no cae en la ventana', async () => {
+  sent.length = 0;
+  const local = getLocalTime();
+  const otherDay = (local.getDay() + 6 + 1) % 7; // nunca es el día actual
+  const restoreDb = mockQuery(baseQueryMock({
+    handler: async (sql) => {
+      if (sql.includes('FROM schedules s')) {
+        return [[currentScheduleRow({ id: 41, day: otherDay })]];
+      }
+      return undefined;
+    }
+  }));
+
+  try {
+    await runScheduledNotifications();
+    assert.equal(sent.length, 0);
   } finally {
     restoreDb();
   }

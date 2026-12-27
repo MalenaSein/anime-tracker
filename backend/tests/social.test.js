@@ -109,7 +109,8 @@ test('sendFriendRequest crea una solicitud pendiente y notifica al destinatario'
     assert.deepEqual(inserted, [1, 2]);
     assert.deepEqual(notification, [
       2, 1, 'friend_request', 'Nueva solicitud de amistad',
-      'ana te envió una solicitud de amistad', '?social=friends'
+      'ana te envió una solicitud de amistad', '?social=friends',
+      null, null, 1
     ]);
   } finally {
     restoreDb();
@@ -151,7 +152,8 @@ test('sendFriendRequest acepta automáticamente una solicitud inversa pendiente 
     assert.equal(updatedId, 9);
     assert.deepEqual(notification, [
       2, 1, 'friend_accepted', 'Solicitud de amistad aceptada',
-      'ana aceptó tu solicitud de amistad', '?social=friends'
+      'ana aceptó tu solicitud de amistad', '?social=friends',
+      null, null, 1
     ]);
   } finally {
     restoreDb();
@@ -185,7 +187,8 @@ test('respondFriendRequest acepta la solicitud y notifica al solicitante', async
     assert.equal(res.body.status, 'accepted');
     assert.deepEqual(notification, [
       8, 1, 'friend_accepted', 'Solicitud de amistad aceptada',
-      'ana aceptó tu solicitud de amistad', '?social=friends'
+      'ana aceptó tu solicitud de amistad', '?social=friends',
+      null, null, 1
     ]);
   } finally {
     restoreDb();

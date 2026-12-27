@@ -157,6 +157,8 @@ const sendPushToUser = async (userId, notification = {}) => {
       title: notification.title || '🔔 Anime Tracker',
       body: notification.body || '',
       tag: notification.tag || `anime-tracker-${Date.now()}`,
+      icon: notification.icon || undefined,
+      badge: notification.badge || undefined,
       data: {
         ...(notification.data || {}),
         targetUrl: notification.targetUrl || null,
@@ -175,51 +177,7 @@ const sendPushToUser = async (userId, notification = {}) => {
   }
 };
 
-// ============================================
-// ENVIAR NOTIFICACIÓN DE EPISODIO
-// ============================================
-const sendEpisodeNotification = async (userEmail, animeName, episodeTime, meta = {}) => {
-  try {
-    // Buscar suscripciones del usuario
-    const [user] = await db.query(
-      'SELECT id FROM usuarios WHERE email = ?',
-      [userEmail]
-    );
-    
-    if (user.length === 0) {
-      logger.warn('Usuario no encontrado para notificación de episodio');
-      return false;
-    }
-
-    // Payload de la notificación.
-    // No enviamos icon/badge porque el Service Worker ya los resuelve
-    // usando el base path correcto del deploy.
-    return await sendPushToUser(user[0].id, {
-      title: '🎬 Nuevo episodio!',
-      body: `${animeName} - ${episodeTime}`,
-      tag: `anime-${animeName}`,
-      data: {
-        anime: animeName,
-        time: episodeTime,
-        animeId: meta.animeId || null,
-        service: meta.service || null
-      },
-      targetUrl: meta.targetUrl || null,
-      fallbackUrl: meta.fallbackUrl || null,
-      actions: [
-        { action: 'open', title: meta.service ? `Ver en ${meta.service}` : 'Ver ahora' },
-        { action: 'dismiss', title: 'Cerrar' }
-      ]
-    });
-
-  } catch (error) {
-    logger.error('❌ Error en sendEpisodeNotification:', error);
-    return false;
-  }
-};
-
 module.exports = {
-  sendEpisodeNotification,
   sendPushToUser,
   saveSubscription,
   isValidPushEndpoint,

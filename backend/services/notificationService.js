@@ -118,11 +118,51 @@ function resolveNotificationUrl(link) {
   return `${base}${String(link).replace(/^\/+/, '')}`;
 }
 
-async function createNotification({ userId, actorId = null, type, title, body, link = null }) {
+// notifications.title es VARCHAR(150) y body VARCHAR(500). Un título con el
+// nombre de un anime (hasta 255) o un cuerpo largo hacían fallar el INSERT en
+// modo estricto y la notificación se perdía en silencio. Los recortamos.
+const TITLE_MAX = 150;
+const BODY_MAX = 500;
+
+function clampText(value, max) {
+  if (value === null || value === undefined) return '';
+  const text = String(value);
+  return text.length > max ? text.slice(0, max) : text;
+}
+
+// Resuelve el avatar del actor para usarlo como ícono del push (estilo
+// WhatsApp). Es best-effort: si falla, el Service Worker usa el ícono de la app.
+async function fetchActorAvatar(actorId) {
+  if (!actorId) return null;
+  try {
+    const [rows] = await db.query(
+      'SELECT avatar_url FROM user_profiles WHERE user_id = ? LIMIT 1',
+      [actorId]
+    );
+    return rows[0]?.avatar_url || null;
+  } catch (error) {
+    logger.warn('⚠️ No se pudo obtener el avatar del actor para el push:', error.message);
+    return null;
+  }
+}
+
+async function createNotification(input) {
+  const {
+    userId,
+    actorId = null,
+    type,
+    link = null,
+    animeId = null,
+    clubId = null,
+    count = 1
+  } = input;
+  const title = clampText(input.title, TITLE_MAX);
+  const body = clampText(input.body, BODY_MAX);
+
   const [result] = await db.query(
-    `INSERT INTO notifications (user_id, actor_id, type, title, body, link)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [userId, actorId, type, title, body, link]
+    `INSERT INTO notifications (user_id, actor_id, type, title, body, link, anime_id, club_id, count)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [userId, actorId, type, title, body, link, animeId, clubId, count]
   );
 
   return {
@@ -132,8 +172,48 @@ async function createNotification({ userId, actorId = null, type, title, body, l
     type,
     title,
     body,
-    link
+    link,
+    animeId,
+    clubId,
+    count
   };
+}
+
+// Agrupa mensajes privados consecutivos del mismo remitente en una sola
+// notificación sin leer (estilo WhatsApp): actualiza la vista previa y sube el
+// contador en vez de crear una fila nueva por cada mensaje.
+async function upsertDirectMessageNotification(input) {
+  const { userId, actorId } = input;
+
+  const [existing] = await db.query(
+    `SELECT id, count FROM notifications
+     WHERE user_id = ? AND actor_id = ? AND type = 'direct_message' AND read_at IS NULL
+     ORDER BY id DESC LIMIT 1`,
+    [userId, actorId]
+  );
+
+  if (existing.length > 0) {
+    const nextCount = Number(existing[0].count || 1) + 1;
+    await db.query(
+      `UPDATE notifications
+       SET body = ?, link = ?, count = ?, created_at = CURRENT_TIMESTAMP
+       WHERE id = ?`,
+      [clampText(input.body, BODY_MAX), input.link || null, nextCount, existing[0].id]
+    );
+    return {
+      id: existing[0].id,
+      userId,
+      actorId,
+      type: 'direct_message',
+      title: clampText(input.title, TITLE_MAX),
+      body: clampText(input.body, BODY_MAX),
+      link: input.link || null,
+      count: nextCount,
+      grouped: true
+    };
+  }
+
+  return createNotification({ ...input, count: 1 });
 }
 
 async function notifyUser(input) {
@@ -143,22 +223,47 @@ async function notifyUser(input) {
     if (!enabled) return null;
   }
 
-  const notification = await createNotification(input);
-  const targetUrl = resolveNotificationUrl(input.link);
+  const notification = input.group
+    ? await upsertDirectMessageNotification(input)
+    : await createNotification(input);
 
-  // El push se intenta sin bloquear ni hacer fallar la acción principal.
-  sendPushToUser(input.userId, {
-    title: input.title,
-    body: input.body,
-    tag: `${input.type}-${notification.id}`,
+  // El push puede apuntar a un destino distinto del enlace in-app (p. ej. el
+  // calendario enlaza la vista de calendario dentro de la app, pero el push
+  // abre el servicio de streaming cuando está disponible).
+  const targetUrl = resolveNotificationUrl(input.pushUrl || input.link);
+
+  // Tag estable por hilo: en mensajes privados permite que el sistema operativo
+  // colapse notificaciones repetidas del mismo remitente.
+  const defaultTag = input.type === 'direct_message' && input.actorId
+    ? `direct_message-${input.actorId}`
+    : `${input.type}-${notification.id}`;
+
+  const payload = {
+    title: notification.title,
+    body: notification.body,
+    tag: input.tag || defaultTag,
     targetUrl,
     fallbackUrl: targetUrl,
     data: {
       type: input.type,
       notificationId: notification.id,
-      actorId: input.actorId || null
+      actorId: input.actorId || null,
+      animeId: input.animeId || null,
+      clubId: input.clubId || null,
+      ...(input.data || {})
     }
-  }).catch((error) => {
+  };
+
+  if (input.icon) payload.icon = input.icon;
+
+  // El push se intenta sin bloquear ni hacer fallar la acción principal.
+  (async () => {
+    if (!payload.icon && input.actorId) {
+      const avatar = await fetchActorAvatar(input.actorId);
+      if (avatar) payload.icon = avatar;
+    }
+    await sendPushToUser(input.userId, payload);
+  })().catch((error) => {
     logger.warn('⚠️ No se pudo enviar push de notificación:', error.message);
   });
 
@@ -168,10 +273,14 @@ async function notifyUser(input) {
 module.exports = {
   NOTIFICATION_SETTINGS_DEFAULTS,
   NOTIFICATION_CATEGORY_BY_TYPE,
+  TITLE_MAX,
+  BODY_MAX,
+  clampText,
   getNotificationSettings,
   updateNotificationSettings,
   isNotificationSettingEnabled,
   createNotification,
+  upsertDirectMessageNotification,
   notifyUser,
   resolveNotificationUrl
 };

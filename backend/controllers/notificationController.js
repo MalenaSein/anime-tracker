@@ -17,12 +17,16 @@ exports.list = async (req, res) => {
     const before = toInteger(query.before);
 
     const params = [userId];
-    let sql = `SELECT n.id, n.type, n.title, n.body, n.link, n.actor_id,
-              n.read_at, n.created_at, u.username AS actor_username,
-              p.avatar_url AS actor_avatar
+    let sql = `SELECT n.id, n.type, n.title, n.body, n.link, n.actor_id, n.anime_id, n.club_id,
+              n.count, n.read_at, n.created_at, u.username AS actor_username,
+              p.avatar_url AS actor_avatar,
+              a.nombre AS anime_nombre, a.imagen_url AS anime_imagen,
+              c.name AS club_name, c.avatar_url AS club_avatar
        FROM notifications n
        LEFT JOIN usuarios u ON u.id = n.actor_id
        LEFT JOIN user_profiles p ON p.user_id = n.actor_id
+       LEFT JOIN animes a ON a.id = n.anime_id
+       LEFT JOIN clubs c ON c.id = n.club_id
        WHERE n.user_id = ?`;
 
     if (before !== null && before > 0) {
@@ -44,6 +48,7 @@ exports.list = async (req, res) => {
     res.json({
       notifications: page.map((row) => ({
         ...row,
+        count: Number(row.count || 1),
         read: Boolean(row.read_at)
       })),
       unreadCount: Number(counts[0]?.count || 0),

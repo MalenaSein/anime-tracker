@@ -848,6 +848,37 @@ async function initDatabase() {
       logger.info('✅ Tabla "notifications" verificada');
     }
 
+    // Migración: columnas para enriquecer la notificación (imagen de anime,
+    // club y agrupado de mensajes privados).
+    const [notifExtraCols] = await db.query(`
+      SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notifications'
+      AND COLUMN_NAME IN ('anime_id', 'club_id', 'count')
+    `);
+    const notifExtraNames = notifExtraCols.map((c) => c.COLUMN_NAME);
+    if (!notifExtraNames.includes('anime_id')) {
+      await db.query(`ALTER TABLE notifications ADD COLUMN anime_id INT NULL AFTER actor_id`)
+        .catch((error) => logger.warn('⚠️ No se pudo agregar notifications.anime_id:', error.message));
+    }
+    if (!notifExtraNames.includes('club_id')) {
+      await db.query(`ALTER TABLE notifications ADD COLUMN club_id INT NULL AFTER anime_id`)
+        .catch((error) => logger.warn('⚠️ No se pudo agregar notifications.club_id:', error.message));
+    }
+    if (!notifExtraNames.includes('count')) {
+      await db.query(`ALTER TABLE notifications ADD COLUMN count INT NOT NULL DEFAULT 1 AFTER body`)
+        .catch((error) => logger.warn('⚠️ No se pudo agregar notifications.count:', error.message));
+    }
+    const [notifGroupIndex] = await db.query(`
+      SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notifications'
+      AND INDEX_NAME = 'idx_notifications_group'
+    `);
+    if (notifGroupIndex.length === 0) {
+      await db.query(
+        `ALTER TABLE notifications ADD INDEX idx_notifications_group (user_id, actor_id, type, read_at)`
+      ).catch((error) => logger.warn('⚠️ No se pudo crear idx_notifications_group:', error.message));
+    }
+
     if (!notificationSettingsExists) {
       await db.query(`
         CREATE TABLE notification_settings (
