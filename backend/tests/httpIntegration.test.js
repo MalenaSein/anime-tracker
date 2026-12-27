@@ -39,9 +39,11 @@ function legacyToken(payload = { id: 1, username: 'tester' }, options = {}) {
 test('/health no filtra datos internos y devuelve solo el estado público', async () => {
   const res = await request(server, 'GET', '/health');
   assert.equal(res.status, 503);
-  assert.deepEqual(Object.keys(res.body).sort(), ['commit', 'db', 'status', 'uptime']);
+  assert.deepEqual(Object.keys(res.body).sort(), ['commit', 'db', 'push', 'status', 'uptime']);
   assert.equal(typeof res.body.db.ready, 'boolean');
   assert.equal(typeof res.body.db.initializing, 'boolean');
+  assert.equal(typeof res.body.push.configured, 'boolean');
+  assert.equal(typeof res.body.push.schedulerRunning, 'boolean');
 
   const raw = JSON.stringify(res.body);
   for (const leak of ['missingEnv', 'lastError', 'DB_HOST', 'attempts', 'lastAttemptAt']) {
@@ -146,5 +148,48 @@ test('IDOR: actualizar un horario ajeno devuelve 404', async () => {
     assert.equal(res.status, 404);
   } finally {
     restore();
+  }
+});
+
+test('/api/internal/run-scheduler responde 503 si no hay secreto configurado', async () => {
+  const previous = process.env.INTERNAL_CRON_SECRET;
+  delete process.env.INTERNAL_CRON_SECRET;
+  try {
+    const res = await request(server, 'POST', '/api/internal/run-scheduler');
+    assert.equal(res.status, 503);
+  } finally {
+    if (previous === undefined) delete process.env.INTERNAL_CRON_SECRET;
+    else process.env.INTERNAL_CRON_SECRET = previous;
+  }
+});
+
+test('/api/internal/run-scheduler rechaza un token inválido', async () => {
+  const previous = process.env.INTERNAL_CRON_SECRET;
+  process.env.INTERNAL_CRON_SECRET = 'secreto-de-prueba';
+  try {
+    const res = await request(server, 'POST', '/api/internal/run-scheduler', {
+      headers: { 'x-internal-token': 'incorrecto' }
+    });
+    assert.equal(res.status, 401);
+  } finally {
+    if (previous === undefined) delete process.env.INTERNAL_CRON_SECRET;
+    else process.env.INTERNAL_CRON_SECRET = previous;
+  }
+});
+
+test('/api/internal/run-scheduler ejecuta el scheduler con el token válido', async () => {
+  const previous = process.env.INTERNAL_CRON_SECRET;
+  process.env.INTERNAL_CRON_SECRET = 'secreto-de-prueba';
+  const restore = mockDb([]);
+  try {
+    const res = await request(server, 'POST', '/api/internal/run-scheduler', {
+      headers: { 'x-internal-token': 'secreto-de-prueba' }
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, true);
+  } finally {
+    restore();
+    if (previous === undefined) delete process.env.INTERNAL_CRON_SECRET;
+    else process.env.INTERNAL_CRON_SECRET = previous;
   }
 });

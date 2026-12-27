@@ -25,8 +25,11 @@ const billingRoutes = require('./routes/billingRoutes');
 const socialRoutes = require('./routes/socialRoutes');
 const clubRoutes = require('./routes/clubRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const internalRoutes = require('./routes/internalRoutes');
 const adsRoutes = require('./routes/adsRoutes');
 const listRoutes = require('./routes/listRoutes');
+const { isPushConfigured } = require('./services/pushNotificationService');
+const { isSchedulerRunning } = require('./jobs/notificationScheduler');
 const { UPLOAD_DIR, PUBLIC_UPLOAD_PATH } = require('./config/storage');
 
 const app = express();
@@ -161,7 +164,9 @@ app.get('/ping', (req, res) => {
     status: 'ok',
     timestamp: new Date().toISOString(),
     uptime: Math.floor(process.uptime()) + 's',
-    db: dbState.ready ? 'ready' : 'unavailable'
+    db: dbState.ready ? 'ready' : 'unavailable',
+    pushConfigured: isPushConfigured(),
+    schedulerRunning: isSchedulerRunning()
   });
 });
 
@@ -176,6 +181,10 @@ app.get('/health', (req, res) => {
     db: {
       ready: dbState.ready,
       initializing: dbState.initializing
+    },
+    push: {
+      configured: isPushConfigured(),
+      schedulerRunning: isSchedulerRunning()
     }
   });
 });
@@ -189,7 +198,7 @@ app.get('/', (req, res) => {
     version: '2.0.0',
     commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'unknown',
     db: dbState.ready ? 'ready' : 'unavailable',
-    features: ['auth', 'animes', 'import', 'refresh-covers', 'search', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs', 'club-posts', 'club-chat', 'club-invitations', 'notifications', 'ads', 'lists'],
+    features: ['auth', 'animes', 'import', 'refresh-covers', 'search', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs', 'club-posts', 'club-chat', 'club-invitations', 'notifications', 'ads', 'lists', 'internal-cron'],
     endpoints: {
       auth: '/api/auth',
       animes: '/api/animes',
@@ -204,6 +213,7 @@ app.get('/', (req, res) => {
       clubChat: '/api/clubs/:id/messages',
       clubInvitations: '/api/clubs/invitations',
       notifications: '/api/notifications',
+      internal: '/api/internal/run-scheduler',
       ads: '/api/ads',
       lists: '/api/lists'
     }
@@ -220,6 +230,7 @@ app.use('/api/billing', billingRoutes);
 app.use('/api/social', socialRoutes);
 app.use('/api/clubs', clubRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/internal', internalRoutes);
 app.use('/api/ads', adsRoutes);
 app.use('/api/lists', listRoutes);
 

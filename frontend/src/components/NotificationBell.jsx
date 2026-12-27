@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, CheckCheck, Loader2, UserPlus, Users, MessageSquare, FileText } from 'lucide-react';
+import { Bell, CheckCheck, Loader2, UserPlus, Users, MessageSquare, FileText, Calendar } from 'lucide-react';
 import { notificationAPI } from '../services/api';
 
 function formatRelativeTime(value) {
@@ -237,9 +237,10 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs }) => {
                     >
                       <span className="notification-icon" aria-hidden="true">
                         {notification.type === 'friend_request' ? <UserPlus size={16} />
-                          : notification.type === 'club_post' ? <FileText size={16} />
-                            : notification.type === 'club_chat' ? <MessageSquare size={16} />
-                              : <Users size={16} />}
+                          : notification.type === 'calendar' ? <Calendar size={16} />
+                            : notification.type === 'club_post' ? <FileText size={16} />
+                              : notification.type === 'club_chat' ? <MessageSquare size={16} />
+                                : <Users size={16} />}
                       </span>
                       <span className="notification-content">
                         <span className="notification-title">{notification.title}</span>

@@ -219,6 +219,22 @@ Endpoints: `/api/social/users`, `/api/social/friends` (y `/request`, `/respond`,
 `/api/notifications` (`GET/PUT /settings`, `/:id/read`, `/read-all`).
 Las tablas `friendships`, `clubs`, `club_members`, `club_posts`, `club_messages`, `notifications` y `notification_settings` se crean automáticamente al iniciar el backend.
 
+### Cron de notificaciones en hosts que suspenden el servicio
+
+El scheduler de episodios vive en el proceso (`node-cron`) y corre cada minuto, pero en
+hosts que suspenden el servicio por inactividad (p. ej. Render free) **no corre mientras
+duerme**. Para garantizarlo hay un endpoint interno que dispara una pasada:
+
+- `POST /api/internal/run-scheduler` con header `x-internal-token: <INTERNAL_CRON_SECRET>`.
+  Devuelve `503` si `INTERNAL_CRON_SECRET` no está configurada y `401` si el token no coincide.
+  Es idempotente: la tabla `schedule_notifications` evita reenvíos.
+- El workflow `.github/workflows/keep-alive.yml` lo llama cada 5 minutos (requiere los secrets
+  `INTERNAL_CRON_SECRET` y, opcionalmente, `BACKEND_URL`). Además de disparar el scheduler,
+  mantiene despierto al servicio.
+- `GET /health` expone `push.configured` y `push.schedulerRunning` para diagnóstico rápido.
+- Los episodios también se registran como notificación in-app (`type: calendar`), visibles en la
+  campanita aunque el push falle.
+
 ## Chat privado entre amigos
 
 En **Amigos** cada amigo tiene un botón **Mensaje** que abre un chat 1‑a‑1; también hay una sección

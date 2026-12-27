@@ -138,7 +138,10 @@ async function sendPayloadToSubscriptions(subscriptions, payload, label) {
 // ============================================
 const sendPushToUser = async (userId, notification = {}) => {
   try {
-    if (!pushConfigured) return false;
+    if (!pushConfigured) {
+      logger.warn('⚠️ Push no enviado: VAPID_PUBLIC_KEY/PRIVATE_KEY no están configuradas.');
+      return false;
+    }
 
     const [subscriptions] = await db.query(
       'SELECT * FROM push_subscriptions WHERE user_id = ?',
@@ -146,7 +149,7 @@ const sendPushToUser = async (userId, notification = {}) => {
     );
 
     if (subscriptions.length === 0) {
-      logger.debug('Usuario %d sin suscripciones push', userId);
+      logger.warn('⚠️ Push no enviado: el usuario %d no tiene suscripciones push registradas.', userId);
       return false;
     }
 
@@ -220,5 +223,6 @@ module.exports = {
   sendPushToUser,
   saveSubscription,
   isValidPushEndpoint,
-  normalizeSubscription
+  normalizeSubscription,
+  isPushConfigured: () => pushConfigured
 };

@@ -1,0 +1,33 @@
+name: Keep-alive backend
+
+# Dispara el scheduler de notificaciones desde afuera del proceso y, de paso,
+# mantiene despierto al servicio en Render free (que suspende tras ~15 min de
+# inactividad). Complementa al cron interno, que corre cada minuto mientras el
+# servicio está despierto. La idempotencia la garantiza la tabla
+# schedule_notifications, así que llamar de más no duplica notificaciones.
+
+on:
+  schedule:
+    # GitHub admite como mínimo cada 5 minutos. Alcanza para evitar el sleep.
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: keep-alive-backend
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disparar scheduler
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL || 'https://anime-tracker-yape.onrender.com' }}
+          INTERNAL_CRON_SECRET: ${{ secrets.INTERNAL_CRON_SECRET }}
+        run: |
+          if [ -z "$INTERNAL_CRON_SECRET" ]; then
+            echo "::error::Falta el secret INTERNAL_CRON_SECRET en el repositorio."
+            exit 1
+          fi
+          curl -fsS -X POST "$BACKEND_URL/api/internal/run-scheduler" \
+            -H "x-internal-token: $INTERNAL_CRON_SECRET"

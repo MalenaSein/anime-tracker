@@ -73,6 +73,9 @@ test('runScheduledNotifications reclama la ocurrencia y no reenvía duplicados',
       claimed.add(key);
       return [{}];
     }
+    if (sql.startsWith('INSERT INTO notifications')) {
+      return [{ insertId: 1 }];
+    }
     throw new Error(`Query no esperada: ${sql}`);
   });
 
@@ -104,6 +107,9 @@ test('runScheduledNotifications usa la DB para deduplicar si el envío falla', a
       claimed.add(key);
       return [{}];
     }
+    if (sql.startsWith('INSERT INTO notifications')) {
+      return [{ insertId: 1 }];
+    }
     throw new Error(`Query no esperada: ${sql}`);
   });
 
@@ -128,6 +134,35 @@ test('runScheduledNotifications no envía si no hay horarios para el minuto', as
   try {
     await runScheduledNotifications();
     assert.equal(sent.length, 0);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('runScheduledNotifications registra la notificación in-app del episodio', async () => {
+  sent.length = 0;
+  sendResult = true;
+  const inApp = [];
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('FROM schedules s')) {
+      return [[scheduleRow({ id: 31, user_id: 7, anime_id: 3, anime_nombre: 'Bleach' })]];
+    }
+    if (sql.startsWith('INSERT INTO schedule_notifications')) {
+      return [{}];
+    }
+    if (sql.startsWith('INSERT INTO notifications')) {
+      inApp.push(params);
+      return [{ insertId: 99 }];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    await runScheduledNotifications();
+    assert.equal(inApp.length, 1, 'Debe insertar una notificación in-app');
+    assert.equal(inApp[0][0], 7, 'Debe asociarla al usuario del horario');
+    assert.equal(inApp[0][2], 'calendar', 'Debe usar el tipo calendar');
+    assert.match(inApp[0][4], /Bleach/);
   } finally {
     restoreDb();
   }

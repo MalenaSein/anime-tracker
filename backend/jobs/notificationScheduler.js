@@ -1,6 +1,7 @@
 const cron = require('node-cron');
 const db = require('../config/database');
 const { sendEpisodeNotification } = require('../services/pushNotificationService');
+const { createNotification } = require('../services/notificationService');
 const { buildNotificationLinks } = require('../utils/notificationLinks');
 const logger = require('../utils/logger');
 
@@ -17,6 +18,9 @@ const notifiedKeys = new Set();
 
 // Evita que dos ejecuciones del cron se solapen si una corrida tarda >60 s.
 let isRunning = false;
+
+// Estado observable para diagnóstico (se expone vía /health).
+let schedulerStarted = false;
 
 function formatScheduledFor(date) {
   const pad = (value, size = 2) => String(value).padStart(size, '0');
@@ -94,9 +98,24 @@ const runScheduledNotifications = async () => {
     if (!claimed) continue;
 
     const episodeTime = `${days[schedule.day]} ${schedule.hour.toString().padStart(2, '0')}:${schedule.minute.toString().padStart(2, '0')}`;
+    const links = buildNotificationLinks(schedule.anime_id, schedule.streaming_url);
+    const body = `${schedule.anime_nombre} - ${episodeTime}`;
+
+    // Registro in-app: deja constancia del episodio en la campanita aunque el
+    // push falle (además sirve para verificar que el scheduler se ejecutó).
+    try {
+      await createNotification({
+        userId: schedule.user_id,
+        type: 'calendar',
+        title: `🎬 Nuevo episodio: ${schedule.anime_nombre}`,
+        body,
+        link: links.fallbackUrl
+      });
+    } catch (error) {
+      logger.warn(`⚠️ No se pudo registrar la notificación in-app para ${schedule.anime_nombre}:`, error.message);
+    }
 
     try {
-      const links = buildNotificationLinks(schedule.anime_id, schedule.streaming_url);
       const sent = await sendEpisodeNotification(
         schedule.user_email,
         schedule.anime_nombre,
@@ -164,7 +183,18 @@ const scheduleNotifications = () => {
   // Purga diaria a las 3:00 en la zona configurada.
   cron.schedule('0 3 * * *', pruneBillingEvents, { timezone: SCHEDULER_TIMEZONE });
 
+  schedulerStarted = true;
   logger.info('📧 Scheduler de notificaciones iniciado (se ejecuta cada minuto)');
 };
 
-module.exports = { scheduleNotifications, runScheduledNotifications, pruneBillingEvents, formatScheduledFor };
+function isSchedulerRunning() {
+  return schedulerStarted;
+}
+
+module.exports = {
+  scheduleNotifications,
+  runScheduledNotifications,
+  pruneBillingEvents,
+  formatScheduledFor,
+  isSchedulerRunning
+};
