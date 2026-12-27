@@ -221,6 +221,89 @@ test('ProfilePage muestra avatar y banner y permite editarlos al tocarlos', asyn
   expect(container.textContent).toContain('Banner actualizado');
 });
 
+test('ProfilePage: permite encuadrar la imagen antes de subir la foto de perfil', async () => {
+  profileAPI.getMe.mockResolvedValue(baseData({
+    profile: { avatar_url: 'https://cdn.example/avatar.png' }
+  }));
+  profileAPI.uploadAvatar.mockResolvedValue(baseData({
+    profile: { avatar_url: '/uploads/avatars/1-abc.png' }
+  }));
+
+  const originalImage = window.Image;
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
+  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  const originalToDataURL = HTMLCanvasElement.prototype.toDataURL;
+
+  window.Image = class {
+    set src(value) {
+      this._src = value;
+      this.naturalWidth = 1200;
+      this.naturalHeight = 800;
+      this.width = 1200;
+      this.height = 800;
+      if (this.onload) setTimeout(() => this.onload(), 0);
+    }
+  };
+  URL.createObjectURL = jest.fn(() => 'blob:preview');
+  URL.revokeObjectURL = jest.fn();
+  HTMLCanvasElement.prototype.getContext = jest.fn(() => ({
+    fillStyle: '',
+    fillRect: jest.fn(),
+    drawImage: jest.fn()
+  }));
+  HTMLCanvasElement.prototype.toDataURL = jest.fn(() => 'data:image/jpeg;base64,CROPPED');
+
+  try {
+    mount(
+      <ProfilePage
+        user={{ username: 'ana', email: 'ana@example.com', avatarUrl: null }}
+        onOpenSettings={jest.fn()}
+        onLogout={jest.fn()}
+        onProfileUpdated={jest.fn()}
+      />
+    );
+    await flush();
+
+    act(() => {
+      container.querySelector('[aria-label="Editar foto de perfil"]')
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(container.querySelector('[role="dialog"][aria-label="Editar foto de perfil"]')).not.toBeNull();
+    expect(container.querySelector('.profile-crop-stage')).toBeNull();
+
+    const fileInput = container.querySelector('input[type="file"]');
+    const file = new File(['fake-image'], 'avatar.png', { type: 'image/png' });
+    Object.defineProperty(fileInput, 'files', { value: [file], configurable: true });
+    await act(async () => {
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(container.querySelector('.profile-crop-stage')).not.toBeNull();
+    expect(container.querySelector('.profile-crop-stage-avatar')).not.toBeNull();
+    expect(container.querySelector('.profile-crop-image')).not.toBeNull();
+
+    const form = fileInput.closest('form');
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(profileAPI.uploadAvatar).toHaveBeenCalledWith('data:image/jpeg;base64,CROPPED');
+    expect(container.querySelector('.profile-crop-stage')).toBeNull();
+    expect(container.textContent).toContain('Foto de perfil actualizada');
+  } finally {
+    window.Image = originalImage;
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
+    HTMLCanvasElement.prototype.getContext = originalGetContext;
+    HTMLCanvasElement.prototype.toDataURL = originalToDataURL;
+  }
+});
+
 test('ProfilePage: el lápiz abre la edición y guarda la biografía', async () => {
   profileAPI.getMe.mockResolvedValue(baseData());
   profileAPI.updateMe.mockResolvedValue(baseData({

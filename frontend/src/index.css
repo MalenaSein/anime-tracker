@@ -5286,6 +5286,88 @@ button, a {
   font-size: 0.74rem;
 }
 
+.profile-crop {
+  margin-bottom: 0.9rem;
+}
+
+.profile-crop-stage {
+  position: relative;
+  overflow: hidden;
+  margin: 0 auto 0.75rem;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.profile-crop-stage:active {
+  cursor: grabbing;
+}
+
+.profile-crop-stage-avatar {
+  width: 220px;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+}
+
+.profile-crop-stage-banner {
+  width: 100%;
+  max-width: 440px;
+  aspect-ratio: 3 / 1;
+}
+
+.profile-crop-image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+  will-change: transform;
+  -webkit-user-drag: none;
+}
+
+.profile-crop-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.profile-crop-zoom-btn {
+  flex: 0 0 auto;
+}
+
+.profile-crop-zoom-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.profile-crop-range {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--primary, #8e3a4b);
+  cursor: pointer;
+}
+
+.profile-crop-reset {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.74rem;
+}
+
+.profile-crop-hint {
+  margin: 0.5rem 0 0;
+  color: var(--text-subtle);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
 .profile-sheet-file-actions {
   display: flex;
   flex-wrap: wrap;
