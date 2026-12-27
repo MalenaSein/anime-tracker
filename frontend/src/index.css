@@ -3030,6 +3030,173 @@ button, a {
   white-space: nowrap;
 }
 
+.clubs-twitter-private-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text-subtle);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.clubs-twitter-private-toggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.clubs-twitter-private-toggle span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.clubs-twitter-lock {
+  flex-shrink: 0;
+  vertical-align: -1px;
+  margin-right: 0.25rem;
+  color: var(--text-subtle);
+}
+
+.clubs-twitter-club-text strong {
+  display: inline-flex;
+  align-items: center;
+}
+
+.clubs-twitter-locked-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.4rem;
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--text-subtle);
+}
+
+.clubs-twitter-private-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: 0.5rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--text-subtle);
+  font-size: 0.62rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.clubs-twitter-invites {
+  border: 1px solid var(--primary);
+  background: var(--primary-soft, var(--sunken));
+}
+
+.clubs-twitter-invite-list,
+.clubs-twitter-invite-pending {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.clubs-twitter-invite-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.clubs-twitter-invite-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.clubs-twitter-invite-info strong {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-strong);
+  font-size: 0.82rem;
+}
+
+.clubs-twitter-invite-info small {
+  color: var(--text-subtle);
+  font-size: 0.68rem;
+}
+
+.clubs-twitter-invite-actions {
+  display: inline-flex;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
+
+.clubs-twitter-invite-accept,
+.clubs-twitter-invite-decline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-subtle);
+  cursor: pointer;
+}
+
+.clubs-twitter-invite-accept:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.clubs-twitter-invite-decline:hover {
+  border-color: var(--danger, #d64545);
+  color: var(--danger, #d64545);
+}
+
+.clubs-twitter-invite-accept:disabled,
+.clubs-twitter-invite-decline:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.clubs-twitter-owner-invite {
+  margin: 0.6rem 0.9rem;
+}
+
+.clubs-twitter-invite-form {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.clubs-twitter-invite-form .anime-details-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.clubs-twitter-invite-pending {
+  margin-top: 0.55rem;
+}
+
+.clubs-twitter-invite-pending li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.clubs-twitter-invite-pending small {
+  margin-left: auto;
+  color: var(--text-subtle);
+  font-size: 0.66rem;
+}
+
 .clubs-twitter-main {
   min-width: 0;
   overflow: hidden;
@@ -4288,6 +4455,28 @@ button, a {
   margin-top: 0.3rem;
 }
 
+.wa-create-private {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.wa-create-private input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.wa-create-private span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
 .wa-create-cancel {
   padding: 0.55rem 1rem;
   border: 1px solid var(--border);
@@ -4525,6 +4714,39 @@ button, a {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.wa-club-lock {
+  vertical-align: -1px;
+  margin-right: 0.3rem;
+  color: var(--text-muted);
+}
+
+.wa-club-locked-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.wa-club-invites {
+  padding: 0.85rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--primary);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.wa-club-invites h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .wa-club-actions {

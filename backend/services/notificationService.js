@@ -8,6 +8,7 @@ const NOTIFICATION_SETTINGS_DEFAULTS = {
   friend_requests_enabled: true,
   club_posts_enabled: true,
   club_chat_enabled: true,
+  club_invites_enabled: true,
   direct_messages_enabled: true,
   watch_parties_enabled: true
 };
@@ -18,6 +19,7 @@ const NOTIFICATION_CATEGORY_BY_TYPE = {
   friend_accepted: 'friend_requests',
   club_post: 'club_posts',
   club_chat: 'club_chat',
+  club_invite: 'club_invites',
   direct_message: 'direct_messages',
   watch_party_invite: 'watch_parties',
   watch_party_message: 'watch_parties'
@@ -28,6 +30,7 @@ const SETTING_COLUMN_BY_CATEGORY = {
   friend_requests: 'friend_requests_enabled',
   club_posts: 'club_posts_enabled',
   club_chat: 'club_chat_enabled',
+  club_invites: 'club_invites_enabled',
   direct_messages: 'direct_messages_enabled',
   watch_parties: 'watch_parties_enabled'
 };
@@ -39,6 +42,7 @@ function mapSettings(row) {
     friend_requests_enabled: Boolean(Number(row.friend_requests_enabled)),
     club_posts_enabled: Boolean(Number(row.club_posts_enabled)),
     club_chat_enabled: Boolean(Number(row.club_chat_enabled)),
+    club_invites_enabled: Boolean(Number(row.club_invites_enabled)),
     direct_messages_enabled: Boolean(Number(row.direct_messages_enabled)),
     watch_parties_enabled: Boolean(Number(row.watch_parties_enabled))
   };
@@ -47,7 +51,7 @@ function mapSettings(row) {
 async function getNotificationSettings(userId) {
   const [rows] = await db.query(
     `SELECT calendar_enabled, friend_requests_enabled, club_posts_enabled, club_chat_enabled,
-            direct_messages_enabled, watch_parties_enabled
+            club_invites_enabled, direct_messages_enabled, watch_parties_enabled
      FROM notification_settings WHERE user_id = ? LIMIT 1`,
     [userId]
   );
@@ -64,13 +68,14 @@ async function updateNotificationSettings(userId, updates) {
   await db.query(
     `INSERT INTO notification_settings
        (user_id, calendar_enabled, friend_requests_enabled, club_posts_enabled, club_chat_enabled,
-        direct_messages_enabled, watch_parties_enabled)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+        club_invites_enabled, direct_messages_enabled, watch_parties_enabled)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE
        calendar_enabled = VALUES(calendar_enabled),
        friend_requests_enabled = VALUES(friend_requests_enabled),
        club_posts_enabled = VALUES(club_posts_enabled),
        club_chat_enabled = VALUES(club_chat_enabled),
+       club_invites_enabled = VALUES(club_invites_enabled),
        direct_messages_enabled = VALUES(direct_messages_enabled),
        watch_parties_enabled = VALUES(watch_parties_enabled),
        updated_at = CURRENT_TIMESTAMP`,
@@ -80,6 +85,7 @@ async function updateNotificationSettings(userId, updates) {
       next.friend_requests_enabled,
       next.club_posts_enabled,
       next.club_chat_enabled,
+      next.club_invites_enabled,
       next.direct_messages_enabled,
       next.watch_parties_enabled
     ]

@@ -18,6 +18,9 @@ jest.mock('../services/api', () => ({
     join: jest.fn(),
     leave: jest.fn(),
     create: jest.fn(),
+    getInvitations: jest.fn(),
+    getMyInvitations: jest.fn(),
+    respondInvitation: jest.fn(),
     getPosts: jest.fn(),
     createPost: jest.fn(),
     getMessages: jest.fn(),
@@ -76,6 +79,7 @@ beforeEach(() => {
     nextOffset: null,
     hasMore: false
   });
+  clubAPI.getMyInvitations.mockResolvedValue({ invitations: [] });
   window.confirm = jest.fn(() => false);
 });
 
@@ -114,6 +118,53 @@ test('FriendsPage muestra el botón Salir de clubes con icono mobile y texto des
     leaveButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   expect(window.confirm).toHaveBeenCalledWith('¿Salir del club Otakus?');
+});
+
+test('FriendsPage muestra invitaciones y separa clubes privados y públicos', async () => {
+  clubAPI.getAll.mockResolvedValue({
+    clubs: [
+      { id: 10, name: 'Otakus', description: 'Club de anime', owner_username: 'beto', member_count: 2, joined: true, is_private: true },
+      { id: 11, name: 'Shonen Fans', description: 'Público', owner_username: 'beto', member_count: 9, joined: false, is_private: false }
+    ],
+    nextOffset: null,
+    hasMore: false
+  });
+  clubAPI.getMyInvitations.mockResolvedValue({
+    invitations: [{
+      id: 3,
+      club_id: 12,
+      club_name: 'Club Secreto',
+      inviter_username: 'beto',
+      is_private: true,
+      member_count: 1
+    }]
+  });
+
+  mount(<FriendsPage user={{ id: 1, username: 'ana' }} onBack={jest.fn()} />);
+  await flush();
+
+  act(() => {
+    findButton('Clubes').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  expect(container.textContent).toContain('Mis clubes');
+  expect(container.textContent).toContain('Clubes públicos');
+  expect(container.textContent).toContain('Shonen Fans');
+  expect(container.textContent).toContain('Invitaciones (1)');
+  expect(container.textContent).toContain('Club Secreto');
+
+  clubAPI.respondInvitation.mockResolvedValue({
+    status: 'accepted',
+    club: { id: 12, name: 'Club Secreto', owner_username: 'beto', member_count: 2, joined: true, is_private: true }
+  });
+  await act(async () => {
+    findButton('Aceptar').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(clubAPI.respondInvitation).toHaveBeenCalledWith(3, true);
 });
 
 test('FriendsPage posiciona el menú de amigo dentro del viewport en mobile', async () => {

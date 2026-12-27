@@ -81,7 +81,7 @@ async function fetchFriendsPayload(userId) {
 
 async function fetchClub(clubId, userId) {
   const [rows] = await db.query(
-    `SELECT c.id, c.name, c.description, c.owner_id, c.created_at,
+    `SELECT c.id, c.name, c.description, c.owner_id, c.is_private, c.created_at,
             u.username AS owner_username, p.avatar_url AS owner_avatar,
             (SELECT COUNT(*) FROM club_members cm WHERE cm.club_id = c.id) AS member_count,
             EXISTS(SELECT 1 FROM club_members cme WHERE cme.club_id = c.id AND cme.user_id = ?) AS joined
@@ -96,6 +96,7 @@ async function fetchClub(clubId, userId) {
 
   return {
     ...rows[0],
+    is_private: Boolean(Number(rows[0].is_private)),
     member_count: Number(rows[0].member_count),
     joined: Boolean(Number(rows[0].joined))
   };
@@ -386,26 +387,40 @@ exports.getClubs = async (req, res) => {
     const userId = req.user.id;
     const requestQuery = req.query || {};
     const query = typeof requestQuery.q === 'string' ? requestQuery.q.trim() : '';
+    const visibility = requestQuery.visibility === 'public' ? 'public' : 'all';
     const limitRaw = toInteger(requestQuery.limit);
     const limit = limitRaw !== null && limitRaw > 0 && limitRaw <= 100 ? limitRaw : 50;
     const offsetRaw = toInteger(requestQuery.offset);
     const offset = offsetRaw !== null && offsetRaw >= 0 ? offsetRaw : 0;
     const params = [userId];
 
-    let sql = `SELECT c.id, c.name, c.description, c.owner_id, c.created_at,
+    let sql = `SELECT c.id, c.name, c.description, c.owner_id, c.is_private, c.created_at,
                       u.username AS owner_username,
                       (SELECT COUNT(*) FROM club_members cm WHERE cm.club_id = c.id) AS member_count,
                       EXISTS(SELECT 1 FROM club_members cme WHERE cme.club_id = c.id AND cme.user_id = ?) AS joined
                FROM clubs c
                JOIN usuarios u ON u.id = c.owner_id`;
 
+    const conditions = [];
+    // Los clubes privados solo son visibles para sus miembros (o dueño).
+    if (visibility === 'public') {
+      conditions.push('c.is_private = 0');
+    } else {
+      conditions.push(`(c.is_private = 0 OR EXISTS(
+        SELECT 1 FROM club_members cmv WHERE cmv.club_id = c.id AND cmv.user_id = ?
+      ))`);
+      params.push(userId);
+    }
+
     if (query) {
       if (query.length > 80) {
         return res.status(400).json({ error: 'Búsqueda demasiada larga' });
       }
-      sql += ' WHERE c.name LIKE ? OR c.description LIKE ?';
+      conditions.push('(c.name LIKE ? OR c.description LIKE ?)');
       params.push(`%${query}%`, `%${query}%`);
     }
+
+    sql += ` WHERE ${conditions.join(' AND ')}`;
 
     sql += ` ORDER BY joined DESC, member_count DESC, c.created_at DESC LIMIT ${limit + 1} OFFSET ${offset}`;
     const [rows] = await db.query(sql, params);
@@ -416,6 +431,7 @@ exports.getClubs = async (req, res) => {
     res.json({
       clubs: page.map((row) => ({
         ...row,
+        is_private: Boolean(Number(row.is_private)),
         member_count: Number(row.member_count),
         joined: Boolean(Number(row.joined))
       })),
@@ -434,12 +450,16 @@ exports.createClub = async (req, res) => {
     const userId = req.user.id;
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+    const isPrivate = req.body?.is_private === true;
 
     if (!isNonEmptyString(name) || name.length < 3 || name.length > 80) {
       return res.status(400).json({ error: 'El nombre del club debe tener entre 3 y 80 caracteres' });
     }
     if (description.length > 300) {
       return res.status(400).json({ error: 'La descripción no puede superar los 300 caracteres' });
+    }
+    if (req.body?.is_private !== undefined && typeof req.body.is_private !== 'boolean') {
+      return res.status(400).json({ error: 'is_private debe ser booleano' });
     }
 
     const [existing] = await db.query(
@@ -453,8 +473,8 @@ exports.createClub = async (req, res) => {
     connection = await db.getConnection();
     await connection.beginTransaction();
     const [result] = await connection.query(
-      'INSERT INTO clubs (name, description, owner_id) VALUES (?, ?, ?)',
-      [name, description || null, userId]
+      'INSERT INTO clubs (name, description, owner_id, is_private) VALUES (?, ?, ?, ?)',
+      [name, description || null, userId, isPrivate]
     );
     await connection.query(
       `INSERT INTO club_members (club_id, user_id, role) VALUES (?, ?, 'owner')`,
@@ -486,6 +506,10 @@ exports.getClub = async (req, res) => {
     if (!club) {
       return res.status(404).json({ error: 'Club no encontrado' });
     }
+    // Los clubes privados solo son accesibles para sus miembros/dueño.
+    if (club.is_private && !club.joined) {
+      return res.status(403).json({ error: 'Este club es privado; necesitás una invitación' });
+    }
     // La lista de miembros solo se expone a quienes pertenecen al club.
     if (!club.joined) {
       return res.json({ ...club, members: [], membersRestricted: true });
@@ -505,9 +529,12 @@ exports.joinClub = async (req, res) => {
       return res.status(400).json({ error: 'Club inválido' });
     }
 
-    const [rows] = await db.query('SELECT id FROM clubs WHERE id = ?', [clubId]);
+    const [rows] = await db.query('SELECT id, is_private FROM clubs WHERE id = ?', [clubId]);
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Club no encontrado' });
+    }
+    if (Boolean(Number(rows[0].is_private))) {
+      return res.status(403).json({ error: 'Este club es privado; necesitás una invitación' });
     }
 
     await db.query(
@@ -543,6 +570,12 @@ exports.leaveClub = async (req, res) => {
       'DELETE FROM club_members WHERE club_id = ? AND user_id = ?',
       [clubId, userId]
     );
+    // Al salir, se limpia cualquier invitación para que reintegrarse
+    // a un club privado vuelva a requerir una invitación.
+    await db.query(
+      'DELETE FROM club_invitations WHERE club_id = ? AND invitee_id = ?',
+      [clubId, userId]
+    ).catch(() => {});
     res.json({ message: 'Saliste del club', joined: false });
   } catch (error) {
     logger.error('❌ Error saliendo del club:', error);
@@ -571,6 +604,202 @@ exports.deleteClub = async (req, res) => {
   } catch (error) {
     logger.error('❌ Error eliminando club:', error);
     return sendDbErrorOr500(res, error);
+  }
+};
+
+// ============================================
+// INVITACIONES A CLUBES
+// ============================================
+
+exports.inviteToClub = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const clubId = parseId(req.params.id);
+    if (clubId === null) {
+      return res.status(400).json({ error: 'Club inválido' });
+    }
+
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    if (!isNonEmptyString(username) || username.length > 50) {
+      return res.status(400).json({ error: 'Usuario inválido' });
+    }
+
+    const access = await fetchClubAccess(clubId, userId);
+    if (!access) return res.status(404).json({ error: 'Club no encontrado' });
+    if (!access.isOwner) {
+      return res.status(403).json({ error: 'Solo el dueño puede invitar' });
+    }
+
+    const [users] = await db.query(
+      'SELECT id, username FROM usuarios WHERE username = ?',
+      [username]
+    );
+    if (users.length === 0) {
+      return res.status(404).json({ error: 'Usuario no encontrado' });
+    }
+    const target = users[0];
+    if (Number(target.id) === Number(userId)) {
+      return res.status(400).json({ error: 'Ya sos miembro del club' });
+    }
+
+    const [members] = await db.query(
+      'SELECT 1 FROM club_members WHERE club_id = ? AND user_id = ? LIMIT 1',
+      [clubId, target.id]
+    );
+    if (members.length > 0) {
+      return res.status(409).json({ error: 'Ese usuario ya es miembro del club' });
+    }
+
+    await db.query(
+      `INSERT INTO club_invitations (club_id, inviter_id, invitee_id, status)
+       VALUES (?, ?, ?, 'pending')
+       ON DUPLICATE KEY UPDATE
+         inviter_id = VALUES(inviter_id),
+         status = 'pending',
+         updated_at = CURRENT_TIMESTAMP`,
+      [clubId, userId, target.id]
+    );
+
+    await notifySafely({
+      userId: target.id,
+      actorId: userId,
+      type: 'club_invite',
+      title: `Invitación al club ${access.club_name}`,
+      body: `${actorUsername(req)} te invitó a unirte a "${access.club_name}"`,
+      link: `?view=clubs&club=${clubId}`
+    }, 'invitar a club');
+
+    res.status(201).json({
+      message: `Invitación enviada a ${target.username}`,
+      invitee: { user_id: Number(target.id), username: target.username }
+    });
+  } catch (error) {
+    logger.error('❌ Error invitando al club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getClubInvitations = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const clubId = parseId(req.params.id);
+    if (clubId === null) {
+      return res.status(400).json({ error: 'Club inválido' });
+    }
+
+    const access = await fetchClubAccess(clubId, userId);
+    if (!access) return res.status(404).json({ error: 'Club no encontrado' });
+    if (!access.isOwner) {
+      return res.status(403).json({ error: 'Solo el dueño puede ver las invitaciones' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT ci.id, ci.invitee_id AS user_id, u.username, p.avatar_url, ci.created_at
+       FROM club_invitations ci
+       JOIN usuarios u ON u.id = ci.invitee_id
+       LEFT JOIN user_profiles p ON p.user_id = ci.invitee_id
+       WHERE ci.club_id = ? AND ci.status = 'pending'
+       ORDER BY ci.created_at DESC`,
+      [clubId]
+    );
+
+    res.json({ invitations: rows });
+  } catch (error) {
+    logger.error('❌ Error obteniendo invitaciones del club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.getMyInvitations = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const [rows] = await db.query(
+      `SELECT ci.id, ci.club_id, ci.created_at,
+              c.name AS club_name, c.description AS club_description,
+              c.is_private, u.username AS inviter_username,
+              (SELECT COUNT(*) FROM club_members cm WHERE cm.club_id = c.id) AS member_count
+       FROM club_invitations ci
+       JOIN clubs c ON c.id = ci.club_id
+       JOIN usuarios u ON u.id = ci.inviter_id
+       WHERE ci.invitee_id = ? AND ci.status = 'pending'
+       ORDER BY ci.created_at DESC`,
+      [userId]
+    );
+
+    res.json({
+      invitations: rows.map((row) => ({
+        ...row,
+        is_private: Boolean(Number(row.is_private)),
+        member_count: Number(row.member_count)
+      }))
+    });
+  } catch (error) {
+    logger.error('❌ Error obteniendo invitaciones:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.respondClubInvitation = async (req, res) => {
+  let connection;
+  try {
+    const userId = req.user.id;
+    const invitationId = parseId(req.params.invitationId);
+    if (invitationId === null) {
+      return res.status(400).json({ error: 'Invitación inválida' });
+    }
+    const accept = req.body?.accept === true;
+
+    const [rows] = await db.query(
+      `SELECT ci.id, ci.club_id, ci.invitee_id, ci.status, c.name AS club_name
+       FROM club_invitations ci
+       JOIN clubs c ON c.id = ci.club_id
+       WHERE ci.id = ?`,
+      [invitationId]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Invitación no encontrada' });
+    }
+
+    const invitation = rows[0];
+    if (Number(invitation.invitee_id) !== Number(userId)) {
+      return res.status(403).json({ error: 'Esta invitación no es para vos' });
+    }
+    if (invitation.status !== 'pending') {
+      return res.status(409).json({ error: 'La invitación ya fue respondida' });
+    }
+
+    if (!accept) {
+      await db.query(
+        `UPDATE club_invitations SET status = 'declined', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        [invitationId]
+      );
+      return res.json({ status: 'declined', message: `Rechazaste la invitación a ${invitation.club_name}` });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    await connection.query(
+      `INSERT IGNORE INTO club_members (club_id, user_id, role) VALUES (?, ?, 'member')`,
+      [invitation.club_id, userId]
+    );
+    await connection.query(
+      `UPDATE club_invitations SET status = 'accepted', updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      [invitationId]
+    );
+    await connection.commit();
+
+    const club = await fetchClub(invitation.club_id, userId);
+    res.json({
+      status: 'accepted',
+      message: `Te uniste a ${invitation.club_name}`,
+      club: { ...club, members: await fetchClubMembers(invitation.club_id) }
+    });
+  } catch (error) {
+    if (connection) await connection.rollback().catch(() => {});
+    logger.error('❌ Error respondiendo invitación:', error);
+    return sendDbErrorOr500(res, error);
+  } finally {
+    if (connection) connection.release();
   }
 };
 

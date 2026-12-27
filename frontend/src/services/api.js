@@ -399,19 +399,20 @@ export const socialAPI = {
 // API DE CLUBES
 // ============================================
 export const clubAPI = {
-  getAll: (q = '', { limit, offset } = {}) => {
+  getAll: (q = '', { limit, offset, visibility } = {}) => {
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     if (limit) params.set('limit', String(limit));
     if (offset) params.set('offset', String(offset));
+    if (visibility) params.set('visibility', visibility);
     const query = params.toString();
     return jsonRequest(`/clubs${query ? `?${query}` : ''}`);
   },
 
-  create: ({ name, description }) => jsonRequest('/clubs', {
+  create: ({ name, description, is_private }) => jsonRequest('/clubs', {
     method: 'POST',
     headers: JSON_HEADERS,
-    body: JSON.stringify({ name, description })
+    body: JSON.stringify({ name, description, is_private: Boolean(is_private) })
   }),
 
   get: (id) => jsonRequest(`/clubs/${id}`),
@@ -421,6 +422,22 @@ export const clubAPI = {
   leave: (id) => jsonRequest(`/clubs/${id}/leave`, { method: 'DELETE' }),
 
   remove: (id) => jsonRequest(`/clubs/${id}`, { method: 'DELETE' }),
+
+  invite: (id, username) => jsonRequest(`/clubs/${id}/invite`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ username })
+  }),
+
+  getInvitations: (id) => jsonRequest(`/clubs/${id}/invitations`),
+
+  getMyInvitations: () => jsonRequest('/clubs/invitations'),
+
+  respondInvitation: (invitationId, accept) => jsonRequest(`/clubs/invitations/${invitationId}/respond`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ accept })
+  }),
 
   getPosts: (id, { limit, before } = {}) => {
     const params = new URLSearchParams();

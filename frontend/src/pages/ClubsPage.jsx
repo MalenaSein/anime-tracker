@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, Users, Plus, Trash2, LogOut, Loader2, User,
-  MessageSquare, FileText, Send, X, Search
+  MessageSquare, FileText, Send, X, Search, Lock, UserPlus, Check, Mail
 } from 'lucide-react';
 import { clubAPI } from '../services/api';
 
@@ -39,9 +39,13 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
   const [clubsHasMore, setClubsHasMore] = useState(false);
   const [loadingMoreClubs, setLoadingMoreClubs] = useState(false);
   const [clubQuery, setClubQuery] = useState('');
-  const [newClub, setNewClub] = useState({ name: '', description: '' });
+  const [newClub, setNewClub] = useState({ name: '', description: '', is_private: false });
   const [creatingClub, setCreatingClub] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [invitations, setInvitations] = useState([]);
+  const [clubInvites, setClubInvites] = useState([]);
+  const [inviteUsername, setInviteUsername] = useState('');
+  const [inviteBusy, setInviteBusy] = useState(false);
   const [selectedClub, setSelectedClub] = useState(null);
   const [clubTab, setClubTab] = useState('posts');
   const [clubPosts, setClubPosts] = useState([]);
@@ -131,14 +135,31 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
       setLoading(true);
       setError('');
       try {
-        const clubData = await clubAPI.getAll();
+        const [clubData, inviteData] = await Promise.all([
+          clubAPI.getAll(),
+          clubAPI.getMyInvitations()
+        ]);
         if (cancelled) return;
         setClubs(clubData.clubs || []);
         setClubsHasMore(Boolean(clubData.hasMore));
+        setInvitations(inviteData?.invitations || []);
 
         if (initialClubId) {
-          const detail = await clubAPI.get(initialClubId);
+          let detail = null;
+          try {
+            detail = await clubAPI.get(initialClubId);
+          } catch (detailError) {
+            // Un club privado sin membresía da 403: no es un error si hay
+            // una invitación pendiente; la tarjeta de invitaciones lo resuelve.
+            const hasInvite = (inviteData?.invitations || []).some(
+              (item) => String(item.club_id) === String(initialClubId)
+            );
+            if (!hasInvite) {
+              throw detailError;
+            }
+          }
           if (cancelled || requestId !== clubRequestRef.current) return;
+          if (!detail) return;
           setSelectedClub(detail);
           setClubTab('posts');
           if (detail.joined) {
@@ -236,9 +257,13 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
     }
     setCreatingClub(true);
     try {
-      const created = await clubAPI.create({ name, description: newClub.description.trim() });
+      const created = await clubAPI.create({
+        name,
+        description: newClub.description.trim(),
+        is_private: newClub.is_private
+      });
       setClubs((previous) => [{ ...created, joined: true }, ...previous]);
-      setNewClub({ name: '', description: '' });
+      setNewClub({ name: '', description: '', is_private: false });
       setSelectedClub({ ...created, joined: true, members: [] });
       await handleViewClub(created);
       flash('Club creado');
@@ -365,6 +390,71 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
     }
   };
 
+  const loadClubInvites = async (clubId) => {
+    try {
+      const data = await clubAPI.getInvitations(clubId);
+      setClubInvites(data?.invitations || []);
+    } catch {
+      setClubInvites([]);
+    }
+  };
+
+  const handleRespondInvitation = async (invitation, accept) => {
+    setError('');
+    setBusyKey(`invite-${invitation.id}`);
+    try {
+      const result = await clubAPI.respondInvitation(invitation.id, accept);
+      setInvitations((previous) => previous.filter((item) => item.id !== invitation.id));
+      if (accept && result?.club) {
+        setClubs((previous) => {
+          const exists = previous.some((item) => item.id === result.club.id);
+          if (exists) {
+            return previous.map((item) => (
+              item.id === result.club.id
+                ? { ...item, joined: true, member_count: result.club.member_count }
+                : item
+            ));
+          }
+          return [{ ...result.club, joined: true }, ...previous];
+        });
+        setSelectedClub(result.club);
+        setClubTab('posts');
+        try {
+          await loadClubFeed(result.club.id);
+        } catch (feedError) {
+          setError(feedError.message || 'No se pudo cargar la actividad del club');
+        }
+      }
+      flash(accept ? `Te uniste a ${invitation.club_name}` : `Rechazaste la invitación a ${invitation.club_name}`);
+    } catch (err) {
+      setError(err.message || 'No se pudo responder la invitación');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const handleInvite = async (event) => {
+    event.preventDefault();
+    if (!selectedClub) return;
+    const username = inviteUsername.trim();
+    if (!username) {
+      setError('Ingresá el nombre de usuario a invitar');
+      return;
+    }
+    setError('');
+    setInviteBusy(true);
+    try {
+      await clubAPI.invite(selectedClub.id, username);
+      setInviteUsername('');
+      await loadClubInvites(selectedClub.id);
+      flash(`Invitación enviada a ${username}`);
+    } catch (err) {
+      setError(err.message || 'No se pudo enviar la invitación');
+    } finally {
+      setInviteBusy(false);
+    }
+  };
+
   const handleCreatePost = async (event) => {
     event.preventDefault();
     if (!selectedClub) return;
@@ -465,6 +555,8 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
 
   // La búsqueda ahora la resuelve el backend (`GET /api/clubs?q=`).
   const filteredClubs = clubs;
+  const myClubs = filteredClubs.filter((club) => club.joined);
+  const publicClubs = filteredClubs.filter((club) => !club.joined && !club.is_private);
 
   const loadMoreClubs = async () => {
     if (loadingMoreClubs || !clubsHasMore) return;
@@ -485,6 +577,63 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
 
   const isOwner = (club) => club?.owner_username === user?.username;
   const selectedIsOwner = isOwner(selectedClub);
+
+  useEffect(() => {
+    if (selectedClub?.id && selectedIsOwner) {
+      loadClubInvites(selectedClub.id);
+    } else {
+      setClubInvites([]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedClub?.id, selectedIsOwner]);
+
+  const renderClubRow = (club) => {
+    const owner = isOwner(club);
+    const selected = selectedClub?.id === club.id;
+    const initial = (club.name || '?').trim().charAt(0).toUpperCase();
+    return (
+      <li key={club.id} className={`clubs-twitter-club-row ${selected ? 'is-selected' : ''}`}>
+        <button
+          type="button"
+          className="clubs-twitter-club-main"
+          onClick={() => handleViewClub(club)}
+        >
+          <span className="clubs-twitter-avatar">{initial}</span>
+          <span className="clubs-twitter-club-text">
+            <strong>
+              {club.is_private && (
+                <Lock size={12} className="clubs-twitter-lock" aria-label="Club privado" />
+              )}
+              {club.name}
+            </strong>
+            <small>
+              {club.is_private ? 'Privado · ' : ''}
+              {club.member_count} {club.member_count === 1 ? 'miembro' : 'miembros'}
+              {club.description ? ` · ${club.description}` : ''}
+            </small>
+          </span>
+        </button>
+        {!club.joined ? (
+          club.is_private ? (
+            <span className="clubs-twitter-locked-badge" title="Club privado">
+              <Lock size={12} />
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="clubs-twitter-join-mini"
+              onClick={() => handleJoinClub(club)}
+              disabled={busyKey === `club-${club.id}`}
+            >
+              Unirme
+            </button>
+          )
+        ) : (
+          <span className="clubs-twitter-joined-badge">{owner ? 'Dueño' : 'Unido'}</span>
+        )}
+      </li>
+    );
+  };
 
   return (
     <div
@@ -558,6 +707,14 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                     placeholder="Descripción breve (opcional)"
                     aria-label="Descripción del club"
                   />
+                  <label className="clubs-twitter-private-toggle">
+                    <input
+                      type="checkbox"
+                      checked={newClub.is_private}
+                      onChange={(event) => setNewClub({ ...newClub, is_private: event.target.checked })}
+                    />
+                    <span><Lock size={12} /> Club privado (solo por invitación)</span>
+                  </label>
                   <button type="submit" className="clubs-twitter-publish" disabled={creatingClub}>
                     <Plus size={14} /> {creatingClub ? 'Creando...' : 'Crear club'}
                   </button>
@@ -576,69 +733,87 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
               />
             </div>
 
-            <div className="clubs-twitter-side-head">
-              <span>Clubes</span>
-              <span>{filteredClubs.length}</span>
-            </div>
-
-            {filteredClubs.length === 0 ? (
-              <div className="clubs-twitter-card clubs-twitter-side-empty">
-                No hay clubes todavía. Creá el primero.
-              </div>
-            ) : (
-              <>
-                <ul className="clubs-twitter-club-list">
-                  {filteredClubs.map((club) => {
-                    const owner = isOwner(club);
-                    const selected = selectedClub?.id === club.id;
-                    const initial = (club.name || '?').trim().charAt(0).toUpperCase();
-                    return (
-                      <li
-                        key={club.id}
-                        className={`clubs-twitter-club-row ${selected ? 'is-selected' : ''}`}
-                      >
+            {invitations.length > 0 && (
+              <div className="clubs-twitter-card clubs-twitter-invites">
+                <div className="clubs-twitter-card-head">
+                  <span><Mail size={14} /> Invitaciones ({invitations.length})</span>
+                </div>
+                <ul className="clubs-twitter-invite-list">
+                  {invitations.map((invitation) => (
+                    <li key={invitation.id} className="clubs-twitter-invite-row">
+                      <div className="clubs-twitter-invite-info">
+                        <strong>
+                          {invitation.is_private && <Lock size={12} className="clubs-twitter-lock" />}
+                          {invitation.club_name}
+                        </strong>
+                        <small>@{invitation.inviter_username} te invitó</small>
+                      </div>
+                      <div className="clubs-twitter-invite-actions">
                         <button
                           type="button"
-                          className="clubs-twitter-club-main"
-                          onClick={() => handleViewClub(club)}
+                          className="clubs-twitter-invite-accept"
+                          title="Aceptar"
+                          aria-label={`Aceptar invitación a ${invitation.club_name}`}
+                          onClick={() => handleRespondInvitation(invitation, true)}
+                          disabled={busyKey === `invite-${invitation.id}`}
                         >
-                          <span className="clubs-twitter-avatar">{initial}</span>
-                          <span className="clubs-twitter-club-text">
-                            <strong>{club.name}</strong>
-                            <small>
-                              {club.member_count} {club.member_count === 1 ? 'miembro' : 'miembros'}
-                              {club.description ? ` · ${club.description}` : ''}
-                            </small>
-                          </span>
+                          <Check size={14} />
                         </button>
-                        {!club.joined ? (
-                          <button
-                            type="button"
-                            className="clubs-twitter-join-mini"
-                            onClick={() => handleJoinClub(club)}
-                            disabled={busyKey === `club-${club.id}`}
-                          >
-                            Unirme
-                          </button>
-                        ) : (
-                          <span className="clubs-twitter-joined-badge">{owner ? 'Dueño' : 'Unido'}</span>
-                        )}
-                      </li>
-                    );
-                  })}
+                        <button
+                          type="button"
+                          className="clubs-twitter-invite-decline"
+                          title="Rechazar"
+                          aria-label={`Rechazar invitación a ${invitation.club_name}`}
+                          onClick={() => handleRespondInvitation(invitation, false)}
+                          disabled={busyKey === `invite-${invitation.id}`}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
                 </ul>
-                {clubsHasMore && (
-                  <button
-                    type="button"
-                    className="clubs-twitter-join-mini"
-                    style={{ width: '100%', marginTop: '0.5rem' }}
-                    onClick={loadMoreClubs}
-                    disabled={loadingMoreClubs}
-                  >
-                    {loadingMoreClubs ? 'Cargando...' : 'Cargar más clubes'}
-                  </button>
-                )}
-              </>
+              </div>
+            )}
+
+            <div className="clubs-twitter-side-head">
+              <span>Mis clubes</span>
+              <span>{myClubs.length}</span>
+            </div>
+            {myClubs.length === 0 ? (
+              <div className="clubs-twitter-card clubs-twitter-side-empty">
+                Todavía no pertenecés a ningún club.
+              </div>
+            ) : (
+              <ul className="clubs-twitter-club-list">
+                {myClubs.map(renderClubRow)}
+              </ul>
+            )}
+
+            <div className="clubs-twitter-side-head">
+              <span>Clubes públicos</span>
+              <span>{publicClubs.length}</span>
+            </div>
+            {publicClubs.length === 0 ? (
+              <div className="clubs-twitter-card clubs-twitter-side-empty">
+                No hay clubes públicos para unirte.
+              </div>
+            ) : (
+              <ul className="clubs-twitter-club-list">
+                {publicClubs.map(renderClubRow)}
+              </ul>
+            )}
+
+            {clubsHasMore && (
+              <button
+                type="button"
+                className="clubs-twitter-join-mini"
+                style={{ width: '100%', marginTop: '0.5rem' }}
+                onClick={loadMoreClubs}
+                disabled={loadingMoreClubs}
+              >
+                {loadingMoreClubs ? 'Cargando...' : 'Cargar más clubes'}
+              </button>
             )}
           </aside>
 
@@ -660,7 +835,7 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                         >
                           <ArrowLeft size={15} /> Clubes
                         </button>
-                        {!selectedClub.joined && (
+                        {!selectedClub.joined && !selectedClub.is_private && (
                           <button
                             type="button"
                             className="clubs-twitter-publish"
@@ -695,7 +870,12 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                         )}
                       </div>
                     </div>
-                    <h3>{selectedClub.name}</h3>
+                    <h3>
+                      {selectedClub.name}
+                      {selectedClub.is_private && (
+                        <span className="clubs-twitter-private-badge"><Lock size={12} /> Privado</span>
+                      )}
+                    </h3>
                     <div className="clubs-twitter-handle">
                       Dueño: @{selectedClub.owner_username} · {selectedClub.member_count}{' '}
                       {selectedClub.member_count === 1 ? 'miembro' : 'miembros'}
@@ -705,6 +885,44 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
                     )}
                   </div>
                 </div>
+
+                {selectedIsOwner && (
+                  <div className="clubs-twitter-card clubs-twitter-owner-invite">
+                    <div className="clubs-twitter-card-head">
+                      <span><UserPlus size={14} /> Invitar al club</span>
+                    </div>
+                    <form className="clubs-twitter-invite-form" onSubmit={handleInvite}>
+                      <input
+                        type="text"
+                        value={inviteUsername}
+                        onChange={(event) => setInviteUsername(event.target.value)}
+                        className="anime-details-input"
+                        placeholder="Nombre de usuario"
+                        aria-label="Usuario a invitar"
+                      />
+                      <button
+                        type="submit"
+                        className="clubs-twitter-publish"
+                        disabled={inviteBusy || !inviteUsername.trim()}
+                      >
+                        {inviteBusy ? 'Enviando...' : 'Invitar'}
+                      </button>
+                    </form>
+                    {clubInvites.length > 0 ? (
+                      <ul className="clubs-twitter-invite-pending">
+                        {clubInvites.map((invite) => (
+                          <li key={invite.id}>
+                            <Avatar url={invite.avatar_url} alt={invite.username} />
+                            <span>{invite.username}</span>
+                            <small>pendiente</small>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="social-note">Invita a tus amigos por su nombre de usuario.</p>
+                    )}
+                  </div>
+                )}
 
                 {selectedClub.joined ? (
                   <>

@@ -11,6 +11,10 @@ jest.mock('../services/api', () => ({
     join: jest.fn(),
     leave: jest.fn(),
     remove: jest.fn(),
+    invite: jest.fn(),
+    getInvitations: jest.fn(),
+    getMyInvitations: jest.fn(),
+    respondInvitation: jest.fn(),
     getPosts: jest.fn(),
     createPost: jest.fn(),
     deletePost: jest.fn(),
@@ -107,6 +111,8 @@ beforeEach(() => {
       can_delete: false
     }]
   });
+  clubAPI.getMyInvitations.mockResolvedValue({ invitations: [] });
+  clubAPI.getInvitations.mockResolvedValue({ invitations: [] });
   clubAPI.createMessage.mockResolvedValue({
     id: 5,
     club_id: 10,
@@ -216,4 +222,60 @@ test('ClubsPage busca clubes en el servidor con debounce', async () => {
   await flush();
 
   expect(clubAPI.getAll).toHaveBeenCalledWith('ota');
+});
+
+test('ClubsPage separa clubes privados y públicos en la barra lateral', async () => {
+  clubAPI.getAll.mockResolvedValue({
+    clubs: [
+      { id: 20, name: 'Público Anime', owner_username: 'beto', member_count: 5, joined: false, is_private: false },
+      { id: 21, name: 'Privado Amigos', owner_username: 'beto', member_count: 2, joined: true, is_private: true }
+    ]
+  });
+  mount(<ClubsPage user={{ username: 'ana', dbId: 1 }} onBack={jest.fn()} />);
+  await flush();
+
+  expect(container.textContent).toContain('Mis clubes');
+  expect(container.textContent).toContain('Clubes públicos');
+  expect(container.textContent).toContain('Público Anime');
+  expect(container.textContent).toContain('Privado Amigos');
+  expect(container.textContent).toContain('Privado ·');
+});
+
+test('ClubsPage acepta invitaciones pendientes', async () => {
+  clubAPI.getMyInvitations.mockResolvedValue({
+    invitations: [{
+      id: 3,
+      club_id: 30,
+      club_name: 'Solo Amigos',
+      inviter_username: 'beto',
+      is_private: true,
+      member_count: 1
+    }]
+  });
+  clubAPI.respondInvitation.mockResolvedValue({
+    status: 'accepted',
+    club: {
+      id: 30,
+      name: 'Solo Amigos',
+      owner_username: 'beto',
+      member_count: 2,
+      joined: true,
+      is_private: true
+    }
+  });
+  mount(<ClubsPage user={{ username: 'ana', dbId: 1 }} onBack={jest.fn()} />);
+  await flush();
+
+  expect(container.textContent).toContain('Invitaciones (1)');
+  expect(container.textContent).toContain('Solo Amigos');
+
+  await act(async () => {
+    container
+      .querySelector('button[aria-label="Aceptar invitación a Solo Amigos"]')
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(clubAPI.respondInvitation).toHaveBeenCalledWith(3, true);
 });

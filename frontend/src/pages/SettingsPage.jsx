@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft, Bell, CalendarDays, ChevronRight, Clapperboard, Crown, Eye, EyeOff,
-  FileText, Loader2, MessageCircle, MessageSquare, Moon, Save, Sun, Trash2,
+  FileText, Loader2, Mail, MessageCircle, MessageSquare, Moon, Save, Sun, Trash2,
   UserPlus, X
 } from 'lucide-react';
 import { authAPI, notificationAPI } from '../services/api';
@@ -35,6 +35,12 @@ const NOTIFICATION_OPTIONS = [
     description: 'Cuando llegan mensajes nuevos en tus clubes.'
   },
   {
+    key: 'club_invites_enabled',
+    Icon: Mail,
+    title: 'Invitaciones a clubes',
+    description: 'Cuando te invitan a unirte a un club.'
+  },
+  {
     key: 'direct_messages_enabled',
     Icon: MessageCircle,
     title: 'Mensajes privados',
@@ -53,6 +59,7 @@ const DEFAULT_NOTIFICATION_SETTINGS = {
   friend_requests_enabled: true,
   club_posts_enabled: true,
   club_chat_enabled: true,
+  club_invites_enabled: true,
   direct_messages_enabled: true,
   watch_parties_enabled: true
 };

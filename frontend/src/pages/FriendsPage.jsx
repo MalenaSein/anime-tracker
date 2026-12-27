@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   X, Users, UserPlus, Check, Search, Trash2, Loader2, User, MessageCircle,
-  Clapperboard, MessageSquare, Plus, MoreVertical, Send, Film, LogOut
+  Clapperboard, MessageSquare, Plus, MoreVertical, Send, Film, LogOut, Lock, Mail
 } from 'lucide-react';
 import { socialAPI, clubAPI } from '../services/api';
 import PublicProfileModal from '../components/PublicProfileModal';
@@ -55,6 +55,8 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
   const [creatingClub, setCreatingClub] = useState(false);
   const [newClubName, setNewClubName] = useState('');
   const [newClubDesc, setNewClubDesc] = useState('');
+  const [newClubPrivate, setNewClubPrivate] = useState(false);
+  const [clubInvites, setClubInvites] = useState([]);
   const [clubChatId, setClubChatId] = useState(null);
   const [clubChatMessages, setClubChatMessages] = useState([]);
   const [clubChatContent, setClubChatContent] = useState('');
@@ -235,6 +237,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     setClubs([]);
     setClubsOffset(0);
     setClubQuery('');
+    setClubInvites([]);
 
     let cancelled = false;
     const load = async () => {
@@ -250,6 +253,8 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
         setThreads(threadsData.threads || []);
         setParties(partiesData.parties || []);
         if (activeTab === 'clubes') {
+          const inviteData = await clubAPI.getMyInvitations().catch(() => ({ invitations: [] }));
+          if (!cancelled) setClubInvites(inviteData?.invitations || []);
           await loadClubs();
         }
       } catch (err) {
@@ -396,14 +401,40 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     }
     setBusyKey('create-club');
     try {
-      const data = await clubAPI.create({ name, description: desc });
+      const data = await clubAPI.create({ name, description: desc, is_private: newClubPrivate });
       flash('Club creado');
       setCreatingClub(false);
       setNewClubName('');
       setNewClubDesc('');
-      setClubs((previous) => [data, ...previous]);
+      setNewClubPrivate(false);
+      setClubs((previous) => [{ ...data, joined: true }, ...previous]);
     } catch (err) {
       setError(err.message || 'No se pudo crear el club');
+    } finally {
+      setBusyKey('');
+    }
+  };
+
+  const handleRespondClubInvitation = async (invitation, accept) => {
+    setError('');
+    setBusyKey(`invite-${invitation.id}`);
+    try {
+      const result = await clubAPI.respondInvitation(invitation.id, accept);
+      setClubInvites((previous) => previous.filter((item) => item.id !== invitation.id));
+      if (accept && result?.club) {
+        setClubs((previous) => {
+          const exists = previous.some((item) => item.id === result.club.id);
+          if (exists) {
+            return previous.map((item) => (
+              item.id === result.club.id ? { ...item, joined: true, member_count: result.club.member_count } : item
+            ));
+          }
+          return [{ ...result.club, joined: true }, ...previous];
+        });
+      }
+      flash(accept ? `Te uniste a ${invitation.club_name}` : `Rechazaste la invitación a ${invitation.club_name}`);
+    } catch (err) {
+      setError(err.message || 'No se pudo responder la invitación');
     } finally {
       setBusyKey('');
     }
@@ -452,6 +483,69 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
     return d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   };
 
+  const myClubs = clubs.filter((club) => club.joined);
+  const publicClubs = clubs.filter((club) => !club.joined && !club.is_private);
+
+  const renderClubItem = (club) => (
+    <li
+      key={club.id}
+      className={`social-item wa-club-item ${club.joined ? 'wa-club-joined' : ''}`}
+      onClick={() => { if (club.joined) openClubPosts(club); }}
+    >
+      <div className="wa-club-left">
+        <ClubAvatar name={club.name} url={club.avatar_url} size={44} />
+        <div className="wa-club-info" style={{ marginLeft: '0.5rem' }}>
+          <div className="wa-club-name">
+            {club.is_private && <Lock size={12} className="wa-club-lock" />}
+            {club.name}
+          </div>
+          <div className="wa-club-preview">
+            {club.is_private ? 'Privado · ' : ''}
+            {club.description ? club.description : `${club.member_count || 0} miembros`}
+          </div>
+        </div>
+      </div>
+      <div className="wa-club-actions">
+        {club.joined ? (
+          <>
+            <button
+              type="button"
+              className="wa-action-btn wa-club-chat-btn"
+              title="Chat grupal"
+              onClick={(e) => { e.stopPropagation(); openClubChat(club); }}
+            >
+              <MessageCircle size={16} />
+            </button>
+            <button
+              type="button"
+              className="btn-details-secondary wa-club-leave-btn"
+              title={`Salir de ${club.name}`}
+              aria-label={`Salir de ${club.name}`}
+              onClick={(e) => { e.stopPropagation(); handleLeaveClub(club); }}
+              disabled={busyKey === `club-${club.id}`}
+            >
+              <LogOut size={16} className="wa-club-leave-icon" aria-hidden="true" />
+              <span className="wa-club-leave-label">Salir</span>
+            </button>
+          </>
+        ) : club.is_private ? (
+          <span className="wa-club-locked-badge" title="Club privado">
+            <Lock size={14} /> Privado
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="btn-details-primary wa-club-join-btn"
+            onClick={(e) => { e.stopPropagation(); handleJoinClub(club); }}
+            disabled={busyKey === `club-${club.id}`}
+          >
+            Unirme
+          </button>
+        )}
+      </div>
+    </li>
+  );
+
   const optionsMenuOpen = React.useRef(false);
 
   return (
@@ -496,6 +590,14 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
               className="wa-create-textarea"
               maxLength={300}
             />
+            <label className="wa-create-private">
+              <input
+                type="checkbox"
+                checked={newClubPrivate}
+                onChange={(event) => setNewClubPrivate(event.target.checked)}
+              />
+              <span><Lock size={12} /> Club privado (solo por invitación)</span>
+            </label>
             <div className="wa-create-actions">
               <button type="button" className="wa-create-cancel" onClick={() => setCreatingClub(false)}>
                 Cancelar
@@ -704,64 +806,64 @@ const FriendsPage = ({ user, onBack, onOpenClubs }) => {
               </>
             ) : (
               <section className="wa-section">
-                <h4><Users size={16} /> Clubes ({clubs.length})</h4>
-                {clubs.length === 0 ? (
-                  <p className="anime-details-empty">No hay clubes. Creá uno o buscá uno por su nombre.</p>
-                ) : (
-                  <ul className="social-list wa-clubs-list">
-                    {clubs.map((club) => (
-                      <li
-                        key={club.id}
-                        className={`social-item wa-club-item ${club.joined ? 'wa-club-joined' : ''}`}
-                        onClick={() => openClubPosts(club)}
-                      >
-                        <div className="wa-club-left">
-                          <ClubAvatar name={club.name} url={club.avatar_url} size={44} />
-                          <div className="wa-club-info" style={{ marginLeft: '0.5rem' }}>
-                            <div className="wa-club-name">{club.name}</div>
-                            <div className="wa-club-preview">
-                              {club.description ? club.description : `${club.member_count || 0} miembros`}
+                {clubInvites.length > 0 && (
+                  <div className="wa-club-invites">
+                    <h4><Mail size={16} /> Invitaciones ({clubInvites.length})</h4>
+                    <ul className="social-list">
+                      {clubInvites.map((invitation) => (
+                        <li key={invitation.id} className="social-item wa-club-item">
+                          <div className="wa-club-left">
+                            <ClubAvatar name={invitation.club_name} size={44} />
+                            <div className="wa-club-info" style={{ marginLeft: '0.5rem' }}>
+                              <div className="wa-club-name">
+                                {invitation.is_private && <Lock size={12} className="wa-club-lock" />}
+                                {invitation.club_name}
+                              </div>
+                              <div className="wa-club-preview">@{invitation.inviter_username} te invitó</div>
                             </div>
                           </div>
-                        </div>
-                        <div className="wa-club-actions">
-                          {club.joined ? (
-                            <>
-                              <button
-                                type="button"
-                                className="wa-action-btn wa-club-chat-btn"
-                                title="Chat grupal"
-                                onClick={(e) => { e.stopPropagation(); openClubChat(club); }}
-                              >
-                                <MessageCircle size={16} />
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-details-secondary wa-club-leave-btn"
-                                title={`Salir de ${club.name}`}
-                                aria-label={`Salir de ${club.name}`}
-                                onClick={(e) => { e.stopPropagation(); handleLeaveClub(club); }}
-                                disabled={busyKey === `club-${club.id}`}
-                              >
-                                <LogOut size={16} className="wa-club-leave-icon" aria-hidden="true" />
-                                <span className="wa-club-leave-label">Salir</span>
-                              </button>
-                            </>
-                          ) : (
+                          <div className="wa-club-actions">
                             <button
                               type="button"
-                              className="btn-details-primary wa-club-join-btn"
-                              onClick={(e) => { e.stopPropagation(); handleJoinClub(club); }}
-                              disabled={busyKey === `club-${club.id}`}
+                              className="btn-details-primary"
+                              onClick={() => handleRespondClubInvitation(invitation, true)}
+                              disabled={busyKey === `invite-${invitation.id}`}
                             >
-                              Unirme
+                              Aceptar
                             </button>
-                          )}
-                        </div>
-                      </li>
-                    ))}
+                            <button
+                              type="button"
+                              className="btn-details-secondary"
+                              onClick={() => handleRespondClubInvitation(invitation, false)}
+                              disabled={busyKey === `invite-${invitation.id}`}
+                            >
+                              Rechazar
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <h4><Users size={16} /> Mis clubes ({myClubs.length})</h4>
+                {myClubs.length === 0 ? (
+                  <p className="anime-details-empty">Todavía no pertenecés a ningún club.</p>
+                ) : (
+                  <ul className="social-list wa-clubs-list">
+                    {myClubs.map(renderClubItem)}
                   </ul>
                 )}
+
+                <h4><Users size={16} /> Clubes públicos ({publicClubs.length})</h4>
+                {publicClubs.length === 0 ? (
+                  <p className="anime-details-empty">No hay clubes públicos. Creá uno o buscá uno por su nombre.</p>
+                ) : (
+                  <ul className="social-list wa-clubs-list">
+                    {publicClubs.map(renderClubItem)}
+                  </ul>
+                )}
+
                 {clubsHasMore && !clubsLoadingMore && (
                   <button
                     type="button"

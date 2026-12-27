@@ -112,10 +112,11 @@ test('SettingsPage carga y guarda las preferencias de notificaciones', async () 
   expect(container.textContent).toContain('Solicitudes de amistad');
   expect(container.textContent).toContain('Publicaciones de clubes');
   expect(container.textContent).toContain('Chat grupal');
+  expect(container.textContent).toContain('Invitaciones a clubes');
   expect(container.querySelector('[data-testid="notification-button"]')).not.toBeNull();
 
   const checkboxes = container.querySelectorAll('.notif-setting-row input');
-  expect(checkboxes.length).toBe(6);
+  expect(checkboxes.length).toBe(7);
 
   act(() => {
     checkboxes[0].click();
@@ -134,6 +135,7 @@ test('SettingsPage carga y guarda las preferencias de notificaciones', async () 
     friend_requests_enabled: true,
     club_posts_enabled: true,
     club_chat_enabled: false,
+    club_invites_enabled: true,
     direct_messages_enabled: true,
     watch_parties_enabled: true
   });

@@ -130,6 +130,7 @@ test('getSettings devuelve valores por defecto si el usuario no tiene fila', asy
       friend_requests_enabled: true,
       club_posts_enabled: true,
       club_chat_enabled: true,
+      club_invites_enabled: true,
       direct_messages_enabled: true,
       watch_parties_enabled: true
     });
@@ -148,6 +149,7 @@ test('updateSettings valida booleanos y guarda las preferencias', async () => {
         friend_requests_enabled: 1,
         club_posts_enabled: 1,
         club_chat_enabled: 1,
+        club_invites_enabled: 1,
         direct_messages_enabled: 1,
         watch_parties_enabled: 1
       }]];
@@ -174,7 +176,7 @@ test('updateSettings valida booleanos y guarda las preferencias', async () => {
     assert.equal(res.body.settings.club_chat_enabled, false);
     assert.equal(res.body.settings.club_posts_enabled, true);
     const insert = queries.find((query) => query.sql.startsWith('INSERT INTO notification_settings'));
-    assert.deepEqual(insert.params, [1, false, true, true, false, true, true]);
+    assert.deepEqual(insert.params, [1, false, true, true, false, true, true, true]);
   } finally {
     restoreDb();
   }

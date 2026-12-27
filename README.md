@@ -201,13 +201,15 @@ menú móvil o botón **Ir a Clubes** del modal de amigos). La página usa un di
 columnas en escritorio (lista y búsqueda de clubes a la izquierda, feed del club al centro y comunidad/reglas
 a la derecha); en móvil alterna entre la lista y el detalle del club. Allí se puede:
 
-- Crear clubes con nombre y descripción, buscar clubes, unirse, salir y ver sus miembros; el dueño puede eliminar el club.
+- Crear clubes **públicos o privados** (con nombre y descripción), buscar clubes, unirse, salir y ver sus miembros; el dueño puede eliminar el club. La barra lateral separa **Mis clubes** de los **Clubes públicos**; los clubes privados se muestran con un candado y solo aparecen para sus miembros.
+- Los clubes privados **solo se pueden unir por invitación**: el dueño invita por nombre de usuario y el invitado recibe una notificación y la acepta o rechaza desde la sección **Invitaciones** de la página de clubes.
 - Dentro de cada club unido hay pestañas de **Publicaciones** (texto de hasta 1000 caracteres), **Chat grupal** (mensajes de hasta 500 caracteres, con actualización automática cada 5 s) y **Miembros**. Solo los miembros pueden leer y publicar; el autor de cada publicación/mensaje o el dueño del club pueden eliminarla.
-- Abrir un club directamente con `?view=clubs&club=<id>` (por ejemplo, desde una notificación de club).
+- Abrir un club público directamente con `?view=clubs&club=<id>` (por ejemplo, desde una notificación de club). Los clubes privados solo son accesibles tras aceptar la invitación.
 
-Las notificaciones de amistad, publicaciones de club y chat grupal se pueden activar o desactivar por
-categoría en **Configuración → Notificaciones** (dentro del perfil). Las preferencias se guardan en
-`notification_settings`; si no hay fila para el usuario, todas las categorías están activas por defecto.
+Las notificaciones de amistad, publicaciones de club, invitaciones a clubes y chat grupal se pueden
+activar o desactivar por categoría en **Configuración → Notificaciones** (dentro del perfil).
+Las preferencias se guardan en `notification_settings`; si no hay fila para el usuario, todas las
+categorías están activas por defecto.
 El calendario también respeta su preferencia (`calendar_enabled`). Al tocar una notificación de amigo
 se abre **Amigos**; al tocar una de club se abre la página de **Clubes** en ese club. Las notificaciones
 push siguen dependiendo además de activar Web Push desde el menú de usuario.

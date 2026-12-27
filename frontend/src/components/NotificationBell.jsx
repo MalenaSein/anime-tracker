@@ -117,7 +117,8 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs }) => {
       return;
     }
 
-    if (notification.type === 'club_post' || notification.type === 'club_chat') {
+    if (notification.type === 'club_post' || notification.type === 'club_chat'
+        || notification.type === 'club_invite') {
       setOpen(false);
       if (onOpenClubs) {
         let clubId = null;

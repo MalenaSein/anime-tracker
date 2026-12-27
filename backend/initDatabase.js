@@ -48,7 +48,7 @@ async function initDatabase() {
           'user_profiles', 'user_stats', 'xp_events', 'achievements', 'user_achievements',
           'plans', 'subscriptions', 'billing_events',
           'friendships', 'clubs', 'club_members', 'notifications',
-          'club_posts', 'club_messages', 'notification_settings',
+          'club_posts', 'club_messages', 'club_invitations', 'notification_settings',
           'schedule_notifications', 'ad_campaigns', 'ad_impressions',
           'direct_messages', 'watch_parties', 'watch_party_messages',
           'anime_lists', 'anime_list_items'
@@ -70,6 +70,7 @@ async function initDatabase() {
     const notificationSettingsExists = existingTables.includes('notification_settings');
     const clubPostsExists = existingTables.includes('club_posts');
     const clubMessagesExists = existingTables.includes('club_messages');
+    const clubInvitationsExists = existingTables.includes('club_invitations');
     const scheduleNotificationsExists = existingTables.includes('schedule_notifications');
     const directMessagesExists = existingTables.includes('direct_messages');
     const watchPartiesExists = existingTables.includes('watch_parties');
@@ -714,6 +715,7 @@ async function initDatabase() {
           name VARCHAR(80) NOT NULL UNIQUE,
           description VARCHAR(300) NULL,
           owner_id INT NOT NULL,
+          is_private BOOLEAN NOT NULL DEFAULT FALSE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           FOREIGN KEY (owner_id) REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -722,6 +724,17 @@ async function initDatabase() {
       `);
       logger.info('✅ Tabla "clubs" creada');
     } else {
+      const [clubCols] = await db.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'clubs'
+        AND COLUMN_NAME = 'is_private'
+      `);
+      if (clubCols.length === 0) {
+        await db.query(
+          `ALTER TABLE clubs ADD COLUMN is_private BOOLEAN NOT NULL DEFAULT FALSE AFTER owner_id`
+        ).catch((error) => logger.warn('⚠️ No se pudo agregar is_private a clubs:', error.message));
+        logger.info('✅ Columna is_private agregada a clubs');
+      }
       logger.info('✅ Tabla "clubs" verificada');
     }
 
@@ -781,6 +794,28 @@ async function initDatabase() {
       logger.info('✅ Tabla "club_messages" verificada');
     }
 
+    if (!clubInvitationsExists) {
+      await db.query(`
+        CREATE TABLE club_invitations (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          club_id INT NOT NULL,
+          inviter_id INT NOT NULL,
+          invitee_id INT NOT NULL,
+          status ENUM('pending', 'accepted', 'declined') NOT NULL DEFAULT 'pending',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE,
+          FOREIGN KEY (inviter_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          FOREIGN KEY (invitee_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          UNIQUE KEY unique_club_invitee (club_id, invitee_id),
+          INDEX idx_club_invitations_invitee (invitee_id, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      logger.info('✅ Tabla "club_invitations" creada');
+    } else {
+      logger.info('✅ Tabla "club_invitations" verificada');
+    }
+
     if (!notificationsExists) {
       await db.query(`
         CREATE TABLE notifications (
@@ -812,6 +847,7 @@ async function initDatabase() {
           friend_requests_enabled BOOLEAN NOT NULL DEFAULT TRUE,
           club_posts_enabled BOOLEAN NOT NULL DEFAULT TRUE,
           club_chat_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          club_invites_enabled BOOLEAN NOT NULL DEFAULT TRUE,
           direct_messages_enabled BOOLEAN NOT NULL DEFAULT TRUE,
           watch_parties_enabled BOOLEAN NOT NULL DEFAULT TRUE,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -823,9 +859,14 @@ async function initDatabase() {
       const [notifCols] = await db.query(`
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notification_settings'
-        AND COLUMN_NAME IN ('direct_messages_enabled', 'watch_parties_enabled')
+        AND COLUMN_NAME IN ('direct_messages_enabled', 'watch_parties_enabled', 'club_invites_enabled')
       `);
       const notifColNames = notifCols.map((c) => c.COLUMN_NAME);
+      if (!notifColNames.includes('club_invites_enabled')) {
+        await db.query(
+          `ALTER TABLE notification_settings ADD COLUMN club_invites_enabled BOOLEAN NOT NULL DEFAULT TRUE AFTER club_chat_enabled`
+        ).catch((error) => logger.warn('⚠️ No se pudo agregar club_invites_enabled:', error.message));
+      }
       if (!notifColNames.includes('direct_messages_enabled')) {
         await db.query(
           `ALTER TABLE notification_settings ADD COLUMN direct_messages_enabled BOOLEAN NOT NULL DEFAULT TRUE AFTER club_chat_enabled`

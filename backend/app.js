@@ -189,7 +189,7 @@ app.get('/', (req, res) => {
     version: '2.0.0',
     commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'unknown',
     db: dbState.ready ? 'ready' : 'unavailable',
-    features: ['auth', 'animes', 'import', 'refresh-covers', 'search', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs', 'club-posts', 'club-chat', 'notifications', 'ads', 'lists'],
+    features: ['auth', 'animes', 'import', 'refresh-covers', 'search', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs', 'club-posts', 'club-chat', 'club-invitations', 'notifications', 'ads', 'lists'],
     endpoints: {
       auth: '/api/auth',
       animes: '/api/animes',
@@ -202,6 +202,7 @@ app.get('/', (req, res) => {
       clubs: '/api/clubs',
       clubPosts: '/api/clubs/:id/posts',
       clubChat: '/api/clubs/:id/messages',
+      clubInvitations: '/api/clubs/invitations',
       notifications: '/api/notifications',
       ads: '/api/ads',
       lists: '/api/lists'

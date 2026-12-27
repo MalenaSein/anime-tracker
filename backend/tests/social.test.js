@@ -234,7 +234,7 @@ test('leaveClub impide que el dueño abandone el club', async () => {
 
 test('joinClub devuelve 404 si el club no existe', async () => {
   const restoreDb = mockQuery(async (sql) => {
-    if (sql.startsWith('SELECT id FROM clubs WHERE id = ?')) return [[]];
+    if (sql.startsWith('SELECT id, is_private FROM clubs WHERE id = ?')) return [[]];
     throw new Error(`Query no esperada: ${sql}`);
   });
 

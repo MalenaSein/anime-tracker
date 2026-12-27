@@ -333,3 +333,167 @@ test('getClub expone la lista de miembros a un integrante del club', async () =>
     restoreDb();
   }
 });
+
+test('getClub devuelve 403 para un club privado sin membresía', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('EXISTS(SELECT 1 FROM club_members cme')) {
+      return [[{ id: 5, name: 'Secreto', owner_id: 2, is_private: 1, member_count: 3, joined: 0 }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.getClub({ user: { id: 1 }, params: { id: '5' } }, res);
+    assert.equal(res.statusCode, 403);
+    assert.match(res.body.error, /privado/);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('joinClub rechaza unirse a un club privado', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.startsWith('SELECT id, is_private FROM clubs WHERE id = ?')) {
+      return [[{ id: 5, is_private: 1 }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.joinClub({ user: { id: 1 }, params: { id: '5' } }, res);
+    assert.equal(res.statusCode, 403);
+    assert.match(res.body.error, /privado/);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('getClubs filtra privados por membresía y expone is_private', async () => {
+  let capturedSql = '';
+  const restoreDb = mockQuery(async (sql) => {
+    capturedSql = sql;
+    return [[
+      { id: 1, name: 'Público', owner_id: 2, is_private: 0, member_count: 5, joined: 0 },
+      { id: 2, name: 'Privado', owner_id: 2, is_private: 1, member_count: 2, joined: 1 }
+    ]];
+  });
+
+  try {
+    const res = createRes();
+    await socialController.getClubs({ user: { id: 1 }, query: {} }, res);
+    assert.match(capturedSql, /c\.is_private = 0 OR EXISTS/);
+    assert.match(capturedSql, /cmv\.user_id = \?/);
+    assert.equal(res.body.clubs[0].is_private, false);
+    assert.equal(res.body.clubs[1].is_private, true);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('getClubs con visibility=public solo devuelve clubes públicos', async () => {
+  let capturedSql = '';
+  const restoreDb = mockQuery(async (sql) => {
+    capturedSql = sql;
+    return [[]];
+  });
+
+  try {
+    const res = createRes();
+    await socialController.getClubs({ user: { id: 1 }, query: { visibility: 'public' } }, res);
+    assert.match(capturedSql, /c\.is_private = 0/);
+    assert.doesNotMatch(capturedSql, /cmv\.user_id/);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('inviteToClub rechaza a quien no es dueño', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('LEFT JOIN club_members')) {
+      return [[{ id: 5, club_name: 'Secreto', owner_id: 2, role: 'member' }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.inviteToClub(
+      { user: { id: 1 }, params: { id: '5' }, body: { username: 'amiga' } },
+      res
+    );
+    assert.equal(res.statusCode, 403);
+    assert.match(res.body.error, /dueño/);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('respondClubInvitation aceptada agrega al usuario como miembro', async () => {
+  const originalGetConnection = db.getConnection;
+  const queries = [];
+  const connection = {
+    async beginTransaction() {},
+    async commit() {},
+    async rollback() {},
+    release() {},
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.startsWith('INSERT IGNORE INTO club_members')) return [{}];
+      if (sql.startsWith('UPDATE club_invitations')) return [{}];
+      throw new Error(`Query no esperada: ${sql}`);
+    }
+  };
+  db.getConnection = async () => connection;
+
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM club_invitations ci')) {
+      return [[{ id: 3, club_id: 5, invitee_id: 1, status: 'pending', club_name: 'Secreto' }]];
+    }
+    if (sql.includes('EXISTS(SELECT 1 FROM club_members cme')) {
+      return [[{ id: 5, name: 'Secreto', owner_id: 2, is_private: 1, member_count: 2, joined: 1 }]];
+    }
+    if (sql.includes('FROM club_members cm')) {
+      return [[{ user_id: 1, username: 'yo', role: 'member', joined_at: '2026-01-02T00:00:00.000Z' }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.respondClubInvitation(
+      { user: { id: 1 }, params: { invitationId: '3' }, body: { accept: true } },
+      res
+    );
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.status, 'accepted');
+    const insert = queries.find((query) => query.sql.startsWith('INSERT IGNORE INTO club_members'));
+    assert.deepEqual(insert.params, [5, 1]);
+    const update = queries.find((query) => query.sql.startsWith('UPDATE club_invitations'));
+    assert.deepEqual(update.params, [3]);
+  } finally {
+    db.getConnection = originalGetConnection;
+    restoreDb();
+  }
+});
+
+test('respondClubInvitation no permite responder invitaciones ajenas', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM club_invitations ci')) {
+      return [[{ id: 3, club_id: 5, invitee_id: 9, status: 'pending', club_name: 'Secreto' }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.respondClubInvitation(
+      { user: { id: 1 }, params: { invitationId: '3' }, body: { accept: true } },
+      res
+    );
+    assert.equal(res.statusCode, 403);
+  } finally {
+    restoreDb();
+  }
+});
