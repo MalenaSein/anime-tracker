@@ -29,15 +29,22 @@ const ClubDetailModal = ({
   const memberCount = club.member_count ?? (club.members || []).length;
 
   return (
-    <div className="wa-club-detail-modal" role="dialog" aria-modal="true" aria-label={`Detalle de ${club.name}`}>
-      <div className="wa-club-detail-header">
-        <button type="button" className="wa-action-btn" onClick={onClose} aria-label="Cerrar">
-          <X size={18} />
-        </button>
-        <span className="wa-club-detail-header-title">Club</span>
-      </div>
+    <div className="social-overlay wa-club-profile-overlay" onClick={onClose}>
+      <div
+        className="social-modal wa-club-profile-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Perfil de ${club.name}`}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="social-head">
+          <span className="social-head-title"><Users size={18} /> Perfil del club</span>
+          <button type="button" className="anime-details-close" onClick={onClose} aria-label="Cerrar">
+            <X size={18} />
+          </button>
+        </div>
 
-      <div className="wa-club-detail-scroll">
+        <div className="wa-club-detail-scroll">
         <div className="wa-club-detail-cover">
           {club.cover_url ? (
             <img src={club.cover_url} alt={`Portada de ${club.name}`} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
@@ -138,6 +145,7 @@ const ClubDetailModal = ({
             </ul>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

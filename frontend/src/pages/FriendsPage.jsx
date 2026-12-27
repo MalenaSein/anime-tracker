@@ -309,11 +309,10 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     const found = clubs.find((club) => club.id === initialClubId);
     if (!found) return;
     initialClubHandledRef.current = true;
-    setClubDetail(found);
     if (found.joined) {
-      clubAPI.get(found.id).then((detail) => {
-        setClubDetail((current) => (current && current.id === detail.id ? detail : current));
-      }).catch(() => {});
+      openClubPosts(found);
+    } else {
+      setClubDetail(found);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clubs, initialClubId]);
@@ -443,7 +442,8 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
 
   const handleJoinFromDetail = async (club) => {
     await handleJoinClub(club);
-    openClubDetail({ ...club, joined: true });
+    setClubDetail(null);
+    openClubPosts({ ...club, joined: true });
   };
 
   const handleLeaveFromDetail = async (club) => {
@@ -584,7 +584,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     <li
       key={club.id}
       className={`social-item wa-club-item ${club.joined ? 'wa-club-joined' : ''}`}
-      onClick={() => openClubDetail(club)}
+      onClick={() => (club.joined ? openClubPosts(club) : openClubDetail(club))}
     >
       <div className="wa-club-left">
         <ClubAvatar name={club.name} url={club.avatar_url} size={44} />
@@ -1033,10 +1033,15 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
             <button type="button" className="wa-action-btn" onClick={() => setClubForPosts(null)}>
               <X size={18} />
             </button>
-            <div className="wa-club-feed-title">
+            <button
+              type="button"
+              className="wa-club-feed-title wa-club-group-title"
+              title="Ver perfil del club"
+              onClick={() => openClubDetail(clubForPosts)}
+            >
               <ClubAvatar name={clubForPosts.name} url={clubForPosts.avatar_url} size={32} />
               <span className="wa-club-feed-name">{clubForPosts.name}</span>
-            </div>
+            </button>
             <button type="button" className="wa-action-btn" title="Nuevo post" onClick={() => {
               const content = window.prompt('Escribí tu post:');
               if (content && content.trim()) {
@@ -1079,11 +1084,16 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
             <button type="button" className="wa-action-btn" onClick={() => setClubForChat(null)}>
               <X size={18} />
             </button>
-            <div className="wa-club-chat-title">
+            <button
+              type="button"
+              className="wa-club-chat-title wa-club-group-title"
+              title="Ver perfil del club"
+              onClick={() => openClubDetail(clubForChat)}
+            >
               <ClubAvatar name={clubForChat.name} url={clubForChat.avatar_url} size={32} />
               <span className="wa-club-chat-name">{clubForChat.name}</span>
               <span className="wa-club-chat-subtitle">Chat grupal</span>
-            </div>
+            </button>
           </div>
           <div className="wa-club-chat-body">
             {clubChatLoading ? (
@@ -1123,8 +1133,8 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
           user={user}
           busyKey={busyKey}
           onClose={() => setClubDetail(null)}
-          onOpenPosts={() => openClubPosts(clubDetail)}
-          onOpenChat={() => openClubChat(clubDetail)}
+          onOpenPosts={() => { openClubPosts(clubDetail); setClubDetail(null); }}
+          onOpenChat={() => { openClubChat(clubDetail); setClubDetail(null); }}
           onEdit={() => setEditingClub(clubDetail)}
           onInvite={() => setInvitingClub(clubDetail)}
           onLeave={() => handleLeaveFromDetail(clubDetail)}

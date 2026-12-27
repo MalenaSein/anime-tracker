@@ -15,6 +15,7 @@ jest.mock('../services/api', () => ({
   },
   clubAPI: {
     getAll: jest.fn(),
+    get: jest.fn(),
     join: jest.fn(),
     leave: jest.fn(),
     create: jest.fn(),
@@ -80,6 +81,16 @@ beforeEach(() => {
     hasMore: false
   });
   clubAPI.getMyInvitations.mockResolvedValue({ invitations: [] });
+  clubAPI.get.mockImplementation((id) => Promise.resolve({
+    id,
+    name: 'Otakus',
+    description: 'Club de anime',
+    owner_username: 'beto',
+    member_count: 2,
+    joined: true
+  }));
+  clubAPI.getPosts.mockResolvedValue({ posts: [] });
+  clubAPI.getMessages.mockResolvedValue({ messages: [] });
   window.confirm = jest.fn(() => false);
 });
 
@@ -165,6 +176,74 @@ test('FriendsPage muestra invitaciones y separa clubes privados y públicos', as
   await flush();
 
   expect(clubAPI.respondInvitation).toHaveBeenCalledWith(3, true);
+});
+
+test('FriendsPage abre publicaciones al tocar un club unido y el perfil desde el nombre del grupo', async () => {
+  mount(<FriendsPage user={{ id: 1, username: 'ana' }} onBack={jest.fn()} />);
+  await flush();
+
+  act(() => {
+    findButton('Clubes').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  const clubItem = container.querySelector('.wa-club-item');
+  expect(clubItem).not.toBeNull();
+  await act(async () => {
+    clubItem.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(clubAPI.getPosts).toHaveBeenCalled();
+  expect(container.querySelector('.wa-club-feed-modal')).not.toBeNull();
+  expect(container.querySelector('.wa-club-profile-modal')).toBeNull();
+
+  const groupTitle = container.querySelector('.wa-club-group-title');
+  expect(groupTitle).not.toBeNull();
+  await act(async () => {
+    groupTitle.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(container.querySelector('.wa-club-profile-modal')).not.toBeNull();
+});
+
+test('FriendsPage abre el perfil al tocar un club no unido', async () => {
+  clubAPI.getAll.mockResolvedValue({
+    clubs: [{
+      id: 11,
+      name: 'Shonen Fans',
+      description: 'Público',
+      owner_username: 'beto',
+      member_count: 9,
+      joined: false,
+      is_private: false
+    }],
+    nextOffset: null,
+    hasMore: false
+  });
+
+  mount(<FriendsPage user={{ id: 1, username: 'ana' }} onBack={jest.fn()} />);
+  await flush();
+
+  act(() => {
+    findButton('Clubes').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  const clubItem = container.querySelector('.wa-club-item');
+  expect(clubItem).not.toBeNull();
+  await act(async () => {
+    clubItem.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(container.querySelector('.wa-club-profile-modal')).not.toBeNull();
+  expect(container.querySelector('.wa-club-feed-modal')).toBeNull();
+  expect(clubAPI.getPosts).not.toHaveBeenCalled();
 });
 
 test('FriendsPage posiciona el menú de amigo dentro del viewport en mobile', async () => {

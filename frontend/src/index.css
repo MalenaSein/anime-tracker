@@ -4746,7 +4746,6 @@ button, a {
    ============================================ */
 .wa-club-feed-modal,
 .wa-club-chat-modal,
-.wa-club-detail-modal,
 .wa-club-edit-modal,
 .wa-club-invite-modal {
   position: fixed;
@@ -4759,7 +4758,6 @@ button, a {
 
 .wa-club-feed-header,
 .wa-club-chat-header,
-.wa-club-detail-header,
 .wa-club-edit-header,
 .wa-club-invite-header {
   display: flex;
@@ -4780,6 +4778,24 @@ button, a {
   gap: 0.6rem;
   flex: 1;
   min-width: 0;
+}
+
+.wa-club-group-title {
+  background: transparent;
+  border: none;
+  padding: 0.25rem 0.35rem;
+  margin: -0.25rem -0.35rem;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  transition: background 0.15s ease;
+}
+
+.wa-club-group-title:hover,
+.wa-club-group-title:focus-visible {
+  background: var(--surface-2);
 }
 
 .wa-club-feed-name,
@@ -6387,10 +6403,15 @@ button, a {
   grid-area: url;
 }
 
-/* Detalle del club. */
-.wa-club-detail-header-title {
-  font-weight: 700;
-  color: var(--text-strong);
+/* Perfil del club (modal centrado, estilo perfil de amigo). */
+.wa-club-profile-overlay {
+  z-index: 1100;
+}
+
+.wa-club-profile-modal {
+  width: min(560px, 100%);
+  max-height: min(88vh, 760px);
+  overflow: hidden;
 }
 
 .wa-club-detail-scroll {
