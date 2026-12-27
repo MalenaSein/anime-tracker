@@ -236,14 +236,14 @@ const ClubsPage = ({ user, initialClubId = null, onBack }) => {
   }, [selectedClub?.joined, selectedClub?.id, clubTab]);
 
   useEffect(() => {
-    if (clubTab === 'chat') {
-      chatEndRef.current?.scrollIntoView?.({ block: 'nearest' });
+    if (clubTab === 'chat' && chatEndRef.current?.scrollIntoView) {
+      chatEndRef.current.scrollIntoView({ block: 'nearest' });
     }
   }, [clubMessages.length, clubTab]);
 
   useEffect(() => {
-    if (selectedClub?.id) {
-      clubDetailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    if (selectedClub?.id && clubDetailRef.current?.scrollIntoView) {
+      clubDetailRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [selectedClub?.id]);
 

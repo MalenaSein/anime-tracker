@@ -118,7 +118,7 @@ const PremiumModal = ({ onClose }) => {
     setNotice('');
     setProcessing('refresh');
     try {
-      // Si el webhook se perdió, esto consulta el estado real a Mercado Pago.
+      // Si el webhook se perdió, esto consulta el estado real al proveedor de pagos.
       const synced = await billingAPI.sync(activeProvider || undefined).catch(() => null);
       const next = await refresh();
       if (next?.premium) {

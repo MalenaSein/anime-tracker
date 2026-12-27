@@ -127,7 +127,9 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
 
   const handlePointerDown = (event) => {
     if (!naturalSize || !scale) return;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
+    if (event.currentTarget.setPointerCapture) {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
     dragState.current = {
       startX: event.clientX,
       startY: event.clientY,

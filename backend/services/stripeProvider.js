@@ -144,6 +144,43 @@ async function createPortalSession(userId) {
   return { url: session.url };
 }
 
+// Reconciliación bajo demanda: si el webhook se perdió, consulta a Stripe el
+// estado real de la suscripción del usuario y actualiza la tabla `subscriptions`
+// (equivalente a `syncSubscription` de Mercado Pago).
+async function syncSubscription(userId) {
+  const reference = Number(userId);
+  if (!Number.isInteger(reference) || reference <= 0) {
+    return { synced: false, status: null };
+  }
+
+  const [rows] = await db.query(
+    `SELECT provider_customer_id
+     FROM subscriptions
+     WHERE user_id = ? AND provider = 'stripe' AND provider_customer_id IS NOT NULL
+     ORDER BY id DESC
+     LIMIT 1`,
+    [reference]
+  );
+  if (rows.length === 0) return { synced: false, status: null };
+
+  const config = getConfig({ requireWebhookSecret: false });
+  const params = new URLSearchParams();
+  params.append('customer', rows[0].provider_customer_id);
+  params.append('status', 'all');
+  params.append('limit', '1');
+
+  const list = await stripeRequest(config, `/subscriptions?${params.toString()}`, { method: 'GET' });
+  const subscription = Array.isArray(list?.data) ? list.data[0] : null;
+  if (!subscription) return { synced: false, status: null };
+
+  const status = mapStripeStatus(subscription.status);
+  if (status !== 'active' && status !== 'trialing') return { synced: false, status };
+
+  await upsertSubscription(db, subscription, reference);
+  return { synced: true, status };
+}
+
+
 async function getPremiumPlanId(connection) {
   const [plans] = await connection.query("SELECT id FROM plans WHERE code = 'premium' LIMIT 1");
   if (plans.length === 0) {
@@ -310,6 +347,7 @@ function isBillingConfigured() {
 module.exports = {
   createCheckoutSession,
   createPortalSession,
+  syncSubscription,
   handleWebhook,
   verifyStripeSignature,
   mapStripeStatus,

@@ -13,12 +13,15 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 | Ítem | Estado |
 | --- | --- |
-| Commit | `e188c621` (`feat(perfil): boton volver al listado en escritorio`) |
-| Tests backend | **188/188 pasan** (`npm --prefix backend test`) |
-| Tests frontend | **57/57 pasan**, 17 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
+| Commit | `540ceb64` + **lote 3 de cierre** (sync de Stripe, ESLint, refresco de este doc) |
+| Tests backend | **204/204 pasan** (`npm --prefix backend test`) |
+| Tests frontend | **86/86 pasan**, 23 suites (`CI=true node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false`) |
+| ESLint frontend | **0 errores** (`npx eslint src/...`) |
 | Build local | OK — `main.3c93ab23.js` + `main.87b15067.css` |
 | Rama | `main` |
-| Deploy Render / Pages | **Por verificar** (no comprobado en esta auditoría; la sección §1 de la versión previa con commits `5d8e0a19` y similares quedó obsoleta) |
+| Deploy Render / Pages | **Por verificar** (no comprobado en esta auditoría) |
+
+> **Actualización (lote 3):** se cerraron los últimos items de §4 (3 errores de ESLint que rompían el build) y el item **H1** (§3): `stripeProvider` ahora implementa `syncSubscription` y `billingProvider.syncSubscription` reconcilia **todos** los proveedores configurados cuando no se pide uno explícito. Los lotes 1 y 2 (`afbce960`, `540ceb64`) ya habían resuelto el resto de §4. §5, §6 y §8 siguen pendientes de decisión/ejecución.
 
 **Stack:** React 18 (CRA 5) + Firebase Auth + PWA (SW solo shell) en el frontend; Node 20 + Express 4 + MySQL/TiDB + Firebase Admin + Web Push en el backend. Deploy: Pages (frontend) y Render (backend).
 
@@ -48,7 +51,7 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 - **Ver en conjunto / watch party** (§12.2): `watch_parties` + `watch_party_messages`, `WatchPartyModal`.
 - **Listas personalizadas** (§1.6 anterior): `anime_lists`/`anime_list_items`, `AnimeListsModal`, `/api/lists`.
 - **Reseñas/notas por anime** (§1.7 anterior): columna `animes.nota`, visible en ficha y perfil público.
-- **Publicidad**: campañas, consentimiento y tope de impresiones (`ads_*`); **ver bug B1** (la carga está rota).
+- **Publicidad**: campañas, consentimiento y tope de impresiones (`ads_*`); la carga del anuncio ya funciona (fix B1 de `AdSlot`). Falta solo la red real + legal (H3).
 - **Infra**: `/ping` y `/health`, arranque degradado con reintentos, CORS, Helmet, rate limit, manejo 400/413/503, PWA con aviso de actualización, reproductor de música.
 
 ---
@@ -57,53 +60,28 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 | # | Ítem | Qué falta | Evidencia |
 | --- | --- | --- | --- |
-| H1 | **Stripe `sync` es no-op** | `POST /api/billing/sync` solo reconcilia Mercado Pago; para Stripe `billingProvider.syncSubscription` devuelve `{ synced: false }` porque el módulo no implementa `syncSubscription`. La UI lo llama igual (`PremiumModal.jsx:122`, `Dashboard.jsx:74`). | `backend/services/billingProvider.js:70-76`, `backend/services/stripeProvider.js:309-317` |
-| H2 | **Publicidad rota** | `AdSlot` nunca carga el anuncio ni pide consentimiento por un flag invertido (bug B1). Campañas/consentimiento/tope están en el backend pero la UI no los usa en la práctica. | `frontend/src/components/AdSlot.jsx:24` |
+| H1 | ~~**Stripe `sync` es no-op**~~ **✅ resuelto (lote 3)** | `stripeProvider.syncSubscription` ahora consulta a Stripe y reconcilia `subscriptions`; `billingProvider.syncSubscription` agrega todos los proveedores configurados cuando no se pide uno explícito. Cubierto por `backend/tests/stripeProvider.test.js`. | `backend/services/stripeProvider.js` (nueva `syncSubscription`), `backend/services/billingProvider.js:72` |
+| H2 | **Publicidad** | `AdSlot` ya carga el anuncio (fix B1). Falta integrar una red de anuncios real y la revisión legal antes de habilitar (operativo). | `frontend/src/components/AdSlot.jsx` |
 | H3 | **Red publicitaria real** | Falta integrar una red de anuncios y la revisión legal de Términos/Privacidad antes de habilitar. | Operativo / Legal |
 | H4 | **Método de pago internacional (MoR)** | Reconcilia solo LatAm vía Mercado Pago. Para cobrar en USD fuera de LatAm falta integrar Paddle/Lemon Squeezy como proveedor nuevo siguiendo el patrón de `mercadoPagoProvider.js`. | Producto |
 | H5 | **`features` de entitlements hardcodeado** | `entitlements.features` no se deriva de la tabla `plans`; es un contrato placeholder. | `backend/services/entitlements.js:51-56` |
 
 ---
 
-## 4. Bugs y errores
+## 4. Bugs y errores — ✅ sin pendientes de código
 
-> Severidad: **Alta** = rompe una feature; **Media** = comportamiento incorrecto o pérdida de datos silenciosa; **Baja** = borde/UX.
+> Severidad histórica: **Alta** = rompe una feature; **Media** = comportamiento incorrecto o pérdida de datos silenciosa; **Baja** = borde/UX.
 
-### 4.1 Backend
+**Todos los bugs de §4 quedaron corregidos** en los lotes 1–3, con tests de regresión donde aplicaba:
 
-| Sev | Bug | Evidencia |
-| --- | --- | --- |
-| Media | **Cursor de paginación de chat de club roto**: `page.reverse()` se evalúa **antes** de `nextCursor: page[page.length-1].id`, así que `nextCursor` devuelve el id **más nuevo** de la página en vez del más viejo. Un cliente que pagine con `before=nextCursor` repite la misma página (loop). `getDirectMessages` lo hace bien (calcula el cursor antes de `reverse`). | `backend/controllers/socialController.js:1111-1117` |
-| Media | **Título/cuerpo de notificación sin validar**: `createNotification` inserta `title`/`body` sin truncar. `notifications.title` es `VARCHAR(150)` y `body` `VARCHAR(500)`; títulos con nombre de anime (hasta 255) pueden exceder y fallar en modo estricto. El error lo traga `notifySafely`/try-catch, así que la notificación **se pierde en silencio** mientras la acción sí ocurre. | `backend/services/notificationService.js:121-137`, `initDatabase.js:835-836`, `socialController.js:1647` |
-| Media | **Stats derivados no se inicializan**: `refreshDerivedStats` hace `UPDATE user_stats ... WHERE user_id = ?` pero nunca `INSERT`. Un usuario nuevo que crea un anime **antes** de abrir el perfil queda con `episodes_watched`/`animes_completed` en 0 (y logros derivados sin desbloquear) hasta que corre `getMyProfile`/`awardXp`. | `backend/services/xpService.js:150-158`, `backend/controllers/animeController.js:122-129` |
-| Bajo-Medio | **`createAnime` ignora `calificacion`**: el `INSERT` omite la columna, mientras `updateAnime` y `normalizeAnimeImport` la aceptan. Un cliente que manda rating al crear recibe `201` y el rating se descarta. | `backend/controllers/animeController.js:190` vs `:267`, `utils/animeImport.js:50-55` |
-| Bajo-Medio | **JWT legacy no verifica que el usuario exista**: a diferencia del path Firebase, un token de una cuenta borrada sigue válido 7 días; los endpoints de escritura caen en FK error no mapeado → 500 genérico. | `backend/middleware/authMiddleware.js:220-239` |
-| Baja | **Fila `media` fuera de transacción**: `saveImage` usa el pool (`db.query`), no la conexión transaccional. En `createClub`, si la transacción hace rollback tras guardar la imagen, queda una fila `media` huérfana. | `backend/utils/avatarStorage.js:74-84`, `backend/controllers/socialController.js:531-546` |
-| Baja | **Blobs huérfanos al borrar**: `deleteClub` y `deleteAccount` no eliminan las filas `media` de las imágenes de club; `deleteAccount` solo limpia avatar/banner personales. | `backend/controllers/socialController.js:735-757`, `backend/controllers/authController.js:230-236` |
-| Baja | **Límite de body inconsistente**: `express.json({ limit: '4mb' })` pero el handler 413 dice "máximo 2 MB". | `backend/app.js:69` vs `:281` |
-| Baja | **Ruta de media devuelve 500 ante caída de DB** en vez de 503 como el resto de la API. | `backend/app.js:98-101` |
-| Baja | **Errores de billing no se loguean**: `createCheckout`/`createPortal`/`sync`/`webhook` tragan el error sin `logger`, a diferencia del resto de controllers. | `backend/controllers/billingController.js:57-93` |
-| Baja | **Email sin tope de longitud**: `isValidEmail` no limita y `usuarios.email` es `VARCHAR(100)`; un email >100 pasa validación y falla/trunca en DB. | `backend/utils/validation.js:9-10`, `initDatabase.js` |
-| Baja | **Mensaje engañoso en `searchUsers`**: rechaza `>50` con el texto "Ingresá al menos 2 caracteres". | `backend/controllers/socialController.js:200-202` |
-
-### 4.2 Frontend
-
-| Sev | Bug | Evidencia |
-| --- | --- | --- |
-| Alta | **`AdSlot` nunca carga el anuncio**: `let cancelled = true` (invertido). El IIFE `await`ea el fetch y luego `if (cancelled) return` sale **siempre** (el cleanup, que pone `cancelled = false`, corre después). El resto de componentes inicializa `cancelled = false`. | `frontend/src/components/AdSlot.jsx:24-36` |
-| Media | **`AnimeListsModal` sin guardia**: `handleCreate` hace `setSelected(created)` y luego se renderiza `selected.animes.length`; si la respuesta de creación no trae `animes`, lanza `Cannot read properties of undefined`. Otros usos guardan con `selected?.animes \|\| []`. | `frontend/src/components/AnimeListsModal.jsx:81,291` |
-| Baja-Medio | **`useEffect` con dependencias incompletas**: `FriendsPage` (`loadClubs`) y `WatchPartyModal` (`friend`) → riesgo de closure obsoleto (warning de ESLint). | `frontend/src/pages/FriendsPage.jsx:303`, `frontend/src/components/WatchPartyModal.jsx:45` |
-| Baja-Medio | **Timeout de `api.js` anulado si se pasa `signal`**: se crea un `AbortController` para timeout, pero si el caller pasa `options.signal`, `fetch` usa ese signal y el abort del timeout nunca aplica. | `frontend/src/services/api.js:74-83` |
-| Baja | **`setTimeout` sin cleanup**: reconcile de entitlements en `Dashboard` (4 s) y delay del menú de `AnimeCard` (~50 ms) pueden ejecutar tras desmontar. | `frontend/src/pages/Dashboard.jsx:76`, `frontend/src/components/AnimeCard.jsx:135` |
-| Baja | **Suma frágil de capítulos**: `anime.capitulos_vistos + delta` concatena si el valor llega como string (import/TSV). | `frontend/src/components/AnimeCard.jsx:73-74` |
-| Baja | **Comparación estricta de día/hora**: `getSchedulesForCell` usa `===` con `day`/`hour`; si el backend los devuelve como string, no renderiza horarios. | `frontend/src/components/ScheduleCalendar.jsx:853-855` |
-| Baja | **`user.username` sin guardia**: `ProfilePage` y `ProfileEditModal` asumen `user` no nulo. | `frontend/src/pages/ProfilePage.jsx:51`, `frontend/src/components/ProfileEditModal.jsx:7` |
-| Baja | **`firebaseUser.email.split('@')` sin guardia**: lanza si el provider no devuelve email. | `frontend/src/App.js:31,131` |
-| Baja | **Errores de lint (`no-unused-expressions`)**: `event.currentTarget.setPointerCapture?.(...)` y `chatEndRef.current?.scrollIntoView?.(...)` marcados como Error por la config de ESLint del proyecto. | `frontend/src/components/ProfileImageEditor.jsx:130`, `frontend/src/pages/ClubsPage.jsx:240,246` |
+- **Lote 1** (`afbce960`): cursor de paginación del chat de club; inicialización de `user_stats` en `refreshDerivedStats`; `createAnime` guarda `calificacion`; flag `cancelled` invertido de `AdSlot`; guardia de `AnimeListsModal`; timeout de `api.js` cuando se pasa `signal`; mensaje del 413 (4 MB) y de `searchUsers` (>50).
+- **Lote 2** (`540ceb64`): ruta `/uploads` → 503 si cae la DB; logging en `billingController`; JWT legacy valida que el usuario exista (`401 USER_NOT_FOUND`); `isValidEmail` topa a 100; `deleteClub`/`deleteAccount` borran imágenes de club; `createClub` con `media` transaccional; overflow de `title`/`body` en notificaciones (`clampText`); cleanup de `setTimeout`; suma numérica de capítulos; comparación numérica día/hora; guardias `user?.username` y `email.split`; dependencias de `useEffect`.
+- **Lote 3** (este commit): los 3 errores de ESLint `no-unused-expressions` que rompían el build (`ProfileImageEditor.jsx`, `ClubsPage.jsx`).
 
 ---
 
 ## 5. Código muerto y no usado (documentado; decidir borrar o reactivar)
+
 
 > Decisión acordada: **documentar para decidir luego**, no eliminar todavía.
 
@@ -154,13 +132,13 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 
 ## 7. Cobertura de tests
 
-**Backend (26 archivos, `node --test`):** `adsService`, `animeCovers`, `animeImport`, `animeSearch`, `auth`, `avatarStorage`, `billingPayload`, `billingProvider`, `billing`, `clubCommunity`, `dbErrors`, `directWatch`, `httpIntegration`, `lists`, `logger`, `mercadoPagoProvider`, `mercadoPagoWebhook`, `notifications`, `profileXp`, `pushSubscription`, `ratingStreaming`, `scheduleController`, `scheduler`, `social`, `validation` (+ helper `httpTestClient`).
+**Backend (26 archivos `.test.js` + helper `httpTestClient`, `node --test`; 204 tests):** `adsService`, `animeCovers`, `animeImport`, `animeSearch`, `auth`, `avatarStorage`, `billingPayload`, `billingProvider`, `billing`, `clubCommunity`, `dbErrors`, `directWatch`, `httpIntegration`, `lists`, `logger`, `mercadoPagoProvider`, `mercadoPagoWebhook`, `notifications`, `profileXp`, `pushSubscription`, `ratingStreaming`, `scheduleController`, `scheduler`, `social`, `stripeProvider` (nuevo), `validation`.
 
-**Frontend (17 suites, CRA/Jest):** `AddAnimeModal`, `AnimeCard`, `AnimeListsModal`, `DetailsAndProfile`, `DirectWatch`, `MobileNav`, `NotificationBell`, `PublicProfileModal`, `ScheduleCalendar`, `SearchAnime`, `SocialModal`, `ClubsPage`, `Dashboard.mobile`, `FriendsPage`, `ProfilePage`, `SettingsPage`, `importParser`.
+**Frontend (23 suites, CRA/Jest; 86 tests):** `AddAnimeModal`, `AdSlot`, `AnimeCard`, `AnimeListsModal`, `DetailsAndProfile`, `DirectWatch`, `Filters`, `MobileNav`, `NotificationBell`, `PublicProfileModal`, `ScheduleCalendar`, `SearchAnime`, `SocialModal`, `ClubsPage`, `Dashboard.mobile`, `Dashboard.nav`, `FriendsPage`, `ProfilePage`, `SettingsPage`, `api`, `importParser`, `navigation`, `user`.
 
 **Falta cubrir (prioridad):**
-- Backend: `stripeProvider` (ramas `checkout.session.completed` / `invoice.payment_failed` y `syncSubscription`), `animeController` CRUD/ownership (incluye `nota` y el bug de `calificacion`), `notificationController` y overflow de `title`/`body`, `adsController`, `authController` legacy, `imageService` real (`obtenerDatosAnime`/`buscarAnimes`), `pushNotificationService`, `initDatabase` (tablas/migraciones), cursor de `getClubMessages` (bug B1), `refreshDerivedStats` sin fila (B2), rate limit.
-- Frontend: `AdSlot` (bug B1), `Filters`, `Statistics`, `Navbar`, `MusicPlayer`, `PremiumModal`, `ProfileImageEditor`, `AddAnimeModal` (a11y), `ImportAnimeModal`, `SeasonModal`, `NotificationButton`, `AnimeDetailsModal` (nota/reseña), `PublicProfileModal` (ya cubierto).
+- Backend: `stripeProvider` (🚧 cubierto el `syncSubscription`; faltan las ramas `checkout.session.completed` / `invoice.payment_failed` y `handleWebhook`), `animeController` CRUD/ownership (incluye `nota`), `notificationController`, `adsController`, `authController` legacy, `imageService` real (`obtenerDatosAnime`/`buscarAnimes`), `pushNotificationService`, `initDatabase` (tablas/migraciones), rate limit.
+- Frontend: `Statistics`, `Navbar`, `MusicPlayer`, `PremiumModal`, `ProfileImageEditor`, `AddAnimeModal` (a11y), `ImportAnimeModal`, `SeasonModal`, `AnimeDetailsModal` (nota/reseña).
 
 ---
 
@@ -171,7 +149,7 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 3. **Eliminar o reactivar código muerto** de §5 (decidir por archivo; hoy rompe/cubre nada).
 4. **Accesibilidad sistemática** (§6): un componente `Modal` base con `role`, Escape, focus trap y `aria-*` reduciría la deuda de forma transversal.
 5. **Unificar carga de billing**: `useEntitlements` dispara dos fetches separados en `Dashboard` y `PremiumModal`; cachear/centralizar.
-6. **Manejo de errores de DB consistente** en la ruta de media (503) y logging en `billingController`.
+6. ~~**Manejo de errores de DB consistente** en la ruta de media (503) y logging en `billingController`.~~ **✅ hecho (lote 2).**
 
 ---
 
@@ -193,19 +171,19 @@ Edición de horarios; géneros; perfil público; búsqueda server-side de clubes
 Redeploy de Render con los commits pendientes; verificar `/health` y tablas nuevas; E2E manual en producción (auth, animes, import, estados, ratings/streaming, perfil/XP, amigos/clubes, notificaciones/calendario, PWA, música); revisar logs.
 
 ### Fase F — Backlog de producto (larga)
-- ✅ Chat privado entre amigos; ✅ watch party; ✅ búsqueda de animes; ✅ reorganización del menú móvil; ✅ Configuración como página; ✅ subida de avatares/banners; ✅ listas personalizadas; ✅ reseñas/notas.
-- ⏳ Publicidad funcional (fix B1) + red real + legal.
+- ✅ Chat privado entre amigos; ✅ watch party; ✅ búsqueda de animes; ✅ reorganización del menú móvil; ✅ Configuración como página; ✅ subida de avatares/banners; ✅ listas personalizadas; ✅ reseñas/notas; ✅ publicidad funcional (fix B1 de `AdSlot`).
+- ⏳ Red publicitaria real + revisión legal.
 - ⏳ Método de pago internacional (MoR: Paddle/Lemon Squeezy).
 - ⏳ Recomendaciones, deep links nativos (app links) y offline real de datos.
 
-### Fase G — Cierre end-to-end de bugs y deuda (nueva) — ⏳ pendiente
+### Fase G — Cierre end-to-end de bugs y deuda — 🟡 parcial
 Objetivo: dejar el repo sin items abiertos de §3, §4, §5 y §6.
-1. **Bugs de §4**: `AdSlot` (B1), cursor de chat de club (B1 backend), overflow de notificaciones, inicialización de `user_stats`, `calificacion` en `createAnime`, verificación de usuario en JWT legacy, `media` transaccional y borrado de blobs, mensaje 413, 500→503 en media, logging de billing, guardias de `user.username`/`email.split`, timeouts.
-2. **Stripe `syncSubscription`** o deshabilitar el botón de sync para Stripe (H1).
-3. **Eliminar o reactivar** el código muerto de §5 (decisión por archivo) y quitar logs de depuración.
-4. **Accesibilidad de §6**: labels, `role="dialog"`, Escape, focus trap, `role="alert"`.
-5. **Tests faltantes de §7** (empezando por las regresiones de los bugs de arriba).
-6. **Deuda técnica de §8** (empezando por migraciones versionadas).
+1. **Bugs de §4**: ✅ todos resueltos (lotes 1–3). §4 sin pendientes de código.
+2. **Stripe `syncSubscription`** (H1): ✅ implementado + sync multi-proveedor + tests.
+3. **Eliminar o reactivar** el código muerto de §5: ⏳ pendiente (decisión por archivo) y quitar logs de depuración.
+4. **Accesibilidad de §6**: ⏳ pendiente (labels, `role="dialog"`, Escape, focus trap, `role="alert"`).
+5. **Tests faltantes de §7**: 🟡 en curso (regresiones de bugs + `stripeProvider` agregados; quedan módulos de §7).
+6. **Deuda técnica de §8**: ⏳ pendiente (empezando por migraciones versionadas; el item 6 ya está hecho).
 
 ---
 

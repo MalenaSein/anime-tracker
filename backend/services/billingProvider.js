@@ -70,11 +70,35 @@ async function createPortalSession(userId, options = {}) {
 }
 
 async function syncSubscription(userId, options = {}) {
-  const { module } = resolveProvider(options.provider);
-  if (typeof module.syncSubscription !== 'function') {
+  const requested = normalizeProviderName(options.provider);
+
+  // Con proveedor explícito se respeta tal cual.
+  if (requested) {
+    const { module } = resolveProvider(requested);
+    if (typeof module.syncSubscription !== 'function') {
+      return { synced: false, status: null };
+    }
+    return module.syncSubscription(userId);
+  }
+
+  // Sin proveedor explícito, reconcilia contra todos los proveedores
+  // configurados: así el reconcile del cliente cubre tanto Mercado Pago como
+  // Stripe sin que el frontend tenga que conocer el proveedor activo.
+  const available = getAvailableProviders();
+  if (available.length === 0) {
     return { synced: false, status: null };
   }
-  return module.syncSubscription(userId);
+
+  let synced = false;
+  let status = null;
+  for (const { name } of available) {
+    const module = getProviderModule(name);
+    if (typeof module?.syncSubscription !== 'function') continue;
+    const result = await module.syncSubscription(userId);
+    if (result?.synced) synced = true;
+    if (!status && result?.status) status = result.status;
+  }
+  return { synced, status };
 }
 
 async function handleWebhook(req, providerName) {
