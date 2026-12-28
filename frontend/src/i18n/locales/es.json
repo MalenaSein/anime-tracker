@@ -1,0 +1,528 @@
+{
+  "app": {
+    "name": "Anime Tracker",
+    "tagline": "Gestioná tu colección de anime"
+  },
+  "common": {
+    "loading": "Cargando...",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "saving": "Guardando...",
+    "back": "Volver",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "deleting": "Eliminando...",
+    "confirm": "Confirmar",
+    "search": "Buscar",
+    "view": "Ver",
+    "retry": "Reintentar",
+    "yes": "Sí",
+    "no": "No",
+    "email": "Email",
+    "password": "Contraseña",
+    "username": "Usuario",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña"
+  },
+  "language": {
+    "title": "Idioma",
+    "subtitle": "Elegí el idioma de la app.",
+    "label": "Idioma",
+    "description": "Cambiá el idioma de la interfaz, los avisos y los correos.",
+    "es": "Español",
+    "en": "English"
+  },
+  "auth": {
+    "login": {
+      "title": "Iniciar sesión",
+      "subtitle": "Ingresá para continuar con tu colección",
+      "submit": "Iniciar sesión",
+      "submitting": "Iniciando sesión...",
+      "forgot": "¿Olvidaste tu contraseña?",
+      "divider": "o continuá con",
+      "google": "Continuar con Google",
+      "googleLoading": "Conectando...",
+      "noAccount": "¿No tenés cuenta?",
+      "registerLink": "Registrate aquí",
+      "terms": "Términos",
+      "privacy": "Privacidad",
+      "connectionError": "Error al conectar con el servidor",
+      "googleError": "Error al iniciar sesión con Google"
+    },
+    "register": {
+      "title": "Crear cuenta",
+      "subtitle": "Empezá a organizar tus animes",
+      "submit": "Crear cuenta",
+      "submitting": "Registrando...",
+      "divider": "o registrate con",
+      "google": "Continuar con Google",
+      "googleLoading": "Conectando...",
+      "hasAccount": "¿Ya tenés cuenta?",
+      "loginLink": "Iniciá sesión aquí",
+      "usernameLabel": "Nombre de usuario",
+      "confirmPassword": "Confirmar contraseña",
+      "passwordsMismatch": "Las contraseñas no coinciden",
+      "passwordMin": "La contraseña debe tener al menos 6 caracteres",
+      "usernameMin": "El nombre de usuario debe tener al menos 3 caracteres",
+      "connectionError": "Error al conectar con el servidor",
+      "googleError": "Error al registrarse con Google"
+    },
+    "forgot": {
+      "title": "Recuperar acceso",
+      "subtitle": "Ingresá tu email y te enviamos un link para restablecer tu contraseña.",
+      "submit": "Enviar link de recuperación",
+      "submitting": "Enviando...",
+      "backToLogin": "← Volver al login",
+      "sendError": "Error al enviar el email. Intentá nuevamente.",
+      "sentTitle": "¡Email enviado!",
+      "sentText": "Revisá tu bandeja de entrada en {email} y seguí el link para crear una nueva contraseña.",
+      "spamHint": "¿No llegó el email? Revisá la carpeta de spam o",
+      "retry": "intentá nuevamente"
+    },
+    "verify": {
+      "title": "Verificá tu email",
+      "subtitle": "Te enviamos un link a {email}. Confirmalo para activar tu cuenta.",
+      "info": "Si tenías una cuenta anterior en Anime Tracker con este mismo email, verificarlo la vincula automáticamente. También podés entrar con Google usando ese email. ¿No recibiste el correo? Revisá spam o reenvialo.",
+      "check": "Ya verifiqué mi email",
+      "checking": "Comprobando...",
+      "resend": "Reenviar email de verificación",
+      "resending": "Enviando...",
+      "logout": "Cerrar sesión",
+      "noSession": "No hay una sesión activa. Iniciá sesión nuevamente.",
+      "sent": "Te enviamos un nuevo email de verificación. Revisá también la carpeta de spam.",
+      "notVerified": "Todavía no verificaste tu email. Abrí el link del correo y volvé a intentar.",
+      "checkError": "No se pudo comprobar la verificación",
+      "sendError": "No se pudo enviar el email de verificación",
+      "tooMany": "Demasiados intentos. Esperá unos minutos antes de reenviar.",
+      "network": "Error de conexión. Verificá tu internet."
+    }
+  },
+  "navbar": {
+    "profile": "Mi perfil"
+  },
+  "nav": {
+    "mainLabel": "Navegación principal",
+    "animes": "Animes",
+    "social": "Social",
+    "socialLabel": "Social: amigos",
+    "calendar": "Calendario",
+    "profile": "Perfil"
+  },
+  "theme": {
+    "toLight": "Cambiar a tema claro",
+    "toDark": "Cambiar a tema oscuro"
+  },
+  "notif": {
+    "aria": "Notificaciones",
+    "ariaUnread": "Notificaciones ({count} sin leer)",
+    "markAll": "Marcar todas",
+    "empty": "No tenés notificaciones.",
+    "loadMore": "Cargar más",
+    "loadError": "No se pudieron cargar las notificaciones",
+    "loadMoreError": "No se pudieron cargar más notificaciones",
+    "markError": "No se pudieron marcar como leídas",
+    "relative": {
+      "now": "hace instantes",
+      "minutes": "hace {count} min",
+      "hours": "hace {count} h",
+      "days": "hace {count} d"
+    }
+  },
+  "news": {
+    "aria": "Novedades de anime",
+    "title": "Novedades",
+    "subtitle": "Animes en emisión, próximos estrenos y anuncios del mundo del anime",
+    "loadError": "No se pudieron cargar las novedades.",
+    "empty": "No hay novedades disponibles por ahora.",
+    "noCover": "Sin portada",
+    "sections": {
+      "airing": "En emisión ahora",
+      "seasons": "Próximas temporadas",
+      "premieres": "Próximos estrenos",
+      "announcements": "Anuncios importantes"
+    },
+    "badges": {
+      "airing": "En emisión",
+      "season": "Nueva temporada",
+      "premiere": "Próximo estreno",
+      "announcement": "Anuncio",
+      "origin": "Origen: {origin}"
+    },
+    "episode": "Ep. {number}",
+    "premiere": "Estreno: {date}",
+    "eps": "{count} eps"
+  },
+  "ads": {
+    "label": "Publicidad",
+    "consentText": "Podemos mostrar publicidad para mantener la app gratis. ¿Querés permitirla?",
+    "allow": "Permitir",
+    "notNow": "Ahora no"
+  },
+  "stats": {
+    "episodesWatched": "Episodios vistos",
+    "completedOf": "de {total} completados",
+    "avgRating": "Rating promedio",
+    "progress": "Progreso",
+    "completedCount": {
+      "one": "{completed} de {total} anime completado",
+      "other": "{completed} de {total} animes completados"
+    },
+    "topGenres": "Top Géneros",
+    "noData": "Sin datos",
+    "statusDistribution": "Distribución por estado",
+    "status": {
+      "viendo": "Viendo",
+      "por_ver": "Por Ver",
+      "completado": "Completados",
+      "abandonado": "Abandonados"
+    }
+  },
+  "chat": {
+    "aria": "Chat con {username}",
+    "loadError": "No se pudieron cargar los mensajes",
+    "sendError": "No se pudo enviar el mensaje",
+    "empty": "Todavía no hay mensajes. Escribí el primero.",
+    "sending": "Enviando…",
+    "placeholder": "Escribí un mensaje...",
+    "messageLabel": "Mensaje",
+    "sendLabel": "Enviar mensaje"
+  },
+  "season": {
+    "title": "Seleccionar Anime Completado",
+    "empty": "No tienes animes completados aún",
+    "selectError": "No se pudo seleccionar el anime"
+  },
+  "search": {
+    "error": "No se pudo buscar. Intentá nuevamente.",
+    "placeholder": "Buscá un anime por nombre...",
+    "ariaLabel": "Buscar anime",
+    "noResults": "No se encontraron animes para “{term}”.",
+    "add": "Agregar",
+    "inList": "En tu lista",
+    "adding": "Agregando...",
+    "noCover": "Sin portada",
+    "eps": "{count} eps"
+  },
+  "pwa": {
+    "updateAvailable": "Hay una actualización disponible.",
+    "update": "Actualizar"
+  },
+  "filters": {
+    "title": "Filtros",
+    "hide": "Ocultar",
+    "show": "Mostrar",
+    "search": "Buscar",
+    "searchPlaceholder": "Buscar anime por nombre...",
+    "searchAria": "Buscar anime por nombre en mi biblioteca",
+    "clearSearch": "Limpiar búsqueda",
+    "rating": "Calificación",
+    "all": "Todas",
+    "stars": {
+      "one": "⭐ {count} estrella",
+      "other": "⭐ {count} estrellas"
+    },
+    "sort": "Ordenar",
+    "sortRecent": "Reciente",
+    "sortEpisodesDesc": "Más episodios",
+    "sortEpisodesAsc": "Menos episodios",
+    "sortRatingDesc": "Mayor rating",
+    "clear": "Limpiar"
+  },
+  "push": {
+    "title": "Notificaciones",
+    "unsupportedTitle": "Tu navegador no soporta notificaciones push",
+    "unavailable": "No disponible",
+    "blocked": "Bloqueadas",
+    "active": "Activadas",
+    "inactive": "Desactivadas",
+    "blockedTitle": "Notificaciones bloqueadas en tu navegador",
+    "disable": "Desactivar notificaciones",
+    "enable": "Activar notificaciones de episodios",
+    "blockedMessage": "Habilitá las notificaciones desde la configuración del navegador.",
+    "permissionDenied": "Permiso denegado",
+    "vapidError": "Error VAPID ({status})",
+    "vapidMissing": "VAPID_PUBLIC_KEY no configurada en el servidor",
+    "noSession": "No hay sesión",
+    "saveError": "Error guardando: {error}"
+  },
+  "club": {
+    "invite": {
+      "title": "Invitar a {club}",
+      "ariaLabel": "Invitar a {club}",
+      "usernamePlaceholder": "Nombre de usuario",
+      "usernameAria": "Usuario a invitar",
+      "send": "Invitar",
+      "required": "Ingresá el nombre de usuario a invitar",
+      "sent": "Invitación enviada a {username}",
+      "error": "No se pudo enviar la invitación",
+      "pending": "Invitaciones pendientes",
+      "empty": "Todavía no invitaste a nadie.",
+      "pendingStatus": "pendiente"
+    },
+    "profile": {
+      "aria": "Perfil de {club}",
+      "title": "Perfil del club",
+      "coverAlt": "Portada de {club}"
+    },
+    "memberCount": {
+      "one": "{count} miembro",
+      "other": "{count} miembros"
+    },
+    "private": "Privado",
+    "posts": "Publicaciones",
+    "chat": "Chat",
+    "edit": "Editar",
+    "inviteAction": "Invitar",
+    "leave": "Salir",
+    "join": "Unirme",
+    "inviteNeeded": "Necesitás una invitación para unirte",
+    "members": "Miembros",
+    "owner": "Dueño"
+  },
+  "clubEdit": {
+    "aria": "Editar {club}",
+    "title": "Editar club",
+    "nameLength": "El nombre del club debe tener entre 3 y 80 caracteres",
+    "imageTooLarge": "La imagen no puede superar {mb} MB",
+    "readError": "No se pudo leer la imagen",
+    "saveError": "No se pudo guardar el club",
+    "coverAlt": "Portada del club",
+    "noCover": "Sin portada",
+    "upload": "Subir",
+    "remove": "Quitar",
+    "coverUrlPlaceholder": "o pegá una URL https de portada",
+    "coverUrlAria": "URL de portada",
+    "avatarAlt": "Foto del club",
+    "uploadPhoto": "Subir foto",
+    "avatarUrlPlaceholder": "o pegá una URL https de foto",
+    "avatarUrlAria": "URL de foto",
+    "namePlaceholder": "Nombre del club",
+    "nameAria": "Nombre del club",
+    "descriptionPlaceholder": "Descripción (opcional)",
+    "descriptionAria": "Descripción del club",
+    "private": "Club privado (solo por invitación)",
+    "save": "Guardar cambios"
+  },
+  "music": {
+    "open": "Música",
+    "playlist": "Mi Playlist",
+    "expand": "Expandir",
+    "minimize": "Minimizar",
+    "expandLabel": "Expandir reproductor",
+    "minimizeLabel": "Minimizar reproductor",
+    "closeLabel": "Cerrar reproductor",
+    "frameTitle": "Playlist"
+  },
+  "watchParty": {
+    "title": "Ver en conjunto",
+    "notFound": "No se encontró la sesión",
+    "updateError": "No se pudo actualizar la sesión",
+    "startError": "No se pudo iniciar la sesión",
+    "confirmEnd": "¿Finalizar la sesión para los dos?",
+    "starting": "Iniciando...",
+    "chooseAnime": "Elegí un anime de tu lista para ver con {username}.",
+    "loadingAnimes": "Cargando animes...",
+    "noAnimes": "Todavía no tenés animes en tu lista.",
+    "ended": "La sesión terminó.",
+    "episode": "Episodio",
+    "minute": "Minuto",
+    "prevEpisode": "Episodio anterior",
+    "nextEpisode": "Episodio siguiente",
+    "back": "Retroceder",
+    "forward": "Avanzar",
+    "comment": "Comentá algo mientras miran.",
+    "messagePlaceholder": "Escribí un mensaje...",
+    "messageAria": "Mensaje de la sesión",
+    "endSession": "Finalizar sesión"
+  },
+  "addAnime": {
+    "title": "Agregar Nuevo Anime",
+    "name": "Nombre",
+    "namePlaceholder": "Ej: Naruto Shippuden",
+    "episodes": "Capítulos Vistos",
+    "adding": "Agregando...",
+    "submit": "Agregar",
+    "hint": "💡 Presiona {enter} para agregar o {esc} para cancelar"
+  },
+  "premium": {
+    "title": "Premium",
+    "priceCheckout": "Precio en checkout",
+    "free": "Gratis",
+    "loadError": "No se pudieron cargar los planes",
+    "loadingPlans": "Cargando planes...",
+    "disabledNotEnabled": "Los pagos todavía no están habilitados en el servidor. Activá BILLING_ENABLED=true y configurá el proveedor en Render.",
+    "disabledNotConfigured": "Ningún proveedor de pago está configurado en el servidor (faltan variables {env}).",
+    "noCheckoutUrl": "El servidor no devolvió una URL de pago",
+    "checkoutError": "No se pudo iniciar el pago",
+    "confirmCancel": "¿Cancelar tu suscripción Premium de Mercado Pago?",
+    "cancelled": "Suscripción cancelada.",
+    "noPortalUrl": "El servidor no devolvió una URL de gestión",
+    "manageError": "No se pudo gestionar la suscripción",
+    "premiumActive": "Premium activo.",
+    "noActivePayment": "Todavía no vemos un pago activo. Si acabás de pagar, esperá unos segundos y reintentá.",
+    "refreshError": "No se pudo actualizar el estado",
+    "currentPlan": "Plan actual:",
+    "active": "Premium activo",
+    "nextPeriod": "Próximo período: {date}",
+    "paymentMethod": "Método de pago",
+    "selected": "Plan seleccionado",
+    "features": {
+      "noAds": "Sin anuncios",
+      "export": "Exportación completa de tu lista",
+      "ratings": "Calificaciones por temporada y episodio",
+      "streaming": "Links de streaming"
+    },
+    "cancelSubscription": "Cancelar suscripción",
+    "manageSubscription": "Gestionar suscripción",
+    "refreshStatus": "Actualizar estado",
+    "subscribe": "Suscribirme",
+    "notConfigured": "Pagos no configurados",
+    "comingSoon": "Pagos próximamente",
+    "refreshing": "Actualizando...",
+    "paidRefresh": "Ya pagué, actualizar estado",
+    "secureMp": "El pago se procesa de forma segura con Mercado Pago. Podés cancelar tu suscripción desde acá.",
+    "secureStripe": "El pago se procesa de forma segura con Stripe. Podés cancelar desde el portal de suscripción.",
+    "disabledFallback": "Los pagos están deshabilitados por ahora. Las funciones básicas siguen siendo gratis.",
+    "termsPre": "Al suscribirte aceptás los",
+    "terms": "Términos y Condiciones",
+    "and": "y la",
+    "privacy": "Política de Privacidad"
+  },
+  "import": {
+    "title": "Importar animes",
+    "readError": "No se pudo leer el archivo",
+    "importError": "No se pudo importar la lista",
+    "chooseFile": "Elegir archivo JSON, TSV o TXT",
+    "pasteLabel": "O pegá la lista acá",
+    "placeholder": "Podés pegar el JSON completo o líneas separadas por tabs:\n134\tmob psycho\tShonen\tAbandonado\t\t17",
+    "hint": "Acepta el JSON de imports/animes.json o la lista original separada por tabs. Los animes que ya existen en tu cuenta se omiten automáticamente.",
+    "replaceTitle": "Reemplazar mi lista actual.",
+    "replaceText": "Borra todos mis animes y horarios antes de importar. Usalo si querés empezar de cero; no se puede deshacer.",
+    "summaryImported": "Importados: {count}",
+    "summaryCoversUpdated": "Portadas actualizadas: {count}",
+    "summaryCoversFixed": "Portadas corregidas: {count}",
+    "summaryDeleted": "Eliminados: {count}",
+    "summarySkipped": "Ya existían: {count}",
+    "summaryFailed": "Fallidos: {count}",
+    "summaryNoCover": "Sin portada: {count}",
+    "moreErrors": "... y {count} error(es) más",
+    "importing": "Importando...",
+    "submit": "Importar lista"
+  },
+  "profile": {
+    "viewProfile": "Ver perfil",
+    "aria": "Perfil de {username}",
+    "title": "Perfil de @{username}",
+    "loading": "Cargando perfil...",
+    "loadError": "No se pudo cargar el perfil",
+    "private": {
+      "title": "Este perfil es privado",
+      "text": "Pedile a @{username} que active su perfil público para poder verlo."
+    },
+    "bannerAlt": "Banner de {username}",
+    "defaultCover": "Portada predeterminada",
+    "favorite": "Anime favorito: {anime}",
+    "progress": "Progreso",
+    "level": "Nivel {level}",
+    "episodes": "Episodios:",
+    "completed": "Completados:",
+    "currentStreak": "Racha actual:",
+    "longestStreak": "Racha máxima:",
+    "achievements": "Logros ({count})",
+    "noAchievements": "Este usuario todavía no desbloqueó logros.",
+    "reviews": "Reseñas / notas",
+    "edit": {
+      "title": "Editar perfil",
+      "usernameMin": "El nombre de usuario debe tener entre 3 y 50 caracteres",
+      "saveError": "No se pudo guardar el perfil",
+      "profilePhoto": "Foto de perfil",
+      "changePhoto": "Cambiar foto",
+      "addPhoto": "Agregar foto",
+      "banner": "Banner",
+      "changeBanner": "Cambiar banner",
+      "addBanner": "Agregar banner",
+      "bioLabel": "Biografía ({count}/160)",
+      "bioPlaceholder": "Contá algo sobre vos o tu anime favorito",
+      "favorite": "Anime favorito",
+      "loadingAnimes": "Cargando animes...",
+      "noFavorite": "Sin favorito",
+      "accent": "Color de acento",
+      "public": "Perfil público",
+      "publicHint": "Si está desactivado, otros usuarios no pueden ver tu perfil por @{username}.",
+      "save": "Guardar perfil"
+    }
+  },
+  "settings": {
+    "title": "Configuración",
+    "subtitle": "Notificaciones, apariencia, idioma, planes y cuenta.",
+    "notifications": {
+      "title": "Notificaciones",
+      "summary": "Calendario, amigos, clubes, mensajes y push",
+      "loadError": "No se pudieron cargar las preferencias",
+      "saveError": "No se pudieron guardar las preferencias",
+      "saved": "Preferencias de notificaciones guardadas",
+      "loadingPreferences": "Cargando preferencias...",
+      "save": "Guardar preferencias",
+      "pushNote": "Para recibir avisos con la app cerrada, activá las notificaciones push.",
+      "options": {
+        "calendar": {
+          "title": "Calendario y episodios",
+          "description": "Avisos cuando llega la hora de un anime programado."
+        },
+        "friendRequests": {
+          "title": "Solicitudes de amistad",
+          "description": "Cuando te envían o aceptan una solicitud de amistad."
+        },
+        "clubPosts": {
+          "title": "Publicaciones de clubes",
+          "description": "Cuando alguien publica en uno de tus clubes."
+        },
+        "clubChat": {
+          "title": "Chat grupal",
+          "description": "Cuando llegan mensajes nuevos en tus clubes."
+        },
+        "clubInvites": {
+          "title": "Invitaciones a clubes",
+          "description": "Cuando te invitan a unirte a un club."
+        },
+        "directMessages": {
+          "title": "Mensajes privados",
+          "description": "Cuando un amigo te escribe por chat privado."
+        },
+        "watchParties": {
+          "title": "Ver en conjunto",
+          "description": "Invitaciones y mensajes de sesiones para ver anime juntos."
+        }
+      }
+    },
+    "appearance": {
+      "title": "Apariencia",
+      "summary": "Tema {theme}",
+      "dark": "oscuro",
+      "light": "claro",
+      "subtitle": "Elegí cómo se ve la app en este dispositivo.",
+      "groupLabel": "Tema",
+      "optionLight": "Claro",
+      "optionLightDesc": "Fondo claro y cálido",
+      "optionDark": "Oscuro",
+      "optionDarkDesc": "Ideal para la noche"
+    },
+    "plans": {
+      "title": "Planes",
+      "summary": "Gratis, Premium y beneficios"
+    },
+    "delete": {
+      "title": "Eliminar cuenta",
+      "summary": "Esta acción no se puede deshacer",
+      "warning": "esta acción eliminará permanentemente tu cuenta{firebase} y todos tus animes. No se puede deshacer.",
+      "warningFirebase": " de Firebase",
+      "attention": "Atención:",
+      "passwordPrompt": "Ingresá tu contraseña para confirmar",
+      "verifiedNote": "Tu sesión ya está verificada. Al confirmar, se borrarán también tus datos de Firebase.",
+      "submit": "Sí, eliminar mi cuenta",
+      "connectionError": "Error al conectar con el servidor"
+    },
+    "closeLabel": "Cerrar configuración"
+  }
+}

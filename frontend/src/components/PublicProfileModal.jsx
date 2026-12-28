@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { X, Star, Trophy, Save, Loader2, User, Image as ImageIcon, Lock } from 'lucide-react';
 import { profileAPI } from '../services/api';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
 const PublicProfileModal = ({ username, onClose }) => {
+  const { t, formatDate: formatLocaleDate } = useI18n();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [privateProfile, setPrivateProfile] = useState(false);
@@ -14,7 +16,7 @@ const PublicProfileModal = ({ username, onClose }) => {
     if (!value) return '—';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '—';
-    return date.toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
+    return formatLocaleDate(date, { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
   useEffect(() => {
@@ -33,7 +35,7 @@ const PublicProfileModal = ({ username, onClose }) => {
       } catch (err) {
         if (!cancelled) {
           setPrivateProfile(err.code === 'PROFILE_PRIVATE');
-          setError(err.message || 'No se pudo cargar el perfil');
+          setError(err.message || t('profile.loadError'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -42,7 +44,7 @@ const PublicProfileModal = ({ username, onClose }) => {
 
     load();
     return () => { cancelled = true; };
-  }, [username]);
+  }, [username, t]);
 
   const containerRef = useModal(onClose, { enabled: Boolean(username) });
 
@@ -62,12 +64,12 @@ const PublicProfileModal = ({ username, onClose }) => {
         ref={containerRef}
         role="dialog"
         aria-modal="true"
-        aria-label={`Perfil de ${username}`}
+        aria-label={t('profile.aria', { username })}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="social-head">
-          <span className="social-head-title"><User size={18} /> Perfil de @{profile?.username || username}</span>
-          <button type="button" className="anime-details-close" onClick={onClose} aria-label="Cerrar">
+          <span className="social-head-title"><User size={18} /> {t('profile.title', { username: profile?.username || username })}</span>
+          <button type="button" className="anime-details-close" onClick={onClose} aria-label={t('common.close')}>
             <X size={18} />
           </button>
         </div>
@@ -77,13 +79,13 @@ const PublicProfileModal = ({ username, onClose }) => {
 
           {loading ? (
             <div className="anime-details-loading">
-              <Loader2 size={20} className="spin" /> Cargando perfil...
+              <Loader2 size={20} className="spin" /> {t('profile.loading')}
             </div>
           ) : privateProfile ? (
             <div className="public-profile-private">
               <Lock size={30} />
-              <strong>Este perfil es privado</strong>
-              <span>Pedile a @{username} que active su perfil público para poder verlo.</span>
+              <strong>{t('profile.private.title')}</strong>
+              <span>{t('profile.private.text', { username })}</span>
             </div>
           ) : profile ? (
             <>
@@ -91,7 +93,7 @@ const PublicProfileModal = ({ username, onClose }) => {
                 <div className="profile-cover public-profile-cover">
                   <img
                     src={profile.banner_url}
-                    alt={`Banner de ${profile.username}`}
+                    alt={t('profile.bannerAlt', { username: profile.username })}
                     onError={() => setBrokenBanner(profile.banner_url)}
                   />
                 </div>
@@ -99,7 +101,7 @@ const PublicProfileModal = ({ username, onClose }) => {
                 <div
                   className="profile-cover profile-cover-placeholder public-profile-cover public-profile-cover-placeholder"
                   style={{ '--profile-accent': accent }}
-                  aria-label="Portada predeterminada"
+                  aria-label={t('profile.defaultCover')}
                 >
                   <ImageIcon size={30} aria-hidden="true" />
                 </div>
@@ -134,20 +136,20 @@ const PublicProfileModal = ({ username, onClose }) => {
                   )}
                   {profile.favorite_anime_nombre && (
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-subtle)', marginTop: '0.3rem' }}>
-                      Anime favorito: {profile.favorite_anime_nombre}
+                      {t('profile.favorite', { anime: profile.favorite_anime_nombre })}
                     </div>
                   )}
                 </div>
               </section>
 
               <section className="social-section">
-                <h4><Star size={16} /> Progreso</h4>
+                <h4><Star size={16} /> {t('profile.progress')}</h4>
                 <div style={{
                   background: 'var(--sunken)', border: '1px solid var(--border)',
                   borderRadius: '0.75rem', padding: '0.75rem'
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-                    <strong style={{ color: 'var(--text-strong)' }}>Nivel {progress?.level || 1}</strong>
+                    <strong style={{ color: 'var(--text-strong)' }}>{t('profile.level', { level: progress?.level || 1 })}</strong>
                     <span style={{ fontSize: '0.78rem', color: 'var(--text-subtle)' }}>{progress?.totalXp || 0} XP</span>
                   </div>
                   <div style={{ height: '8px', background: 'var(--border)', borderRadius: '999px', overflow: 'hidden' }}>
@@ -162,17 +164,17 @@ const PublicProfileModal = ({ username, onClose }) => {
                   display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.4rem 0.75rem',
                   fontSize: '0.78rem', color: 'var(--text-muted)'
                 }}>
-                  <span>Episodios: <strong style={{ color: 'var(--text-strong)' }}>{progress?.episodesWatched || 0}</strong></span>
-                  <span>Completados: <strong style={{ color: 'var(--text-strong)' }}>{progress?.animesCompleted || 0}</strong></span>
-                  <span>Racha actual: <strong style={{ color: 'var(--text-strong)' }}>{progress?.currentStreak || 0}</strong></span>
-                  <span>Racha máxima: <strong style={{ color: 'var(--text-strong)' }}>{progress?.longestStreak || 0}</strong></span>
+                  <span>{t('profile.episodes')} <strong style={{ color: 'var(--text-strong)' }}>{progress?.episodesWatched || 0}</strong></span>
+                  <span>{t('profile.completed')} <strong style={{ color: 'var(--text-strong)' }}>{progress?.animesCompleted || 0}</strong></span>
+                  <span>{t('profile.currentStreak')} <strong style={{ color: 'var(--text-strong)' }}>{progress?.currentStreak || 0}</strong></span>
+                  <span>{t('profile.longestStreak')} <strong style={{ color: 'var(--text-strong)' }}>{progress?.longestStreak || 0}</strong></span>
                 </div>
               </section>
 
               <section className="social-section">
-                <h4><Trophy size={16} /> Logros ({achievements.length})</h4>
+                <h4><Trophy size={16} /> {t('profile.achievements', { count: achievements.length })}</h4>
                 {achievements.length === 0 ? (
-                  <p className="anime-details-empty">Este usuario todavía no desbloqueó logros.</p>
+                  <p className="anime-details-empty">{t('profile.noAchievements')}</p>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                     {achievements.map((achievement) => (
@@ -201,7 +203,7 @@ const PublicProfileModal = ({ username, onClose }) => {
 
               {reviews.length > 0 && (
                 <section className="social-section">
-                  <h4><Save size={16} /> Reseñas / notas</h4>
+                  <h4><Save size={16} /> {t('profile.reviews')}</h4>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {reviews.map((review) => (
                       <div

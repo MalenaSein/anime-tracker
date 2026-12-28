@@ -1,57 +1,58 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft, Bell, CalendarDays, ChevronRight, Clapperboard, Crown, Eye, EyeOff,
-  FileText, Loader2, Mail, MessageCircle, MessageSquare, Moon, Save, Sun, Trash2,
+  FileText, Languages, Loader2, Mail, MessageCircle, MessageSquare, Moon, Save, Sun, Trash2,
   UserPlus, X
 } from 'lucide-react';
 import { authAPI, notificationAPI } from '../services/api';
 import PremiumModal from '../components/PremiumModal';
 import NotificationButton from '../components/NotificationButton';
 import { useTheme } from '../hooks/useTheme';
+import { useI18n, SUPPORTED_LANGUAGES } from '../i18n';
 import useModal from '../hooks/useModal';
 
 const NOTIFICATION_OPTIONS = [
   {
     key: 'calendar_enabled',
     Icon: CalendarDays,
-    title: 'Calendario y episodios',
-    description: 'Avisos cuando llega la hora de un anime programado.'
+    titleKey: 'settings.notifications.options.calendar.title',
+    descKey: 'settings.notifications.options.calendar.description'
   },
   {
     key: 'friend_requests_enabled',
     Icon: UserPlus,
-    title: 'Solicitudes de amistad',
-    description: 'Cuando te envían o aceptan una solicitud de amistad.'
+    titleKey: 'settings.notifications.options.friendRequests.title',
+    descKey: 'settings.notifications.options.friendRequests.description'
   },
   {
     key: 'club_posts_enabled',
     Icon: FileText,
-    title: 'Publicaciones de clubes',
-    description: 'Cuando alguien publica en uno de tus clubes.'
+    titleKey: 'settings.notifications.options.clubPosts.title',
+    descKey: 'settings.notifications.options.clubPosts.description'
   },
   {
     key: 'club_chat_enabled',
     Icon: MessageSquare,
-    title: 'Chat grupal',
-    description: 'Cuando llegan mensajes nuevos en tus clubes.'
+    titleKey: 'settings.notifications.options.clubChat.title',
+    descKey: 'settings.notifications.options.clubChat.description'
   },
   {
     key: 'club_invites_enabled',
     Icon: Mail,
-    title: 'Invitaciones a clubes',
-    description: 'Cuando te invitan a unirte a un club.'
+    titleKey: 'settings.notifications.options.clubInvites.title',
+    descKey: 'settings.notifications.options.clubInvites.description'
   },
   {
     key: 'direct_messages_enabled',
     Icon: MessageCircle,
-    title: 'Mensajes privados',
-    description: 'Cuando un amigo te escribe por chat privado.'
+    titleKey: 'settings.notifications.options.directMessages.title',
+    descKey: 'settings.notifications.options.directMessages.description'
   },
   {
     key: 'watch_parties_enabled',
     Icon: Clapperboard,
-    title: 'Ver en conjunto',
-    description: 'Invitaciones y mensajes de sesiones para ver anime juntos.'
+    titleKey: 'settings.notifications.options.watchParties.title',
+    descKey: 'settings.notifications.options.watchParties.description'
   }
 ];
 
@@ -75,6 +76,7 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
   const [notificationSettings, setNotificationSettings] = useState(DEFAULT_NOTIFICATION_SETTINGS);
   const [notificationSettingsLoading, setNotificationSettingsLoading] = useState(false);
   const { theme, setTheme } = useTheme();
+  const { t, language, setLanguage } = useI18n();
 
   useEffect(() => {
     if (!show || view !== 'notifications') return undefined;
@@ -89,7 +91,7 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
           setNotificationSettings({ ...DEFAULT_NOTIFICATION_SETTINGS, ...(data.settings || {}) });
         }
       } catch (err) {
-        if (!cancelled) setError(err.message || 'No se pudieron cargar las preferencias');
+        if (!cancelled) setError(err.message || t('settings.notifications.loadError'));
       } finally {
         if (!cancelled) setNotificationSettingsLoading(false);
       }
@@ -97,7 +99,7 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
 
     loadSettings();
     return () => { cancelled = true; };
-  }, [show, view]);
+  }, [show, view, t]);
 
   const needsPassword = user?.hasPassword === true;
 
@@ -136,9 +138,9 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
     try {
       const data = await notificationAPI.updateSettings(notificationSettings);
       setNotificationSettings({ ...DEFAULT_NOTIFICATION_SETTINGS, ...(data.settings || {}) });
-      setSuccess('Preferencias de notificaciones guardadas');
+      setSuccess(t('settings.notifications.saved'));
     } catch (err) {
-      setError(err.message || 'No se pudieron guardar las preferencias');
+      setError(err.message || t('settings.notifications.saveError'));
     } finally {
       setLoading(false);
     }
@@ -152,7 +154,7 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
       await authAPI.deleteAccount(password);
       onAccountDeleted();
     } catch (err) {
-      setError(err.message || 'Error al conectar con el servidor');
+      setError(err.message || t('settings.delete.connectionError'));
     } finally {
       setLoading(false);
     }
@@ -162,13 +164,13 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
     <div className="settings-head">
       <div className="settings-title-block">
         {onBack && (
-          <button type="button" className="icon-btn" onClick={onBack} aria-label="Volver">
+          <button type="button" className="icon-btn" onClick={onBack} aria-label={t('common.back')}>
             <ArrowLeft size={19} />
           </button>
         )}
         <h2 className={`settings-title ${danger ? 'is-danger' : ''}`}>{title}</h2>
       </div>
-      <button type="button" className="icon-btn" onClick={handleClose} aria-label="Cerrar configuración">
+      <button type="button" className="icon-btn" onClick={handleClose} aria-label={t('settings.closeLabel')}>
         <X size={20} />
       </button>
     </div>
@@ -181,13 +183,13 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
         ref={containerRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Configuración"
+        aria-label={t('settings.title')}
         onClick={(event) => event.stopPropagation()}
       >
         {view === 'menu' && (
           <>
-            {renderHeader('Configuración')}
-            <p className="settings-subtitle">Notificaciones, apariencia, planes y cuenta.</p>
+            {renderHeader(t('settings.title'))}
+            <p className="settings-subtitle">{t('settings.subtitle')}</p>
 
             <div className="settings-list">
               <button
@@ -197,8 +199,8 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
               >
                 <span className="settings-row-icon"><Bell size={18} /></span>
                 <span className="settings-row-body">
-                  <strong>Notificaciones</strong>
-                  <small>Calendario, amigos, clubes, mensajes y push</small>
+                  <strong>{t('settings.notifications.title')}</strong>
+                  <small>{t('settings.notifications.summary')}</small>
                 </span>
                 <ChevronRight size={17} aria-hidden="true" />
               </button>
@@ -212,8 +214,21 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
                   {theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}
                 </span>
                 <span className="settings-row-body">
-                  <strong>Apariencia</strong>
-                  <small>Tema {theme === 'dark' ? 'oscuro' : 'claro'}</small>
+                  <strong>{t('settings.appearance.title')}</strong>
+                  <small>{t('settings.appearance.summary', { theme: theme === 'dark' ? t('settings.appearance.dark') : t('settings.appearance.light') })}</small>
+                </span>
+                <ChevronRight size={17} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                className="settings-row"
+                onClick={() => { setView('language'); setError(''); setSuccess(''); }}
+              >
+                <span className="settings-row-icon"><Languages size={18} /></span>
+                <span className="settings-row-body">
+                  <strong>{t('language.title')}</strong>
+                  <small>{t('language.subtitle')}</small>
                 </span>
                 <ChevronRight size={17} aria-hidden="true" />
               </button>
@@ -225,8 +240,8 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
               >
                 <span className="settings-row-icon"><Crown size={18} /></span>
                 <span className="settings-row-body">
-                  <strong>Planes</strong>
-                  <small>Gratis, Premium y beneficios</small>
+                  <strong>{t('settings.plans.title')}</strong>
+                  <small>{t('settings.plans.summary')}</small>
                 </span>
                 <ChevronRight size={17} aria-hidden="true" />
               </button>
@@ -238,8 +253,8 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
               >
                 <span className="settings-row-icon"><Trash2 size={18} /></span>
                 <span className="settings-row-body">
-                  <strong>Eliminar cuenta</strong>
-                  <small>Esta acción no se puede deshacer</small>
+                  <strong>{t('settings.delete.title')}</strong>
+                  <small>{t('settings.delete.summary')}</small>
                 </span>
                 <ChevronRight size={17} aria-hidden="true" />
               </button>
@@ -249,18 +264,18 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
 
         {view === 'notifications' && (
           <>
-            {renderHeader('Notificaciones', goToMenu)}
+            {renderHeader(t('settings.notifications.title'), goToMenu)}
             {error && <div role="alert" className="form-error settings-alert">{error}</div>}
             {success && <div role="status" className="form-success settings-alert">{success}</div>}
 
             {notificationSettingsLoading ? (
               <div className="settings-loading">
-                <Loader2 size={18} className="spin" /> Cargando preferencias...
+                <Loader2 size={18} className="spin" /> {t('settings.notifications.loadingPreferences')}
               </div>
             ) : (
               <form onSubmit={handleSaveNotifications}>
                 <div className="notif-settings-list">
-                  {NOTIFICATION_OPTIONS.map(({ key, Icon, title, description }) => (
+                  {NOTIFICATION_OPTIONS.map(({ key, Icon, titleKey, descKey }) => (
                     <label key={key} className="notif-setting-row">
                       <input
                         type="checkbox"
@@ -271,8 +286,8 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
                         }))}
                       />
                       <span>
-                        <span className="notif-setting-title"><Icon size={15} /> {title}</span>
-                        <span className="notif-setting-desc">{description}</span>
+                        <span className="notif-setting-title"><Icon size={15} /> {t(titleKey)}</span>
+                        <span className="notif-setting-desc">{t(descKey)}</span>
                       </span>
                     </label>
                   ))}
@@ -283,12 +298,12 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
                 </div>
 
                 <p className="notif-settings-note">
-                  Para recibir avisos con la app cerrada, activá las notificaciones push.
+                  {t('settings.notifications.pushNote')}
                 </p>
 
                 <button type="submit" disabled={loading} className="btn btn-primary settings-submit">
                   {loading ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-                  {loading ? 'Guardando...' : 'Guardar preferencias'}
+                  {loading ? t('common.saving') : t('settings.notifications.save')}
                 </button>
               </form>
             )}
@@ -297,10 +312,10 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
 
         {view === 'appearance' && (
           <>
-            {renderHeader('Apariencia', goToMenu)}
-            <p className="settings-subtitle">Elegí cómo se ve la app en este dispositivo.</p>
+            {renderHeader(t('settings.appearance.title'), goToMenu)}
+            <p className="settings-subtitle">{t('settings.appearance.subtitle')}</p>
 
-            <div className="settings-theme-options" role="group" aria-label="Tema">
+            <div className="settings-theme-options" role="group" aria-label={t('settings.appearance.groupLabel')}>
               <button
                 type="button"
                 className={`settings-theme-option ${theme === 'light' ? 'is-active' : ''}`}
@@ -309,8 +324,8 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
               >
                 <Sun size={20} />
                 <span>
-                  <strong>Claro</strong>
-                  <small>Fondo claro y cálido</small>
+                  <strong>{t('settings.appearance.optionLight')}</strong>
+                  <small>{t('settings.appearance.optionLightDesc')}</small>
                 </span>
               </button>
               <button
@@ -321,10 +336,35 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
               >
                 <Moon size={20} />
                 <span>
-                  <strong>Oscuro</strong>
-                  <small>Ideal para la noche</small>
+                  <strong>{t('settings.appearance.optionDark')}</strong>
+                  <small>{t('settings.appearance.optionDarkDesc')}</small>
                 </span>
               </button>
+            </div>
+          </>
+        )}
+
+        {view === 'language' && (
+          <>
+            {renderHeader(t('language.title'), goToMenu)}
+            <p className="settings-subtitle">{t('language.subtitle')}</p>
+
+            <div className="settings-theme-options" role="group" aria-label={t('language.label')}>
+              {SUPPORTED_LANGUAGES.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  className={`settings-theme-option ${language === code ? 'is-active' : ''}`}
+                  onClick={() => setLanguage(code)}
+                  aria-pressed={language === code}
+                >
+                  <Languages size={20} />
+                  <span>
+                    <strong>{t(`language.${code}`)}</strong>
+                    <small>{t('language.description')}</small>
+                  </span>
+                </button>
+              ))}
             </div>
           </>
         )}
@@ -335,10 +375,10 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
 
         {view === 'delete' && (
           <>
-            {renderHeader('Eliminar cuenta', goToMenu, true)}
+            {renderHeader(t('settings.delete.title'), goToMenu, true)}
             <div className="settings-warning">
-              <strong>Atención:</strong> esta acción eliminará permanentemente tu cuenta
-              {needsPassword ? '' : ' de Firebase'} y todos tus animes. No se puede deshacer.
+              <strong>{t('settings.delete.attention')}</strong>{' '}
+              {t('settings.delete.warning', { firebase: needsPassword ? '' : t('settings.delete.warningFirebase') })}
             </div>
 
             {error && <div role="alert" className="form-error settings-alert">{error}</div>}
@@ -346,7 +386,7 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
             <form onSubmit={handleDeleteAccount}>
               {needsPassword && (
                 <div className="profile-field">
-                  <label htmlFor="settings-delete-password">Ingresá tu contraseña para confirmar</label>
+                  <label htmlFor="settings-delete-password">{t('settings.delete.passwordPrompt')}</label>
                   <div className="settings-password-wrap">
                     <input
                       id="settings-delete-password"
@@ -361,7 +401,7 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
                       type="button"
                       className="icon-btn settings-password-toggle"
                       onClick={() => setShowPassword((current) => !current)}
-                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      aria-label={showPassword ? t('common.hidePassword') : t('common.showPassword')}
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
@@ -371,13 +411,13 @@ const SettingsPage = ({ show, user, onClose, onAccountDeleted }) => {
 
               {!needsPassword && (
                 <p className="settings-delete-note">
-                  Tu sesión ya está verificada. Al confirmar, se borrarán también tus datos de Firebase.
+                  {t('settings.delete.verifiedNote')}
                 </p>
               )}
 
               <button type="submit" disabled={loading} className="btn btn-danger settings-submit">
                 {loading ? <Loader2 size={16} className="spin" /> : <Trash2 size={16} />}
-                {loading ? 'Eliminando...' : 'Sí, eliminar mi cuenta'}
+                {loading ? t('common.deleting') : t('settings.delete.submit')}
               </button>
             </form>
           </>

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
 const SeasonModal = ({ show, onClose, animes, onSelect }) => {
+  const { t } = useI18n();
   const [error, setError] = useState('');
   const [selecting, setSelecting] = useState(false);
   const titleId = 'season-modal-title';
@@ -16,9 +18,9 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
     setSelecting(true);
     try {
       const ok = await onSelect(id);
-      if (ok === false) setError('No se pudo seleccionar el anime');
+      if (ok === false) setError(t('season.selectError'));
     } catch (err) {
-      setError(err.message || 'No se pudo seleccionar el anime');
+      setError(err.message || t('season.selectError'));
     } finally {
       setSelecting(false);
     }
@@ -103,7 +105,7 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <h2 id={titleId} style={styles.title}>Seleccionar Anime Completado</h2>
+        <h2 id={titleId} style={styles.title}>{t('season.title')}</h2>
 
         {error && (
           <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '0.75rem' }}>
@@ -113,7 +115,7 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
 
         {completedAnimes.length === 0 ? (
           <p style={styles.emptyMessage}>
-            No tienes animes completados aún
+            {t('season.empty')}
           </p>
         ) : (
           <div style={styles.animeList}>
@@ -141,11 +143,11 @@ const SeasonModal = ({ show, onClose, animes, onSelect }) => {
         <button
           onClick={onClose}
           style={styles.closeButton}
-          aria-label="Cancelar"
+          aria-label={t('common.cancel')}
           onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
           onMouseOut={(e) => e.target.style.background = 'var(--surface-2)'}
         >
-          Cancelar
+          {t('common.cancel')}
         </button>
       </div>
     </div>

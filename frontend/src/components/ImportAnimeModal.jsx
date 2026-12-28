@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { Upload, X, FileJson } from 'lucide-react';
 import { parseList } from '../utils/importParser';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
 const ImportAnimeModal = ({ show, onClose, onImport }) => {
+  const { t } = useI18n();
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
@@ -39,7 +41,7 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
       setError('');
       setResult(null);
     } catch {
-      setError('No se pudo leer el archivo');
+      setError(t('import.readError'));
     }
   };
 
@@ -54,7 +56,7 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
       setResult(summary);
       setReplaceExisting(false);
     } catch (err) {
-      setError(err.message || 'No se pudo importar la lista');
+      setError(err.message || t('import.importError'));
     } finally {
       setImporting(false);
     }
@@ -139,31 +141,30 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
         onClick={(event) => event.stopPropagation()}
       >
         <div style={styles.header}>
-          <h2 id="import-anime-title" style={styles.title}>Importar animes</h2>
-          <button onClick={handleClose} style={styles.closeButton} aria-label="Cerrar"><X size={20} /></button>
+          <h2 id="import-anime-title" style={styles.title}>{t('import.title')}</h2>
+          <button onClick={handleClose} style={styles.closeButton} aria-label={t('common.close')}><X size={20} /></button>
         </div>
 
         <div style={styles.fileRow}>
           <label style={styles.fileLabel}>
-            <FileJson size={16} /> Elegir archivo JSON, TSV o TXT
+            <FileJson size={16} /> {t('import.chooseFile')}
             <input type="file" accept=".json,.tsv,.txt,application/json,text/tab-separated-values,text/plain" onChange={handleFile} style={{ display: 'none' }} />
           </label>
           {fileName && <span style={styles.fileName}>{fileName}</span>}
         </div>
 
-        <label htmlFor="import-anime-text" style={styles.label}>O pegá la lista acá</label>
+        <label htmlFor="import-anime-text" style={styles.label}>{t('import.pasteLabel')}</label>
         <textarea
           id="import-anime-text"
           value={text}
           onChange={(event) => { setText(event.target.value); setError(''); setResult(null); }}
           style={styles.textarea}
-          placeholder={'Podés pegar el JSON completo o líneas separadas por tabs:\n134\tmob psycho\tShonen\tAbandonado\t\t17'}
+          placeholder={t('import.placeholder')}
           spellCheck={false}
         />
 
         <p style={styles.hint}>
-          Acepta el JSON de <code>imports/animes.json</code> o la lista original separada por tabs.
-          Los animes que ya existen en tu cuenta se omiten automáticamente.
+          {t('import.hint')}
         </p>
 
         <label style={styles.replaceRow}>
@@ -174,8 +175,7 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
             style={{ marginTop: '0.2rem' }}
           />
           <span>
-            <strong>Reemplazar mi lista actual.</strong> Borra todos mis animes y horarios
-            antes de importar. Usalo si querés empezar de cero; no se puede deshacer.
+            <strong>{t('import.replaceTitle')}</strong> {t('import.replaceText')}
           </span>
         </label>
 
@@ -183,10 +183,16 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
         {result && (
           <>
             <div role="status" style={styles.success}>
-              Importados: {result.imported} · Portadas actualizadas: {result.updated || 0}
-              {result.coversUpdated ? ` · Portadas corregidas: ${result.coversUpdated}` : ''}
-              {result.deleted ? ` · Eliminados: ${result.deleted}` : ''} · Ya existían: {result.skipped} · Fallidos: {result.failed}
-              {result.coversRemaining ? ` · Sin portada: ${result.coversRemaining}` : ''}
+              {t('import.summaryImported', { count: result.imported })}
+              {' · '}
+              {t('import.summaryCoversUpdated', { count: result.updated || 0 })}
+              {result.coversUpdated ? ` · ${t('import.summaryCoversFixed', { count: result.coversUpdated })}` : ''}
+              {result.deleted ? ` · ${t('import.summaryDeleted', { count: result.deleted })}` : ''}
+              {' · '}
+              {t('import.summarySkipped', { count: result.skipped })}
+              {' · '}
+              {t('import.summaryFailed', { count: result.failed })}
+              {result.coversRemaining ? ` · ${t('import.summaryNoCover', { count: result.coversRemaining })}` : ''}
             </div>
             {Array.isArray(result.errors) && result.errors.length > 0 && (
               <div style={styles.error}>
@@ -196,7 +202,7 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
                   </div>
                 ))}
                 {result.errors.length > 5 && (
-                  <div>... y {result.errors.length - 5} error(es) más</div>
+                  <div>{t('import.moreErrors', { count: result.errors.length - 5 })}</div>
                 )}
               </div>
             )}
@@ -204,10 +210,10 @@ const ImportAnimeModal = ({ show, onClose, onImport }) => {
         )}
 
         <div style={styles.actions}>
-          <button onClick={handleClose} style={styles.secondary}>Cerrar</button>
+          <button onClick={handleClose} style={styles.secondary}>{t('common.close')}</button>
           <button onClick={handleImport} disabled={importing || !text.trim()} style={styles.primary}>
             <Upload size={16} style={{ verticalAlign: 'middle', marginRight: '0.4rem' }} />
-            {importing ? 'Importando...' : 'Importar lista'}
+            {importing ? t('import.importing') : t('import.submit')}
           </button>
         </div>
       </div>

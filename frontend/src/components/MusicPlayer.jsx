@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Music2, ChevronDown, ChevronUp, X, GripVertical } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 const PLAYLIST_ID = 'PLJHTiHdYy2pemxy_JEZaILyS83E9FPOJo';
 
@@ -13,6 +14,7 @@ function clampPosition(x, y, isMinimized) {
 }
 
 const MusicPlayer = () => {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [pos, setPos] = useState({ x: null, y: null });
@@ -121,7 +123,7 @@ const MusicPlayer = () => {
           onMouseOut={e => e.currentTarget.style.boxShadow = '0 4px 24px rgba(var(--primary-rgb),0.3)'}
         >
           <Music2 size={16} style={{ animation: 'music-pulse 2s ease-in-out infinite' }} />
-          <span>Música</span>
+          <span>{t('music.open')}</span>
           <style>{`
             @keyframes music-pulse {
               0%, 100% { transform: scale(1); opacity: 1; }
@@ -169,21 +171,21 @@ const MusicPlayer = () => {
               flex: 1, color: 'var(--primary)', fontSize: '0.8rem', fontWeight: '600',
               letterSpacing: '0.05em', textTransform: 'uppercase'
             }}>
-              Mi Playlist
+              {t('music.playlist')}
             </span>
             <button
               onClick={() => setMinimized(m => !m)}
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', padding: '0.15rem', display: 'flex' }}
-              title={minimized ? 'Expandir' : 'Minimizar'}
-              aria-label={minimized ? 'Expandir reproductor' : 'Minimizar reproductor'}
+              title={minimized ? t('music.expand') : t('music.minimize')}
+              aria-label={minimized ? t('music.expandLabel') : t('music.minimizeLabel')}
             >
               {minimized ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
             <button
               onClick={() => setOpen(false)}
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', padding: '0.15rem', display: 'flex' }}
-              title="Cerrar"
-              aria-label="Cerrar reproductor"
+              title={t('common.close')}
+              aria-label={t('music.closeLabel')}
             >
               <X size={16} />
             </button>
@@ -197,7 +199,7 @@ const MusicPlayer = () => {
           }}>
             <iframe
               src={embedUrl}
-              title="Playlist"
+              title={t('music.frameTitle')}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
               style={{

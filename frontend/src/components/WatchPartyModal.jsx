@@ -3,18 +3,13 @@ import { X, Loader2, Minus, Plus, Send, Clapperboard, User } from 'lucide-react'
 import { socialAPI, animeAPI } from '../services/api';
 import AnimeCover from './AnimeCover';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
 const POLL_MS = 4000;
 const POSITION_STEP = 5;
 
-function formatTime(value) {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
-
 const WatchPartyModal = ({ friend, partyId, onClose }) => {
+  const { t, formatTime } = useI18n();
   const friendId = friend ? (friend.user_id || friend.id) : null;
   const [party, setParty] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -45,10 +40,10 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
     setBusy(true);
     socialAPI.getWatchParty(partyId)
       .then((data) => { if (!cancelled) setParty(data); })
-      .catch((err) => { if (!cancelled) setError(err.message || 'No se encontró la sesión'); })
+      .catch((err) => { if (!cancelled) setError(err.message || t('watchParty.notFound')); })
       .finally(() => { if (!cancelled) setBusy(false); });
     return () => { cancelled = true; };
-  }, [partyId, party]);
+  }, [partyId, party, t]);
 
   const poll = useCallback(async () => {
     if (!party) return;
@@ -60,9 +55,9 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
       setParty(partyData);
       setMessages(messagesData.messages || []);
     } catch (err) {
-      setError(err.message || 'No se pudo actualizar la sesión');
+      setError(err.message || t('watchParty.updateError'));
     }
-  }, [party]);
+  }, [party, t]);
 
   useEffect(() => {
     if (!party) return undefined;
@@ -82,7 +77,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
       const created = await socialAPI.createWatchParty(friendId, animeId);
       setParty(created);
     } catch (err) {
-      setError(err.message || 'No se pudo iniciar la sesión');
+      setError(err.message || t('watchParty.startError'));
     } finally {
       setBusy(false);
     }
@@ -96,7 +91,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
       const updated = await socialAPI.updateWatchParty(party.id, changes);
       setParty(updated);
     } catch (err) {
-      setError(err.message || 'No se pudo actualizar la sesión');
+      setError(err.message || t('watchParty.updateError'));
     } finally {
       setBusy(false);
     }
@@ -107,7 +102,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
       onClose();
       return;
     }
-    if (!window.confirm('¿Finalizar la sesión para los dos?')) return;
+    if (!window.confirm(t('watchParty.confirmEnd'))) return;
     try {
       await socialAPI.leaveWatchParty(party.id);
     } catch (err) {
@@ -137,7 +132,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
       )));
     } catch (err) {
       setMessages((previous) => previous.filter((message) => message.id !== optimistic.id));
-      setError(err.message || 'No se pudo enviar el mensaje');
+      setError(err.message || t('chat.sendError'));
       setText(content);
     }
   };
@@ -149,12 +144,12 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
         ref={containerRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Ver en conjunto"
+        aria-label={t('watchParty.title')}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="social-head">
-          <span className="social-head-title"><Clapperboard size={18} /> Ver en conjunto</span>
-          <button type="button" className="anime-details-close" onClick={handleEnd} aria-label="Cerrar">
+          <span className="social-head-title"><Clapperboard size={18} /> {t('watchParty.title')}</span>
+          <button type="button" className="anime-details-close" onClick={handleEnd} aria-label={t('common.close')}>
             <X size={18} />
           </button>
         </div>
@@ -164,16 +159,16 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
 
           {!party ? (
             busy ? (
-              <div className="anime-details-loading"><Loader2 size={18} className="spin" /> Iniciando...</div>
+              <div className="anime-details-loading"><Loader2 size={18} className="spin" /> {t('watchParty.starting')}</div>
             ) : (
               <>
                 <p className="watch-party-hint">
-                  Elegí un anime de tu lista para ver con <strong>{friend?.username}</strong>.
+                  {t('watchParty.chooseAnime', { username: friend?.username })}
                 </p>
                 {animesLoading ? (
-                  <div className="anime-details-loading"><Loader2 size={18} className="spin" /> Cargando animes...</div>
+                  <div className="anime-details-loading"><Loader2 size={18} className="spin" /> {t('watchParty.loadingAnimes')}</div>
                 ) : animes.length === 0 ? (
-                  <p className="anime-details-empty">Todavía no tenés animes en tu lista.</p>
+                  <p className="anime-details-empty">{t('watchParty.noAnimes')}</p>
                 ) : (
                   <ul className="watch-party-animes">
                     {animes.map((anime) => (
@@ -216,23 +211,23 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
                   </div>
 
                   {party.status === 'ended' ? (
-                    <div className="watch-party-ended">La sesión terminó.</div>
+                    <div className="watch-party-ended">{t('watchParty.ended')}</div>
                   ) : (
                     <div className="watch-party-controls">
                       <div className="watch-party-control">
-                        <span>Episodio</span>
+                        <span>{t('watchParty.episode')}</span>
                         <div className="watch-party-stepper">
-                          <button type="button" onClick={() => handleStep({ episode: Math.max(1, party.episode - 1) })} disabled={busy || party.episode <= 1} aria-label="Episodio anterior"><Minus size={14} /></button>
+                          <button type="button" onClick={() => handleStep({ episode: Math.max(1, party.episode - 1) })} disabled={busy || party.episode <= 1} aria-label={t('watchParty.prevEpisode')}><Minus size={14} /></button>
                           <strong>{party.episode}</strong>
-                          <button type="button" onClick={() => handleStep({ episode: party.episode + 1 })} disabled={busy} aria-label="Episodio siguiente"><Plus size={14} /></button>
+                          <button type="button" onClick={() => handleStep({ episode: party.episode + 1 })} disabled={busy} aria-label={t('watchParty.nextEpisode')}><Plus size={14} /></button>
                         </div>
                       </div>
                       <div className="watch-party-control">
-                        <span>Minuto</span>
+                        <span>{t('watchParty.minute')}</span>
                         <div className="watch-party-stepper">
-                          <button type="button" onClick={() => handleStep({ position: Math.max(0, party.position - POSITION_STEP) })} disabled={busy || party.position <= 0} aria-label="Retroceder"><Minus size={14} /></button>
+                          <button type="button" onClick={() => handleStep({ position: Math.max(0, party.position - POSITION_STEP) })} disabled={busy || party.position <= 0} aria-label={t('watchParty.back')}><Minus size={14} /></button>
                           <strong>{party.position}′</strong>
-                          <button type="button" onClick={() => handleStep({ position: party.position + POSITION_STEP })} disabled={busy} aria-label="Avanzar"><Plus size={14} /></button>
+                          <button type="button" onClick={() => handleStep({ position: party.position + POSITION_STEP })} disabled={busy} aria-label={t('watchParty.forward')}><Plus size={14} /></button>
                         </div>
                       </div>
                     </div>
@@ -242,7 +237,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
 
               <div className="direct-chat-messages watch-party-chat" ref={listRef}>
                 {messages.length === 0 ? (
-                  <p className="anime-details-empty">Comentá algo mientras miran.</p>
+                  <p className="anime-details-empty">{t('watchParty.comment')}</p>
                 ) : (
                   messages.map((message) => (
                     <div key={message.id} className={`direct-chat-bubble ${message.mine ? 'is-mine' : ''}`}>
@@ -261,18 +256,18 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
                     value={text}
                     onChange={(event) => setText(event.target.value)}
                     className="anime-details-input"
-                    placeholder="Escribí un mensaje..."
-                    aria-label="Mensaje de la sesión"
+                    placeholder={t('watchParty.messagePlaceholder')}
+                    aria-label={t('watchParty.messageAria')}
                     maxLength={500}
                   />
-                  <button type="submit" className="btn-details-primary" disabled={!text.trim()} aria-label="Enviar mensaje">
+                  <button type="submit" className="btn-details-primary" disabled={!text.trim()} aria-label={t('chat.sendLabel')}>
                     <Send size={15} />
                   </button>
                 </form>
               )}
 
               <button type="button" className="btn-details-secondary watch-party-end" onClick={handleEnd}>
-                Finalizar sesión
+                {t('watchParty.endSession')}
               </button>
             </>
           )}

@@ -33,7 +33,7 @@ function parseId(value) {
   return toInteger(value);
 }
 
-async function notifyClubMembers({ clubId, actorId, actorName, type, title, body, link }) {
+async function notifyClubMembers({ clubId, actorId, actorName, type, titleKey, bodyKey, params, link }) {
   try {
     const [members] = await db.query(
       'SELECT user_id FROM club_members WHERE club_id = ? AND user_id <> ?',
@@ -44,8 +44,9 @@ async function notifyClubMembers({ clubId, actorId, actorName, type, title, body
         userId: member.user_id,
         actorId,
         type,
-        title,
-        body,
+        titleKey,
+        bodyKey,
+        params,
         link,
         clubId
       }, type);
@@ -295,8 +296,9 @@ exports.sendFriendRequest = async (req, res) => {
         userId: row.requester_id,
         actorId: userId,
         type: 'friend_accepted',
-        title: 'Solicitud de amistad aceptada',
-        body: `${actorUsername(req)} aceptó tu solicitud de amistad`,
+        titleKey: 'notifications.friendAccepted.title',
+        bodyKey: 'notifications.friendAccepted.body',
+        params: { actor: actorUsername(req) },
         link: SOCIAL_LINK
       }, 'aceptar solicitud inversa');
       return res.json({ status: 'accepted', message: `Ahora son amigos con ${target.username}` });
@@ -310,8 +312,9 @@ exports.sendFriendRequest = async (req, res) => {
       userId: target.id,
       actorId: userId,
       type: 'friend_request',
-      title: 'Nueva solicitud de amistad',
-      body: `${actorUsername(req)} te envió una solicitud de amistad`,
+      titleKey: 'notifications.friendRequest.title',
+      bodyKey: 'notifications.friendRequest.body',
+      params: { actor: actorUsername(req) },
       link: SOCIAL_LINK
     }, 'enviar solicitud');
     res.status(201).json({ status: 'pending', message: 'Solicitud enviada' });
@@ -353,8 +356,9 @@ exports.respondFriendRequest = async (req, res) => {
         userId: rows[0].requester_id,
         actorId: userId,
         type: 'friend_accepted',
-        title: 'Solicitud de amistad aceptada',
-        body: `${actorUsername(req)} aceptó tu solicitud de amistad`,
+        titleKey: 'notifications.friendAccepted.title',
+        bodyKey: 'notifications.friendAccepted.body',
+        params: { actor: actorUsername(req) },
         link: SOCIAL_LINK
       }, 'aceptar solicitud');
       return res.json({ status: 'accepted' });
@@ -829,8 +833,9 @@ exports.inviteToClub = async (req, res) => {
       userId: target.id,
       actorId: userId,
       type: 'club_invite',
-      title: `Invitación al club ${access.club_name}`,
-      body: `${actorUsername(req)} te invitó a unirte a "${access.club_name}"`,
+      titleKey: 'notifications.clubInvite.title',
+      bodyKey: 'notifications.clubInvite.body',
+      params: { actor: actorUsername(req), club: access.club_name },
       link: `?view=clubs&club=${clubId}`,
       clubId
     }, 'invitar a club');
@@ -1077,8 +1082,9 @@ exports.createClubPost = async (req, res) => {
       actorId: req.user.id,
       actorName: actorUsername(req),
       type: 'club_post',
-      title: `Nueva publicación en ${clubName}`,
-      body: `${actorUsername(req)} publicó: ${(rawContent || 'Imagen').slice(0, 180)}`,
+      titleKey: 'notifications.clubPost.title',
+      bodyKey: 'notifications.clubPost.body',
+      params: { actor: actorUsername(req), club: clubName, preview: (rawContent || 'Imagen').slice(0, 180) },
       link: `?view=clubs&club=${clubId}`
     });
     res.status(201).json(mapClubContent(created, req.user.id, access));
@@ -1201,8 +1207,9 @@ exports.createClubMessage = async (req, res) => {
       actorId: req.user.id,
       actorName: actorUsername(req),
       type: 'club_chat',
-      title: `Nuevo mensaje en ${clubName}`,
-      body: `${actorUsername(req)} escribió: ${validation.content.slice(0, 180)}`,
+      titleKey: 'notifications.clubMessage.title',
+      bodyKey: 'notifications.clubMessage.body',
+      params: { actor: actorUsername(req), club: clubName, preview: validation.content.slice(0, 180) },
       link: `?view=clubs&club=${clubId}`
     });
     res.status(201).json(mapClubContent(created, req.user.id, access));
@@ -1401,7 +1408,8 @@ exports.createDirectMessage = async (req, res) => {
       userId: friendId,
       actorId: userId,
       type: 'direct_message',
-      title: `Mensaje de ${actorUsername(req)}`,
+      titleKey: 'notifications.directMessage.title',
+      params: { actor: actorUsername(req) },
       body: validation.content.slice(0, 180),
       link: `?social=friends&chat=${userId}`,
       group: true
@@ -1524,8 +1532,9 @@ exports.createWatchParty = async (req, res) => {
         userId: friendId,
         actorId: userId,
         type: 'watch_party_invite',
-        title: `${actorUsername(req)} te invitó a ver "${animeRows[0].nombre}"`,
-        body: 'Entrá a la sesión y miren juntos, con chat incluido.',
+        titleKey: 'notifications.watchPartyInvite.title',
+        bodyKey: 'notifications.watchPartyInvite.body',
+        params: { actor: actorUsername(req), anime: animeRows[0].nombre },
         link: `?social=watch-party&party=${partyId}`
       }, 'invitar a watch party');
     }
@@ -1707,8 +1716,9 @@ exports.createWatchPartyMessage = async (req, res) => {
       userId: otherId,
       actorId: userId,
       type: 'watch_party_message',
-      title: `Mensaje en la sesión de "${row.anime_nombre}"`,
-      body: `${actorUsername(req)}: ${validation.content.slice(0, 180)}`,
+      titleKey: 'notifications.watchPartyMessage.title',
+      bodyKey: 'notifications.watchPartyMessage.body',
+      params: { actor: actorUsername(req), anime: row.anime_nombre, preview: validation.content.slice(0, 180) },
       link: `?social=watch-party&party=${partyId}`
     }, 'mensaje de watch party');
 

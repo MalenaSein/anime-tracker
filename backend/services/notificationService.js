@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { sendPushToUser } = require('./pushNotificationService');
 const { getAppBaseUrl } = require('../utils/notificationLinks');
+const { t, normalizeLanguage } = require('../i18n');
 const logger = require('../utils/logger');
 
 const NOTIFICATION_SETTINGS_DEFAULTS = {
@@ -118,6 +119,33 @@ function resolveNotificationUrl(link) {
   return `${base}${String(link).replace(/^\/+/, '')}`;
 }
 
+// Idioma del destinatario, con caché en memoria para no golpear la DB en cada
+// notificación. Best-effort: si falla, cae al idioma por defecto.
+const languageCache = new Map();
+const LANGUAGE_CACHE_TTL_MS = 5 * 60 * 1000;
+
+async function getUserLanguage(userId) {
+  const cached = languageCache.get(userId);
+  if (cached && Date.now() - cached.at < LANGUAGE_CACHE_TTL_MS) return cached.language;
+
+  try {
+    const [rows] = await db.query(
+      'SELECT language FROM user_profiles WHERE user_id = ? LIMIT 1',
+      [userId]
+    );
+    const language = normalizeLanguage(rows[0]?.language);
+    languageCache.set(userId, { language, at: Date.now() });
+    return language;
+  } catch (error) {
+    logger.warn('⚠️ No se pudo obtener el idioma del usuario:', error.message);
+    return normalizeLanguage(null);
+  }
+}
+
+function clearLanguageCache(userId) {
+  languageCache.delete(userId);
+}
+
 // notifications.title es VARCHAR(150) y body VARCHAR(500). Un título con el
 // nombre de un anime (hasta 255) o un cuerpo largo hacían fallar el INSERT en
 // modo estricto y la notificación se perdía en silencio. Los recortamos.
@@ -223,9 +251,21 @@ async function notifyUser(input) {
     if (!enabled) return null;
   }
 
-  const notification = input.group
-    ? await upsertDirectMessageNotification(input)
-    : await createNotification(input);
+  // Traducimos el título/cuerpo al idioma del destinatario si el llamador pasó
+  // claves (titleKey/bodyKey) en vez de texto ya armado.
+  let resolved = input;
+  if (input.titleKey || input.bodyKey) {
+    const language = await getUserLanguage(input.userId);
+    resolved = {
+      ...input,
+      title: input.titleKey ? t(language, input.titleKey, input.params) : input.title,
+      body: input.bodyKey ? t(language, input.bodyKey, input.params) : input.body
+    };
+  }
+
+  const notification = resolved.group
+    ? await upsertDirectMessageNotification(resolved)
+    : await createNotification(resolved);
 
   // El push puede apuntar a un destino distinto del enlace in-app (p. ej. el
   // calendario enlaza la vista de calendario dentro de la app, pero el push
@@ -282,5 +322,7 @@ module.exports = {
   createNotification,
   upsertDirectMessageNotification,
   notifyUser,
+  getUserLanguage,
+  clearLanguageCache,
   resolveNotificationUrl
 };

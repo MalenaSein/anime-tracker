@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { MailCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import ThemeToggle from '../components/ThemeToggle';
+import { useI18n } from '../i18n';
 
 const ForgotPassword = ({ onBack }) => {
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -24,7 +26,7 @@ const ForgotPassword = ({ onBack }) => {
         setError(result.error);
       }
     } catch {
-      setError('Error al enviar el email. Intentá nuevamente.');
+      setError(t('auth.forgot.sendError'));
     } finally {
       setLoading(false);
     }
@@ -35,11 +37,11 @@ const ForgotPassword = ({ onBack }) => {
       <ThemeToggle className="auth-theme-toggle" />
       <div className="auth-card">
         <div className="auth-header">
-          <div className="auth-eyebrow">Anime Tracker</div>
-          <h1 className="auth-title">Recuperar acceso</h1>
+          <div className="auth-eyebrow">{t('app.name')}</div>
+          <h1 className="auth-title">{t('auth.forgot.title')}</h1>
           {!sent && (
             <p className="auth-subtitle">
-              Ingresá tu email y te enviamos un link para restablecer tu contraseña.
+              {t('auth.forgot.subtitle')}
             </p>
           )}
         </div>
@@ -49,7 +51,7 @@ const ForgotPassword = ({ onBack }) => {
             {error && <div className="form-error" role="alert">{error}</div>}
 
             <div className="field">
-              <label htmlFor="forgot-email" className="field-label">Email</label>
+              <label htmlFor="forgot-email" className="field-label">{t('common.email')}</label>
               <input
                 id="forgot-email"
                 type="email"
@@ -63,31 +65,31 @@ const ForgotPassword = ({ onBack }) => {
             </div>
 
             <button type="submit" disabled={loading} className="btn btn-primary auth-submit">
-              {loading ? 'Enviando...' : 'Enviar link de recuperación'}
+              {loading ? t('auth.forgot.submitting') : t('auth.forgot.submit')}
             </button>
 
             <button type="button" onClick={onBack} className="btn btn-ghost auth-back-btn">
-              ← Volver al login
+              {t('auth.forgot.backToLogin')}
             </button>
           </form>
         ) : (
           <>
             <div className="auth-success-box">
               <div className="auth-success-icon"><MailCheck size={32} /></div>
-              <p className="auth-success-title">¡Email enviado!</p>
+              <p className="auth-success-title">{t('auth.forgot.sentTitle')}</p>
               <p className="auth-success-text">
-                Revisá tu bandeja de entrada en <strong>{email}</strong> y seguí el link para crear una nueva contraseña.
+                {t('auth.forgot.sentText', { email })}
               </p>
             </div>
 
             <button type="button" onClick={onBack} className="btn btn-ghost auth-back-btn">
-              ← Volver al login
+              {t('auth.forgot.backToLogin')}
             </button>
 
             <p className="auth-hint">
-              ¿No llegó el email? Revisá la carpeta de spam o{' '}
+              {t('auth.forgot.spamHint')}{' '}
               <button onClick={() => setSent(false)} className="link-btn">
-                intentá nuevamente
+                {t('auth.forgot.retry')}
               </button>
             </p>
           </>

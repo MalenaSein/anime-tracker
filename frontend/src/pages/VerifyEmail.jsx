@@ -3,8 +3,10 @@ import { sendEmailVerification } from 'firebase/auth';
 import { MailCheck, RefreshCw, LogOut } from 'lucide-react';
 import { auth } from '../config/firebase';
 import ThemeToggle from '../components/ThemeToggle';
+import { useI18n } from '../i18n';
 
 const VerifyEmail = ({ user, onVerified, onLogout }) => {
+  const { t } = useI18n();
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -12,7 +14,7 @@ const VerifyEmail = ({ user, onVerified, onLogout }) => {
 
   const handleResend = async () => {
     if (!auth.currentUser) {
-      setError('No hay una sesión activa. Iniciá sesión nuevamente.');
+      setError(t('auth.verify.noSession'));
       return;
     }
 
@@ -22,13 +24,13 @@ const VerifyEmail = ({ user, onVerified, onLogout }) => {
 
     try {
       await sendEmailVerification(auth.currentUser);
-      setMessage('Te enviamos un nuevo email de verificación. Revisá también la carpeta de spam.');
+      setMessage(t('auth.verify.sent'));
     } catch (err) {
       const firebaseMessages = {
-        'auth/too-many-requests': 'Demasiados intentos. Esperá unos minutos antes de reenviar.',
-        'auth/network-request-failed': 'Error de conexión. Verificá tu internet.'
+        'auth/too-many-requests': t('auth.verify.tooMany'),
+        'auth/network-request-failed': t('auth.verify.network')
       };
-      setError(firebaseMessages[err.code] || err.message || 'No se pudo enviar el email de verificación');
+      setError(firebaseMessages[err.code] || err.message || t('auth.verify.sendError'));
     } finally {
       setSending(false);
     }
@@ -47,10 +49,10 @@ const VerifyEmail = ({ user, onVerified, onLogout }) => {
         await auth.currentUser.getIdToken(true);
         await onVerified();
       } else {
-        setError('Todavía no verificaste tu email. Abrí el link del correo y volvé a intentar.');
+        setError(t('auth.verify.notVerified'));
       }
     } catch (err) {
-      setError(err.message || 'No se pudo comprobar la verificación');
+      setError(err.message || t('auth.verify.checkError'));
     } finally {
       setChecking(false);
     }
@@ -61,13 +63,13 @@ const VerifyEmail = ({ user, onVerified, onLogout }) => {
       <ThemeToggle className="auth-theme-toggle" />
       <div className="auth-card">
         <div className="auth-header">
-          <div className="auth-eyebrow">Anime Tracker</div>
+          <div className="auth-eyebrow">{t('app.name')}</div>
           <h1 className="auth-title">
             <MailCheck size={24} style={{ verticalAlign: 'middle', marginRight: '0.4rem' }} />
-            Verificá tu email
+            {t('auth.verify.title')}
           </h1>
           <p className="auth-subtitle">
-            Te enviamos un link a <strong>{user?.email}</strong>. Confirmalo para activar tu cuenta.
+            {t('auth.verify.subtitle', { email: user?.email || '' })}
           </p>
         </div>
 
@@ -87,9 +89,7 @@ const VerifyEmail = ({ user, onVerified, onLogout }) => {
           )}
 
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: 1.62, marginBottom: '1rem' }}>
-            Si tenías una cuenta anterior en Anime Tracker con este mismo email,
-            verificarlo la vincula automáticamente. También podés entrar con Google
-            usando ese email. ¿No recibiste el correo? Revisá spam o reenvialo.
+            {t('auth.verify.info')}
           </p>
 
           <button
@@ -98,7 +98,7 @@ const VerifyEmail = ({ user, onVerified, onLogout }) => {
             disabled={checking || sending}
             className="btn btn-primary auth-submit"
           >
-            {checking ? 'Comprobando...' : 'Ya verifiqué mi email'}
+            {checking ? t('auth.verify.checking') : t('auth.verify.check')}
           </button>
 
           <button
@@ -109,7 +109,7 @@ const VerifyEmail = ({ user, onVerified, onLogout }) => {
             style={{ marginTop: '0.75rem' }}
           >
             <RefreshCw size={16} style={{ verticalAlign: 'middle', marginRight: '0.4rem' }} />
-            {sending ? 'Enviando...' : 'Reenviar email de verificación'}
+            {sending ? t('auth.verify.resending') : t('auth.verify.resend')}
           </button>
 
           <button
@@ -120,7 +120,7 @@ const VerifyEmail = ({ user, onVerified, onLogout }) => {
             style={{ marginTop: '0.75rem' }}
           >
             <LogOut size={16} style={{ verticalAlign: 'middle', marginRight: '0.4rem' }} />
-            Cerrar sesión
+            {t('auth.verify.logout')}
           </button>
         </div>
       </div>

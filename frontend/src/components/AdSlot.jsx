@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { adsAPI } from '../services/api';
+import { useI18n } from '../i18n';
 
 const AdSlot = ({ slot = 'default', entitlements }) => {
+  const { t } = useI18n();
   const [ad, setAd] = useState(null);
   const [needsConsent, setNeedsConsent] = useState(false);
   const [dismissedConsent, setDismissedConsent] = useState(false);
@@ -53,18 +55,18 @@ const AdSlot = ({ slot = 'default', entitlements }) => {
 
   if (needsConsent && !dismissedConsent) {
     return (
-      <aside className="ad-slot" data-slot={slot} aria-label="Publicidad">
-        <span className="ad-slot-label">Publicidad</span>
+      <aside className="ad-slot" data-slot={slot} aria-label={t('ads.label')}>
+        <span className="ad-slot-label">{t('ads.label')}</span>
         <div className="ad-slot-content" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'center' }}>
           <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-subtle)', textAlign: 'center' }}>
-            Podemos mostrar publicidad para mantener la app gratis. ¿Querés permitirla?
+            {t('ads.consentText')}
           </p>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             <button type="button" onClick={handleAccept} disabled={saving}>
-              {saving ? 'Guardando...' : 'Permitir'}
+              {saving ? t('common.saving') : t('ads.allow')}
             </button>
             <button type="button" onClick={() => setDismissedConsent(true)} disabled={saving}>
-              Ahora no
+              {t('ads.notNow')}
             </button>
           </div>
         </div>
@@ -75,8 +77,8 @@ const AdSlot = ({ slot = 'default', entitlements }) => {
   if (!ad) return null;
 
   return (
-    <aside className="ad-slot" data-slot={slot} aria-label="Publicidad">
-      <span className="ad-slot-label">Publicidad</span>
+    <aside className="ad-slot" data-slot={slot} aria-label={t('ads.label')}>
+      <span className="ad-slot-label">{t('ads.label')}</span>
       <a
         className="ad-slot-content"
         href={ad.click_url}

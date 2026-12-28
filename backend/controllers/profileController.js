@@ -2,6 +2,8 @@ const db = require('../config/database');
 const { toInteger, isNonEmptyString, isValidHttpsUrl } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
 const { getProgress, ensureUserStats, evaluateStatAchievements } = require('../services/xpService');
+const { clearLanguageCache } = require('../services/notificationService');
+const { t, resolveLanguage, SUPPORTED_LANGUAGES } = require('../i18n');
 const {
   parseImageDataUrl,
   saveAvatar,
@@ -328,6 +330,32 @@ exports.deleteBanner = async (req, res) => {
     return await removeProfileImage(req, res, { column: 'banner_url' });
   } catch (error) {
     logger.error('❌ Error eliminando banner:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+// Idiomas soportados por la app. La columna es VARCHAR(5) pero solo aceptamos
+// estos valores para no guardar basura desde el cliente.
+exports.updateMyLanguage = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const raw = typeof req.body?.language === 'string' ? req.body.language.trim().toLowerCase() : '';
+    const base = raw.split(/[-_]/)[0];
+
+    if (!SUPPORTED_LANGUAGES.includes(base)) {
+      return res.status(400).json({ error: t(resolveLanguage(req), 'errors.common.invalidLanguage') });
+    }
+
+    await ensureProfile(userId);
+    await db.query(
+      'UPDATE user_profiles SET language = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?',
+      [base, userId]
+    );
+    clearLanguageCache(userId);
+
+    res.json({ language: base });
+  } catch (error) {
+    logger.error('❌ Error actualizando idioma:', error);
     return sendDbErrorOr500(res, error);
   }
 };

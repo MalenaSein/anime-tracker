@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Loader2, Image as ImageIcon, Upload, Lock, Trash2 } from 'lucide-react';
 import { clubAPI } from '../services/api';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
 const MAX_AVATAR_BYTES = 1024 * 1024;
 const MAX_COVER_BYTES = 2 * 1024 * 1024;
@@ -9,11 +10,12 @@ const MAX_COVER_BYTES = 2 * 1024 * 1024;
 const readFileAsDataUrl = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(reader.result);
-  reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+  reader.onerror = () => reject(new Error('read-error'));
   reader.readAsDataURL(file);
 });
 
 const ClubEditModal = ({ club, onClose, onSaved }) => {
+  const { t } = useI18n();
   const [name, setName] = useState(club.name || '');
   const [description, setDescription] = useState(club.description || '');
   const [isPrivate, setIsPrivate] = useState(Boolean(club.is_private));
@@ -38,7 +40,7 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
     const maxBytes = kind === 'cover' ? MAX_COVER_BYTES : MAX_AVATAR_BYTES;
     if (file.size > maxBytes) {
       const mb = Math.max(1, Math.round(maxBytes / (1024 * 1024)));
-      setError(`La imagen no puede superar ${mb} MB`);
+      setError(t('clubEdit.imageTooLarge', { mb }));
       return;
     }
     try {
@@ -52,8 +54,8 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
         setAvatarUrlInput('');
         setAvatarCleared(false);
       }
-    } catch (err) {
-      setError(err.message || 'No se pudo leer la imagen');
+    } catch {
+      setError(t('clubEdit.readError'));
     }
   };
 
@@ -71,7 +73,7 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
     event.preventDefault();
     const trimmedName = name.trim();
     if (trimmedName.length < 3 || trimmedName.length > 80) {
-      setError('El nombre del club debe tener entre 3 y 80 caracteres');
+      setError(t('clubEdit.nameLength'));
       return;
     }
     setError('');
@@ -90,19 +92,19 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
       const updated = await clubAPI.update(club.id, payload);
       onSaved(updated);
     } catch (err) {
-      setError(err.message || 'No se pudo guardar el club');
+      setError(err.message || t('clubEdit.saveError'));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="wa-club-edit-modal" ref={containerRef} role="dialog" aria-modal="true" aria-label={`Editar ${club.name}`}>
+    <div className="wa-club-edit-modal" ref={containerRef} role="dialog" aria-modal="true" aria-label={t('clubEdit.aria', { club: club.name })}>
       <div className="wa-club-edit-header">
-        <button type="button" className="wa-action-btn" onClick={onClose} aria-label="Cerrar">
+        <button type="button" className="wa-action-btn" onClick={onClose} aria-label={t('common.close')}>
           <X size={18} />
         </button>
-        <span className="wa-club-edit-title">Editar club</span>
+        <span className="wa-club-edit-title">{t('clubEdit.title')}</span>
       </div>
 
       <form className="wa-club-edit-body" onSubmit={handleSubmit}>
@@ -110,13 +112,13 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
 
         <div className="wa-club-edit-cover">
           {coverPreview ? (
-            <img src={coverPreview} alt="Portada del club" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+            <img src={coverPreview} alt={t('clubEdit.coverAlt')} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
           ) : (
-            <span className="wa-club-edit-cover-placeholder"><ImageIcon size={26} /> Sin portada</span>
+            <span className="wa-club-edit-cover-placeholder"><ImageIcon size={26} /> {t('clubEdit.noCover')}</span>
           )}
           <div className="wa-club-edit-cover-actions">
             <label className="btn-details-secondary wa-file-btn">
-              <Upload size={14} /> Subir
+              <Upload size={14} /> {t('clubEdit.upload')}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -129,7 +131,7 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
               className="btn-details-secondary"
               onClick={() => { setCoverData(null); setCoverUrlInput(''); setCoverCleared(true); }}
             >
-              <Trash2 size={14} /> Quitar
+              <Trash2 size={14} /> {t('clubEdit.remove')}
             </button>
           </div>
         </div>
@@ -138,21 +140,21 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
           value={coverUrlInput}
           onChange={(event) => { setCoverUrlInput(event.target.value); setCoverData(null); setCoverCleared(false); }}
           className="anime-details-input"
-          placeholder="o pegá una URL https de portada"
-          aria-label="URL de portada"
+          placeholder={t('clubEdit.coverUrlPlaceholder')}
+          aria-label={t('clubEdit.coverUrlAria')}
         />
 
         <div className="wa-club-edit-avatar-row">
           <span className="wa-club-edit-avatar">
             {avatarPreview ? (
-              <img src={avatarPreview} alt="Foto del club" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+              <img src={avatarPreview} alt={t('clubEdit.avatarAlt')} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
             ) : (
               <span className="wa-club-initials">{(club.name || '?').charAt(0).toUpperCase()}</span>
             )}
           </span>
           <div className="wa-club-edit-avatar-actions">
             <label className="btn-details-secondary wa-file-btn">
-              <Upload size={14} /> Subir foto
+              <Upload size={14} /> {t('clubEdit.uploadPhoto')}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -165,7 +167,7 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
               className="btn-details-secondary"
               onClick={() => { setAvatarData(null); setAvatarUrlInput(''); setAvatarCleared(true); }}
             >
-              <Trash2 size={14} /> Quitar
+              <Trash2 size={14} /> {t('clubEdit.remove')}
             </button>
           </div>
         </div>
@@ -174,8 +176,8 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
           value={avatarUrlInput}
           onChange={(event) => { setAvatarUrlInput(event.target.value); setAvatarData(null); setAvatarCleared(false); }}
           className="anime-details-input"
-          placeholder="o pegá una URL https de foto"
-          aria-label="URL de foto"
+          placeholder={t('clubEdit.avatarUrlPlaceholder')}
+          aria-label={t('clubEdit.avatarUrlAria')}
         />
 
         <input
@@ -183,16 +185,16 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
           value={name}
           onChange={(event) => setName(event.target.value)}
           className="anime-details-input"
-          placeholder="Nombre del club"
-          aria-label="Nombre del club"
+          placeholder={t('clubEdit.namePlaceholder')}
+          aria-label={t('clubEdit.nameAria')}
           maxLength={80}
         />
         <textarea
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           className="anime-details-textarea"
-          placeholder="Descripción (opcional)"
-          aria-label="Descripción del club"
+          placeholder={t('clubEdit.descriptionPlaceholder')}
+          aria-label={t('clubEdit.descriptionAria')}
           maxLength={300}
         />
         <label className="wa-create-private">
@@ -201,15 +203,15 @@ const ClubEditModal = ({ club, onClose, onSaved }) => {
             checked={isPrivate}
             onChange={(event) => setIsPrivate(event.target.checked)}
           />
-          <span><Lock size={12} /> Club privado (solo por invitación)</span>
+          <span><Lock size={12} /> {t('clubEdit.private')}</span>
         </label>
 
         <div className="wa-club-edit-actions">
           <button type="button" className="btn-details-secondary" onClick={onClose} disabled={busy}>
-            Cancelar
+            {t('common.cancel')}
           </button>
           <button type="submit" className="btn-details-primary" disabled={busy}>
-            {busy ? <><Loader2 size={14} className="spin" /> Guardando...</> : 'Guardar cambios'}
+            {busy ? <><Loader2 size={14} className="spin" /> {t('common.saving')}</> : t('clubEdit.save')}
           </button>
         </div>
       </form>

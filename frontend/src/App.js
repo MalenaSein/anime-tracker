@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { onIdTokenChanged } from 'firebase/auth';
 import { auth } from './config/firebase';
-import { authAPI } from './services/api';
+import { I18nProvider, useI18n } from './i18n';
+import { authAPI, profileAPI } from './services/api';
 import { unsubscribeFromPush } from './services/push';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -10,6 +11,51 @@ import ForgotPassword from './pages/ForgotPassword';
 import VerifyEmail from './pages/VerifyEmail';
 import { clearNavStorage, clearNavUrl } from './utils/navigation';
 import { usernameFromEmail } from './utils/user';
+
+const LoadingScreen = () => {
+  const { t } = useI18n();
+  return (
+    <div className="page-loading">
+      <div className="page-loading-text">{t('common.loading')}</div>
+    </div>
+  );
+};
+
+const AppOverlays = ({
+  updateAvailable,
+  onApplyUpdate,
+  inAppNotification,
+  onDismissNotification,
+  onOpenNotification
+}) => {
+  const { t } = useI18n();
+  return (
+    <>
+      {updateAvailable && (
+        <div className="pwa-update-banner" role="status">
+          <span>{t('pwa.updateAvailable')}</span>
+          <button type="button" className="pwa-update-btn" onClick={onApplyUpdate}>
+            {t('pwa.update')}
+          </button>
+        </div>
+      )}
+      {inAppNotification && (
+        <div className="in-app-notification" role="status">
+          <div className="in-app-notification-title">{inAppNotification.title}</div>
+          <div className="in-app-notification-body">{inAppNotification.body}</div>
+          <div className="in-app-notification-actions">
+            <button type="button" className="btn-details-secondary" onClick={onDismissNotification}>
+              {t('common.close')}
+            </button>
+            <button type="button" className="btn-details-primary" onClick={onOpenNotification}>
+              {t('common.view')}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
 
 const App = () => {
   const [currentUser, setCurrentUser] = useState(null);
@@ -52,6 +98,7 @@ const App = () => {
                   dbId: me.id,
                   avatarUrl: me.avatarUrl || null,
                   accentColor: me.accentColor || null,
+                  language: me.language || null,
                   hasPassword: me.hasPassword === true
                 };
               }
@@ -148,6 +195,7 @@ const App = () => {
             ...user,
             username: me.username,
             dbId: me.id,
+            language: me.language || user.language || null,
             hasPassword: me.hasPassword === true
           };
         }
@@ -170,11 +218,7 @@ const App = () => {
   let content;
 
   if (!authReady) {
-    content = (
-      <div className="page-loading">
-        <div className="page-loading-text">Cargando...</div>
-      </div>
-    );
+    content = <LoadingScreen />;
   } else if (!currentUser) {
     if (screen === 'register') {
       content = (
@@ -232,46 +276,22 @@ const App = () => {
   };
 
   return (
-    <>
+    <I18nProvider
+      initialLanguage={currentUser?.language || undefined}
+      persistLanguage={profileAPI.updateLanguage}
+    >
       {content}
-      {updateAvailable && (
-        <div className="pwa-update-banner" role="status">
-          <span>Hay una actualización disponible.</span>
-          <button
-            type="button"
-            className="pwa-update-btn"
-            onClick={() => {
-              setUpdateAvailable(false);
-              window.dispatchEvent(new CustomEvent('sw:apply-update'));
-            }}
-          >
-            Actualizar
-          </button>
-        </div>
-      )}
-      {inAppNotification && (
-        <div className="in-app-notification" role="status">
-          <div className="in-app-notification-title">{inAppNotification.title}</div>
-          <div className="in-app-notification-body">{inAppNotification.body}</div>
-          <div className="in-app-notification-actions">
-            <button
-              type="button"
-              className="btn-details-secondary"
-              onClick={() => setInAppNotification(null)}
-            >
-              Cerrar
-            </button>
-            <button
-              type="button"
-              className="btn-details-primary"
-              onClick={handleOpenInAppNotification}
-            >
-              Ver
-            </button>
-          </div>
-        </div>
-      )}
-    </>
+      <AppOverlays
+        updateAvailable={updateAvailable}
+        inAppNotification={inAppNotification}
+        onDismissNotification={() => setInAppNotification(null)}
+        onOpenNotification={handleOpenInAppNotification}
+        onApplyUpdate={() => {
+          setUpdateAvailable(false);
+          window.dispatchEvent(new CustomEvent('sw:apply-update'));
+        }}
+      />
+    </I18nProvider>
   );
 };
 

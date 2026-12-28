@@ -13,12 +13,27 @@ const pool = mysql.createPool({
   connectionLimit: 10,
   queueLimit: 0,
   connectTimeout: 10000,
+  // Interpretamos y emitimos DATE/DATETIME/TIMESTAMP como UTC. Sin esto, mysql2
+  // usa 'local' y rearma las fechas con la TZ del proceso Node, desplazando
+  // todos los horarios (mensajes, notificaciones, etc.) si el backend no corre en UTC.
+  timezone: 'Z',
   ssl: {
     // Por defecto no validamos el certificado para mantener compatibilidad
     // con proveedores que usan CAs propias (Aiven, PlanetScale, etc.).
     // Para exigir validación estricta: DB_SSL_STRICT=true
     rejectUnauthorized: process.env.DB_SSL_STRICT === 'true'
   }
+});
+
+// Fijamos la zona de sesión de MySQL en UTC para que sea determinista: el
+// servidor devuelve los TIMESTAMP en UTC y mysql2 (timezone 'Z') los lee como
+// UTC, sin depender de la TZ del proveedor ni del proceso Node.
+pool.on('connection', (connection) => {
+  connection.query("SET time_zone = '+00:00'", (err) => {
+    if (err) {
+      logger.warn('⚠️ No se pudo fijar la zona horaria de la sesión en UTC:', err.message);
+    }
+  });
 });
 
 const promisePool = pool.promise();

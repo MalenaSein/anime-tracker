@@ -122,7 +122,7 @@ const runScheduledNotifications = async () => {
     if (!claimed) continue;
     notifiedThisRun.add(dedupeKey);
 
-    const episodeTime = `${days[schedule.day]} ${schedule.hour.toString().padStart(2, '0')}:${schedule.minute.toString().padStart(2, '0')}`;
+    const episodeTime = `${schedule.hour.toString().padStart(2, '0')}:${schedule.minute.toString().padStart(2, '0')}`;
     const links = buildNotificationLinks(schedule.anime_id, schedule.streaming_url);
     const body = `${schedule.anime_nombre} - ${episodeTime}`;
 
@@ -132,7 +132,8 @@ const runScheduledNotifications = async () => {
       await notifyUser({
         userId: schedule.user_id,
         type: 'calendar',
-        title: `🎬 Nuevo episodio: ${schedule.anime_nombre}`,
+        titleKey: 'notifications.newEpisode.title',
+        params: { anime: schedule.anime_nombre },
         body,
         link: '?view=calendar',
         pushUrl: links.targetUrl,

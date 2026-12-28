@@ -1,0 +1,59 @@
+{
+  "errors": {
+    "common": {
+      "missingToken": "No authentication token provided",
+      "invalidTokenFormat": "Invalid token format",
+      "invalidToken": "Invalid token",
+      "sessionExpired": "Session expired, please sign in again",
+      "firebaseNoEmail": "The Firebase token does not include an email",
+      "accountConflict": "That email is already linked to another account",
+      "emailNotVerified": "Verify your email before signing in with this account",
+      "legacyAuthDisabled": "Legacy authentication is not available",
+      "userNotFound": "Your account no longer exists. Please sign in again.",
+      "authError": "Authentication error",
+      "dbUnavailable": "Database unavailable. Please try again later.",
+      "invalidLanguage": "Unsupported language. Options: es, en",
+      "invalidNotification": "Invalid notification",
+      "notificationNotFound": "Notification not found",
+      "noNotificationPreferences": "No notification preferences were received",
+      "languageRequired": "Language is required"
+    }
+  },
+  "notifications": {
+    "friendAccepted": {
+      "title": "Friend request accepted",
+      "body": "{actor} accepted your friend request"
+    },
+    "friendRequest": {
+      "title": "New friend request",
+      "body": "{actor} sent you a friend request"
+    },
+    "clubInvite": {
+      "title": "Invitation to club {club}",
+      "body": "{actor} invited you to join \"{club}\""
+    },
+    "clubPost": {
+      "title": "New post in {club}",
+      "body": "{actor} posted: {preview}"
+    },
+    "clubMessage": {
+      "title": "New message in {club}",
+      "body": "{actor} wrote: {preview}"
+    },
+    "directMessage": {
+      "title": "Message from {actor}"
+    },
+    "watchPartyInvite": {
+      "title": "{actor} invited you to watch \"{anime}\"",
+      "body": "Join the session and watch together, with chat included."
+    },
+    "watchPartyMessage": {
+      "title": "Message in the \"{anime}\" session",
+      "body": "{actor}: {preview}"
+    },
+    "newEpisode": {
+      "title": "🎬 New episode: {anime}",
+      "body": "\"{anime}\" is starting now according to your calendar."
+    }
+  }
+}

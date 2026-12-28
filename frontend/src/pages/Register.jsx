@@ -3,8 +3,10 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import ThemeToggle from '../components/ThemeToggle';
 import { usernameFromEmail } from '../utils/user';
+import { useI18n } from '../i18n';
 
 const Register = ({ onRegister, onSwitchToLogin }) => {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({
     username: '', email: '', password: '', confirmPassword: ''
   });
@@ -21,15 +23,15 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
     setError('');
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Las contraseñas no coinciden');
+      setError(t('auth.register.passwordsMismatch'));
       return;
     }
     if (formData.password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres');
+      setError(t('auth.register.passwordMin'));
       return;
     }
     if (formData.username.trim().length < 3) {
-      setError('El nombre de usuario debe tener al menos 3 caracteres');
+      setError(t('auth.register.usernameMin'));
       return;
     }
 
@@ -48,7 +50,7 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
         setError(result.error);
       }
     } catch {
-      setError('Error al conectar con el servidor');
+      setError(t('auth.register.connectionError'));
     } finally {
       setLoading(false);
     }
@@ -72,7 +74,7 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
         setError(result.error);
       }
     } catch {
-      setError('Error al registrarse con Google');
+      setError(t('auth.register.googleError'));
     } finally {
       setLoadingGoogle(false);
     }
@@ -95,7 +97,7 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
         onClick={toggleShow}
         className="eye-btn"
         tabIndex={-1}
-        aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        aria-label={show ? t('common.hidePassword') : t('common.showPassword')}
       >
         {show ? <EyeOff size={18} /> : <Eye size={18} />}
       </button>
@@ -107,16 +109,16 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
       <ThemeToggle className="auth-theme-toggle" />
       <div className="auth-card">
         <div className="auth-header">
-          <div className="auth-eyebrow">Anime Tracker</div>
-          <h1 className="auth-title">Crear cuenta</h1>
-          <p className="auth-subtitle">Empezá a organizar tus animes</p>
+          <div className="auth-eyebrow">{t('app.name')}</div>
+          <h1 className="auth-title">{t('auth.register.title')}</h1>
+          <p className="auth-subtitle">{t('auth.register.subtitle')}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
           {error && <div className="form-error" role="alert">{error}</div>}
 
           <div className="field">
-            <label htmlFor="register-username" className="field-label">Nombre de usuario</label>
+            <label htmlFor="register-username" className="field-label">{t('auth.register.usernameLabel')}</label>
             <input
               id="register-username"
               type="text"
@@ -130,7 +132,7 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
           </div>
 
           <div className="field">
-            <label htmlFor="register-email" className="field-label">Email</label>
+            <label htmlFor="register-email" className="field-label">{t('common.email')}</label>
             <input
               id="register-email"
               type="email"
@@ -144,24 +146,24 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
           </div>
 
           <div className="field">
-            <label htmlFor="register-password" className="field-label">Contraseña</label>
+            <label htmlFor="register-password" className="field-label">{t('common.password')}</label>
             {passwordField('password', formData.password, showPassword,
               () => setShowPassword(!showPassword), '••••••••', 'new-password')}
           </div>
 
           <div className="field">
-            <label htmlFor="register-confirmPassword" className="field-label">Confirmar contraseña</label>
+            <label htmlFor="register-confirmPassword" className="field-label">{t('auth.register.confirmPassword')}</label>
             {passwordField('confirmPassword', formData.confirmPassword, showConfirmPassword,
               () => setShowConfirmPassword(!showConfirmPassword), '••••••••', 'new-password')}
           </div>
 
           <button type="submit" disabled={loading} className="btn btn-primary auth-submit">
-            {loading ? 'Registrando...' : 'Crear cuenta'}
+            {loading ? t('auth.register.submitting') : t('auth.register.submit')}
           </button>
         </form>
 
         <div className="auth-divider">
-          <span>o registrate con</span>
+          <span>{t('auth.register.divider')}</span>
         </div>
 
         <button
@@ -176,13 +178,13 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
             <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
             <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
           </svg>
-          {loadingGoogle ? 'Conectando...' : 'Continuar con Google'}
+          {loadingGoogle ? t('auth.register.googleLoading') : t('auth.register.google')}
         </button>
 
         <div className="auth-footer">
-          ¿Ya tenés cuenta?{' '}
+          {t('auth.register.hasAccount')}{' '}
           <button onClick={onSwitchToLogin} className="link-btn">
-            Iniciá sesión aquí
+            {t('auth.register.loginLink')}
           </button>
         </div>
       </div>

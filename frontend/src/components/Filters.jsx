@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Filter, Search, X } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 // ============================================
 // COMPONENTE FILTERS
 // ============================================
 const Filters = ({ filters, setFilters, isMobile = false }) => {
+  const { t } = useI18n();
   const [showFilters, setShowFilters] = useState(false);
 
   const styles = {
@@ -113,7 +115,7 @@ const Filters = ({ filters, setFilters, isMobile = false }) => {
       <div style={styles.header}>
         <div style={styles.title}>
           <Filter size={isMobile ? 17 : 20} />
-          Filtros
+          {t('filters.title')}
         </div>
         <button
           onClick={() => setShowFilters(!showFilters)}
@@ -123,14 +125,14 @@ const Filters = ({ filters, setFilters, isMobile = false }) => {
           onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
           onMouseOut={(e) => e.target.style.background = 'var(--surface-2)'}
         >
-          {showFilters ? 'Ocultar' : 'Mostrar'}
+          {showFilters ? t('filters.hide') : t('filters.show')}
         </button>
       </div>
 
       {showFilters && (
         <div id="filters-panel" style={styles.filtersGrid}>
           <div style={{ ...styles.filterGroup, gridColumn: '1 / -1' }}>
-            <label htmlFor="filter-search" style={styles.label}>Buscar</label>
+            <label htmlFor="filter-search" style={styles.label}>{t('filters.search')}</label>
             <div style={styles.searchWrapper}>
               <Search size={isMobile ? 15 : 16} style={styles.searchIcon} aria-hidden="true" />
               <input
@@ -138,8 +140,8 @@ const Filters = ({ filters, setFilters, isMobile = false }) => {
                 type="search"
                 value={filters.search || ''}
                 onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-                placeholder="Buscar anime por nombre..."
-                aria-label="Buscar anime por nombre en mi biblioteca"
+                placeholder={t('filters.searchPlaceholder')}
+                aria-label={t('filters.searchAria')}
                 autoComplete="off"
                 maxLength={100}
                 style={styles.searchInput}
@@ -149,8 +151,8 @@ const Filters = ({ filters, setFilters, isMobile = false }) => {
                   type="button"
                   onClick={() => setFilters({ ...filters, search: '' })}
                   style={styles.clearSearch}
-                  aria-label="Limpiar búsqueda"
-                  title="Limpiar búsqueda"
+                  aria-label={t('filters.clearSearch')}
+                  title={t('filters.clearSearch')}
                 >
                   <X size={isMobile ? 14 : 16} />
                 </button>
@@ -159,36 +161,36 @@ const Filters = ({ filters, setFilters, isMobile = false }) => {
           </div>
 
           <div style={styles.filterGroup}>
-            <label htmlFor="filter-rating" style={styles.label}>Calificación</label>
+            <label htmlFor="filter-rating" style={styles.label}>{t('filters.rating')}</label>
             <select
               id="filter-rating"
               value={filters.rating}
               onChange={(e) => setFilters({ ...filters, rating: e.target.value })}
               style={styles.select}
             >
-              <option value="">Todas</option>
-              <option value="5">⭐ 5 estrellas</option>
-              <option value="4">⭐ 4 estrellas</option>
-              <option value="3">⭐ 3 estrellas</option>
-              <option value="2">⭐ 2 estrellas</option>
-              <option value="1">⭐ 1 estrella</option>
+              <option value="">{t('filters.all')}</option>
+              <option value="5">{t('filters.stars', { count: 5 })}</option>
+              <option value="4">{t('filters.stars', { count: 4 })}</option>
+              <option value="3">{t('filters.stars', { count: 3 })}</option>
+              <option value="2">{t('filters.stars', { count: 2 })}</option>
+              <option value="1">{t('filters.stars', { count: 1 })}</option>
             </select>
           </div>
 
           <div style={styles.filterGroup}>
-            <label htmlFor="filter-sort" style={styles.label}>Ordenar</label>
+            <label htmlFor="filter-sort" style={styles.label}>{t('filters.sort')}</label>
             <select
               id="filter-sort"
               value={filters.sortBy}
               onChange={(e) => setFilters({ ...filters, sortBy: e.target.value })}
               style={styles.select}
             >
-              <option value="updated">Reciente</option>
+              <option value="updated">{t('filters.sortRecent')}</option>
               <option value="name-asc">A → Z</option>
               <option value="name-desc">Z → A</option>
-              <option value="episodes-desc">Más episodios</option>
-              <option value="episodes-asc">Menos episodios</option>
-              <option value="rating-desc">Mayor rating</option>
+              <option value="episodes-desc">{t('filters.sortEpisodesDesc')}</option>
+              <option value="episodes-asc">{t('filters.sortEpisodesAsc')}</option>
+              <option value="rating-desc">{t('filters.sortRatingDesc')}</option>
             </select>
           </div>
 
@@ -199,7 +201,7 @@ const Filters = ({ filters, setFilters, isMobile = false }) => {
               onMouseOver={(e) => e.target.style.background = 'var(--danger-hover)'}
               onMouseOut={(e) => e.target.style.background = 'var(--danger)'}
             >
-              Limpiar
+              {t('filters.clear')}
             </button>
           </div>
         </div>

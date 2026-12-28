@@ -311,6 +311,29 @@ El reproductor flotante usa una playlist fija de YouTube definida en
 pista y control de reproducción; se recuerda la pista/posición mientras la pestaña
 sigue abierta.
 
+## Idiomas (i18n)
+
+La app soporta **español (es)** e **inglés (en)**. El idioma se guarda **por
+usuario** en `user_profiles.language` (migración automática al arrancar el
+backend) y también en `localStorage` para cambios instantáneos.
+
+- Cambialo en **Configuración → Idioma**. Se aplica a la interfaz, a los correos
+  de Firebase (popups/login) y a las notificaciones generadas por el backend.
+- El frontend envía `Accept-Language` en cada request; el backend prioriza
+  `req.user.language` y usa el header como fallback (necesario en endpoints sin
+  sesión, como el login).
+- Diccionarios: `frontend/src/i18n/locales/{es,en}.json` y
+  `backend/i18n/locales/{es,en}.json`. La API `t(language, key, params)` soporta
+  interpolación `{var}` y fallback a español.
+- Endpoint `PATCH /api/profile/language` con allowlist (`es`, `en`).
+
+### Zona horaria
+
+Todas las fechas/horas (mensajes, notificaciones) se guardan y leen como **UTC**
+(Mysql2 `timezone: 'Z'` + `SET time_zone = '+00:00'` por conexión en
+`backend/config/database.js`), y el frontend las muestra en la zona del
+navegador. Sin esto, los horarios se desplazaban según la TZ del proceso Node.
+
 ## Seguridad
 
 - No commitear `.env` ni `firebase-service-account.json`.

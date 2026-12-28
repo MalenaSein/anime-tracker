@@ -2,17 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X, Send, Loader2, User } from 'lucide-react';
 import { socialAPI } from '../services/api';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
 const POLL_MS = 5000;
 
-function formatTime(value) {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
-
 const DirectChatModal = ({ friend, onClose, onOpenProfile }) => {
+  const { t, formatTime } = useI18n();
   const friendId = friend.user_id || friend.id;
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -38,9 +33,9 @@ const DirectChatModal = ({ friend, onClose, onOpenProfile }) => {
         });
       });
     } catch (err) {
-      setError(err.message || 'No se pudieron cargar los mensajes');
+      setError(err.message || t('chat.loadError'));
     }
-  }, [friendId]);
+  }, [friendId, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,7 +79,7 @@ const DirectChatModal = ({ friend, onClose, onOpenProfile }) => {
       )));
     } catch (err) {
       setMessages((previous) => previous.filter((message) => message.id !== optimistic.id));
-      setError(err.message || 'No se pudo enviar el mensaje');
+      setError(err.message || t('chat.sendError'));
       setText(content);
     } finally {
       setSending(false);
@@ -98,14 +93,14 @@ const DirectChatModal = ({ friend, onClose, onOpenProfile }) => {
         ref={containerRef}
         role="dialog"
         aria-modal="true"
-        aria-label={`Chat con ${friend.username}`}
+        aria-label={t('chat.aria', { username: friend.username })}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="social-head">
           <button
             type="button"
             className="social-head-title direct-chat-title-btn"
-            title="Ver perfil"
+            title={t('profile.viewProfile')}
             onClick={() => { if (onOpenProfile) onOpenProfile(friend.username); }}
           >
             <span className="social-avatar">
@@ -115,7 +110,7 @@ const DirectChatModal = ({ friend, onClose, onOpenProfile }) => {
             </span>
             {friend.username}
           </button>
-          <button type="button" className="anime-details-close" onClick={onClose} aria-label="Cerrar">
+          <button type="button" className="anime-details-close" onClick={onClose} aria-label={t('common.close')}>
             <X size={18} />
           </button>
         </div>
@@ -123,15 +118,15 @@ const DirectChatModal = ({ friend, onClose, onOpenProfile }) => {
         <div className="direct-chat-messages" ref={listRef}>
           {loading && messages.length === 0 ? (
             <div className="anime-details-loading">
-              <Loader2 size={18} className="spin" /> Cargando...
+              <Loader2 size={18} className="spin" /> {t('common.loading')}
             </div>
           ) : messages.length === 0 ? (
-            <p className="anime-details-empty">Todavía no hay mensajes. Escribí el primero.</p>
+            <p className="anime-details-empty">{t('chat.empty')}</p>
           ) : (
             messages.map((message) => (
               <div key={message.id} className={`direct-chat-bubble ${message.mine ? 'is-mine' : ''}`}>
                 <div className="direct-chat-text">{message.content}</div>
-                <div className="direct-chat-time">{message.pending ? 'Enviando…' : formatTime(message.created_at)}</div>
+                <div className="direct-chat-time">{message.pending ? t('chat.sending') : formatTime(message.created_at)}</div>
               </div>
             ))
           )}
@@ -145,11 +140,11 @@ const DirectChatModal = ({ friend, onClose, onOpenProfile }) => {
             value={text}
             onChange={(event) => setText(event.target.value)}
             className="anime-details-input"
-            placeholder="Escribí un mensaje..."
-            aria-label="Mensaje"
+            placeholder={t('chat.placeholder')}
+            aria-label={t('chat.messageLabel')}
             maxLength={1000}
           />
-          <button type="submit" className="btn-details-primary" disabled={sending || !text.trim()} aria-label="Enviar mensaje">
+          <button type="submit" className="btn-details-primary" disabled={sending || !text.trim()} aria-label={t('chat.sendLabel')}>
             <Send size={15} />
           </button>
         </form>

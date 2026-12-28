@@ -416,7 +416,7 @@ async function initDatabase() {
       const [profileColumns] = await db.query(`
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_profiles'
-          AND COLUMN_NAME IN ('ads_consent', 'banner_url')
+          AND COLUMN_NAME IN ('ads_consent', 'banner_url', 'language')
       `);
       const profileColumnNames = profileColumns.map(c => c.COLUMN_NAME);
       if (!profileColumnNames.includes('ads_consent')) {
@@ -426,6 +426,10 @@ async function initDatabase() {
       if (!profileColumnNames.includes('banner_url')) {
         await db.query(`ALTER TABLE user_profiles ADD COLUMN banner_url VARCHAR(500) NULL`);
         logger.info('✅ Columna banner_url agregada a user_profiles');
+      }
+      if (!profileColumnNames.includes('language')) {
+        await db.query(`ALTER TABLE user_profiles ADD COLUMN language VARCHAR(5) NOT NULL DEFAULT 'es'`);
+        logger.info('✅ Columna language agregada a user_profiles');
       }
       logger.info('✅ Tabla "user_profiles" verificada');
     }

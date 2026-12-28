@@ -6,6 +6,7 @@
 const jwt = require('jsonwebtoken');
 const admin = require('../config/firebase');
 const db = require('../config/database');
+const { t, resolveLanguage } = require('../i18n');
 const logger = require('../utils/logger');
 
 async function buildUniqueUsername(displayName, email) {
@@ -77,22 +78,23 @@ function canLinkByEmail(decodedFirebase) {
 }
 
 const authMiddleware = async (req, res, next) => {
+  const lang = resolveLanguage(req);
   try {
     const authHeader = req.headers.authorization;
 
     if (!authHeader) {
-      return res.status(401).json({ error: 'No se proporcionó token de autenticación' });
+      return res.status(401).json({ error: t(lang, 'errors.common.missingToken') });
     }
 
     const parts = authHeader.split(' ');
     if (parts.length !== 2) {
-      return res.status(401).json({ error: 'Formato de token inválido' });
+      return res.status(401).json({ error: t(lang, 'errors.common.invalidTokenFormat') });
     }
 
     const token = parts[1];
 
     if (!token || token === 'null' || token === 'undefined') {
-      return res.status(401).json({ error: 'Token inválido' });
+      return res.status(401).json({ error: t(lang, 'errors.common.invalidToken') });
     }
 
     // ============================================
@@ -113,7 +115,7 @@ const authMiddleware = async (req, res, next) => {
           firebaseError.code === 'auth/id-token-revoked'
         ) {
           return res.status(401).json({
-            error: 'Sesión expirada, por favor inicia sesión nuevamente',
+            error: t(lang, 'errors.common.sessionExpired'),
             code: 'TOKEN_EXPIRED'
           });
         }
@@ -125,7 +127,7 @@ const authMiddleware = async (req, res, next) => {
       const email = decodedFirebase.email;
 
       if (!email) {
-        return res.status(401).json({ error: 'El token de Firebase no incluye un email' });
+        return res.status(401).json({ error: t(lang, 'errors.common.firebaseNoEmail') });
       }
 
       let user;
@@ -153,7 +155,7 @@ const authMiddleware = async (req, res, next) => {
               conflict = {
                 status: 409,
                 body: {
-                  error: 'Ese email ya está vinculado a otra cuenta',
+                  error: t(lang, 'errors.common.accountConflict'),
                   code: 'ACCOUNT_CONFLICT'
                 }
               };
@@ -162,7 +164,7 @@ const authMiddleware = async (req, res, next) => {
                 conflict = {
                   status: 403,
                   body: {
-                    error: 'Verificá tu email antes de iniciar sesión con esta cuenta',
+                    error: t(lang, 'errors.common.emailNotVerified'),
                     code: 'EMAIL_NOT_VERIFIED'
                   }
                 };
@@ -186,7 +188,7 @@ const authMiddleware = async (req, res, next) => {
       } catch (dbError) {
         logger.error('DB error en authMiddleware:', dbError.message);
         return res.status(503).json({
-          error: 'Base de datos no disponible. Intentá nuevamente más tarde.',
+          error: t(lang, 'errors.common.dbUnavailable'),
           code: 'DB_UNAVAILABLE'
         });
       }
@@ -212,7 +214,7 @@ const authMiddleware = async (req, res, next) => {
     // ============================================
     if (!process.env.JWT_SECRET) {
       return res.status(401).json({
-        error: 'La autenticación legacy no está disponible',
+        error: t(lang, 'errors.common.legacyAuthDisabled'),
         code: 'LEGACY_AUTH_DISABLED'
       });
     }
@@ -223,15 +225,15 @@ const authMiddleware = async (req, res, next) => {
     } catch (jwtError) {
       if (jwtError.name === 'TokenExpiredError') {
         return res.status(401).json({
-          error: 'Sesión expirada, por favor inicia sesión nuevamente',
+          error: t(lang, 'errors.common.sessionExpired'),
           code: 'TOKEN_EXPIRED'
         });
       }
-      return res.status(401).json({ error: 'Token inválido' });
+      return res.status(401).json({ error: t(lang, 'errors.common.invalidToken') });
     }
 
     if (!decoded.id) {
-      return res.status(401).json({ error: 'Token inválido' });
+      return res.status(401).json({ error: t(lang, 'errors.common.invalidToken') });
     }
 
     // Un token legacy puede sobrevivir a una cuenta borrada. Verificamos que el
@@ -246,13 +248,13 @@ const authMiddleware = async (req, res, next) => {
     } catch (dbError) {
       logger.error('DB error en authMiddleware (legacy):', dbError.message);
       return res.status(503).json({
-        error: 'Base de datos no disponible. Intentá nuevamente más tarde.'
+        error: t(lang, 'errors.common.dbUnavailable')
       });
     }
 
     if (!userRow) {
       return res.status(401).json({
-        error: 'Tu cuenta ya no existe. Iniciá sesión nuevamente.',
+        error: t(lang, 'errors.common.userNotFound'),
         code: 'USER_NOT_FOUND'
       });
     }
@@ -269,7 +271,7 @@ const authMiddleware = async (req, res, next) => {
 
   } catch (error) {
     logger.error('Error en authMiddleware:', error.message);
-    return res.status(401).json({ error: 'Error de autenticación' });
+    return res.status(401).json({ error: t(lang, 'errors.common.authError') });
   }
 };
 

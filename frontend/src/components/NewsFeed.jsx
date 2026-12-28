@@ -9,29 +9,24 @@ import {
 } from 'lucide-react';
 import { animeAPI } from '../services/api';
 import AnimeCover from './AnimeCover';
-
-// Formatea fechas ISO ("2026-04-05T...") o parciales ("2026-04", "2026").
-const formatDate = (value) => {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
-};
+import { useI18n } from '../i18n';
 
 const NewsCard = ({ item, badge, badgeVariant, airing = false }) => {
+  const { t, formatDate } = useI18n();
+
   const schedule = airing
     ? (item.proximo_episodio?.fecha
-      ? `Ep. ${item.proximo_episodio.episodio} · ${formatDate(item.proximo_episodio.fecha)}`
-      : (item.proximo_episodio ? `Ep. ${item.proximo_episodio.episodio}` : null))
-    : (item.fecha_estreno ? `Estreno: ${formatDate(item.fecha_estreno)}` : null);
+      ? `${t('news.episode', { number: item.proximo_episodio.episodio })} · ${formatDate(item.proximo_episodio.fecha)}`
+      : (item.proximo_episodio ? t('news.episode', { number: item.proximo_episodio.episodio }) : null))
+    : (item.fecha_estreno ? t('news.premiere', { date: formatDate(item.fecha_estreno) }) : null);
 
-  const meta = [item.formato, item.anio, item.episodios ? `${item.episodios} eps` : null]
+  const meta = [item.formato, item.anio, item.episodios ? t('news.eps', { count: item.episodios }) : null]
     .filter(Boolean);
 
   return (
     <article className="news-card">
       <div className="news-card-cover">
-        <AnimeCover src={item.imagen_url} alt="" fallbackText="Sin portada" />
+        <AnimeCover src={item.imagen_url} alt="" fallbackText={t('news.noCover')} />
       </div>
 
       <div className="news-card-body">
@@ -76,6 +71,7 @@ const NewsRow = ({ title, icon: Icon, items, renderItem }) => {
 };
 
 const NewsFeed = () => {
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -87,12 +83,12 @@ const NewsFeed = () => {
       const result = await animeAPI.news();
       setData(result);
     } catch (err) {
-      setError(err.message || 'No se pudieron cargar las novedades.');
+      setError(err.message || t('news.loadError'));
       setData(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -107,13 +103,13 @@ const NewsFeed = () => {
     .some((list) => list.length > 0);
 
   return (
-    <section className="news-feed" aria-label="Novedades de anime">
+    <section className="news-feed" aria-label={t('news.aria')}>
       <div className="news-feed-head">
         <h2 className="news-feed-title">
-          <Newspaper size={16} /> Novedades
+          <Newspaper size={16} /> {t('news.title')}
         </h2>
         <span className="news-feed-subtitle">
-          Animes en emisión, próximos estrenos y anuncios del mundo del anime
+          {t('news.subtitle')}
         </span>
       </div>
 
@@ -136,19 +132,19 @@ const NewsFeed = () => {
         <div role="alert" className="dashboard-alert form-error">
           <span>{error}</span>
           <button type="button" onClick={load} className="btn btn-ghost retry-btn">
-            <Loader2 size={14} className="spin" /> Reintentar
+            <Loader2 size={14} className="spin" /> {t('common.retry')}
           </button>
         </div>
       )}
 
       {!loading && !error && !hasContent && (
-        <div className="list-empty">No hay novedades disponibles por ahora.</div>
+        <div className="list-empty">{t('news.empty')}</div>
       )}
 
       {!loading && !error && hasContent && (
         <>
           <NewsRow
-            title="En emisión ahora"
+            title={t('news.sections.airing')}
             icon={Radio}
             items={airing}
             renderItem={(item) => (
@@ -156,49 +152,49 @@ const NewsFeed = () => {
                 key={item.external_id}
                 item={item}
                 airing
-                badge="En emisión"
+                badge={t('news.badges.airing')}
                 badgeVariant="airing"
               />
             )}
           />
 
           <NewsRow
-            title="Próximas temporadas"
+            title={t('news.sections.seasons')}
             icon={CalendarClock}
             items={upcomingSeasons}
             renderItem={(item) => (
               <NewsCard
                 key={item.external_id}
                 item={item}
-                badge="Nueva temporada"
+                badge={t('news.badges.season')}
                 badgeVariant="season"
               />
             )}
           />
 
           <NewsRow
-            title="Próximos estrenos"
+            title={t('news.sections.premieres')}
             icon={Sparkles}
             items={upcomingPremieres}
             renderItem={(item) => (
               <NewsCard
                 key={item.external_id}
                 item={item}
-                badge="Próximo estreno"
+                badge={t('news.badges.premiere')}
                 badgeVariant="premiere"
               />
             )}
           />
 
           <NewsRow
-            title="Anuncios importantes"
+            title={t('news.sections.announcements')}
             icon={Newspaper}
             items={announcements}
             renderItem={(item) => (
               <NewsCard
                 key={item.external_id}
                 item={item}
-                badge={item.origen ? `Origen: ${item.origen}` : 'Anuncio'}
+                badge={item.origen ? t('news.badges.origin', { origin: item.origen }) : t('news.badges.announcement')}
                 badgeVariant="announcement"
               />
             )}

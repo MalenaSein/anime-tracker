@@ -4,23 +4,24 @@ import {
   MessageCircle, Clapperboard, User
 } from 'lucide-react';
 import { notificationAPI } from '../services/api';
+import { useI18n } from '../i18n';
 
 const CLUB_TYPES = ['club_post', 'club_chat', 'club_invite'];
 const FRIEND_TYPES = ['friend_request', 'friend_accepted', 'watch_party_invite', 'watch_party_message'];
 
-function formatRelativeTime(value) {
+function formatRelativeTime(value, t, formatDate) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (seconds < 60) return 'hace instantes';
+  if (seconds < 60) return t('notif.relative.now');
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `hace ${minutes} min`;
+  if (minutes < 60) return t('notif.relative.minutes', { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `hace ${hours} h`;
+  if (hours < 24) return t('notif.relative.hours', { count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 7) return `hace ${days} d`;
-  return date.toLocaleDateString('es-AR');
+  if (days < 7) return t('notif.relative.days', { count: days });
+  return formatDate(date);
 }
 
 function notificationHeadline(notification) {
@@ -94,6 +95,7 @@ function NotificationThumb({ notification }) {
 }
 
 const NotificationBell = ({ onOpenSocial, onOpenClubs, onOpenChat, onOpenCalendar }) => {
+  const { t, formatDate } = useI18n();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -129,11 +131,11 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs, onOpenChat, onOpenCalenda
       setNextCursor(data.nextCursor || null);
       setError('');
     } catch (err) {
-      if (!silent) setError(err.message || 'No se pudieron cargar las notificaciones');
+      if (!silent) setError(err.message || t('notif.loadError'));
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -251,7 +253,7 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs, onOpenChat, onOpenCalenda
       setNextCursor(data.nextCursor || null);
       setError('');
     } catch (err) {
-      setError(err.message || 'No se pudieron cargar más notificaciones');
+      setError(err.message || t('notif.loadMoreError'));
     } finally {
       setLoadingMore(false);
     }
@@ -268,7 +270,7 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs, onOpenChat, onOpenCalenda
       await notificationAPI.markAllRead();
     } catch (err) {
       pendingIds.forEach((id) => pendingReadRef.current.delete(id));
-      setError(err.message || 'No se pudieron marcar como leídas');
+      setError(err.message || t('notif.markError'));
       load(true);
     } finally {
       setMarkingAll(false);
@@ -283,19 +285,19 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs, onOpenChat, onOpenCalenda
         type="button"
         className="navbar-icon-btn notif-bell-btn"
         onClick={handleToggle}
-        aria-label={unreadCount > 0 ? `Notificaciones (${unreadCount} sin leer)` : 'Notificaciones'}
+        aria-label={unreadCount > 0 ? t('notif.ariaUnread', { count: unreadCount }) : t('notif.aria')}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Notificaciones"
+        title={t('notif.aria')}
       >
         <Bell size={18} />
         {unreadCount > 0 && <span className="notif-badge">{badgeLabel}</span>}
       </button>
 
       {open && (
-        <div className="notification-dropdown" role="menu" aria-label="Notificaciones">
+        <div className="notification-dropdown" role="menu" aria-label={t('notif.aria')}>
           <div className="notification-head">
-            <strong>Notificaciones</strong>
+            <strong>{t('notif.aria')}</strong>
             {unreadCount > 0 && (
               <button
                 type="button"
@@ -304,7 +306,7 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs, onOpenChat, onOpenCalenda
                 disabled={markingAll}
               >
                 {markingAll ? <Loader2 size={13} className="spin" /> : <CheckCheck size={13} />}
-                Marcar todas
+                {t('notif.markAll')}
               </button>
             )}
           </div>
@@ -312,9 +314,9 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs, onOpenChat, onOpenCalenda
           {error && <div className="notification-message notification-error">{error}</div>}
 
           {loading ? (
-            <div className="notification-empty"><Loader2 size={16} className="spin" /> Cargando...</div>
+            <div className="notification-empty"><Loader2 size={16} className="spin" /> {t('common.loading')}</div>
           ) : notifications.length === 0 ? (
-            <div className="notification-empty">No tenés notificaciones.</div>
+            <div className="notification-empty">{t('notif.empty')}</div>
           ) : (
             <>
               <ul className="notification-list">
@@ -343,7 +345,7 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs, onOpenChat, onOpenCalenda
                           </span>
                           <span className="notification-body">{notification.body}</span>
                           <span className="notification-time">
-                            {formatRelativeTime(notification.created_at)}
+                            {formatRelativeTime(notification.created_at, t, formatDate)}
                           </span>
                         </span>
                       </button>
@@ -359,7 +361,7 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs, onOpenChat, onOpenCalenda
                     onClick={loadMore}
                     disabled={loadingMore}
                   >
-                    {loadingMore ? <Loader2 size={13} className="spin" /> : null} Cargar más
+                    {loadingMore ? <Loader2 size={13} className="spin" /> : null} {t('notif.loadMore')}
                   </button>
                 </div>
               )}

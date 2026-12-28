@@ -1,17 +1,19 @@
 import React from 'react';
 import { TrendingUp, Award, Star, BarChart3, Layers } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 const STATUS_META = [
-  { key: 'viendo', label: 'Viendo', className: 'is-watching' },
-  { key: 'por_ver', label: 'Por Ver', className: 'is-pending' },
-  { key: 'completado', label: 'Completados', className: 'is-completed' },
-  { key: 'abandonado', label: 'Abandonados', className: 'is-dropped' }
+  { key: 'viendo', labelKey: 'stats.status.viendo', className: 'is-watching' },
+  { key: 'por_ver', labelKey: 'stats.status.por_ver', className: 'is-pending' },
+  { key: 'completado', labelKey: 'stats.status.completado', className: 'is-completed' },
+  { key: 'abandonado', labelKey: 'stats.status.abandonado', className: 'is-dropped' }
 ];
 
 // ============================================
 // COMPONENTE STATISTICS
 // ============================================
 const Statistics = ({ animes }) => {
+  const { t } = useI18n();
   const total = animes.length;
   const totalEpisodes = animes.reduce((sum, a) => sum + (a.capitulos_vistos || 0), 0);
   const completedAnimes = animes.filter(a => a.estado === 'completado').length;
@@ -40,6 +42,7 @@ const Statistics = ({ animes }) => {
 
   const statusCounts = STATUS_META.map((meta) => ({
     ...meta,
+    label: t(meta.labelKey),
     count: animes.filter(a => a.estado === meta.key).length
   }));
 
@@ -49,33 +52,33 @@ const Statistics = ({ animes }) => {
         <article className="stats-kpi">
           <span className="stats-kpi-icon is-primary"><TrendingUp size={18} /></span>
           <span className="stats-kpi-value">{totalEpisodes}</span>
-          <span className="stats-kpi-label">Episodios vistos</span>
+          <span className="stats-kpi-label">{t('stats.episodesWatched')}</span>
         </article>
         <article className="stats-kpi">
           <span className="stats-kpi-icon is-success"><Award size={18} /></span>
           <span className="stats-kpi-value">{completedAnimes}</span>
-          <span className="stats-kpi-label">de {total} completados</span>
+          <span className="stats-kpi-label">{t('stats.completedOf', { total })}</span>
         </article>
         <article className="stats-kpi">
           <span className="stats-kpi-icon is-star"><Star size={18} /></span>
           <span className="stats-kpi-value">{avgRating || '0.0'}</span>
-          <span className="stats-kpi-label">Rating promedio</span>
+          <span className="stats-kpi-label">{t('stats.avgRating')}</span>
         </article>
       </div>
 
       <div className="stats-panels">
         <article className="stats-card stats-progress">
-          <h3><TrendingUp size={16} /> Progreso</h3>
+          <h3><TrendingUp size={16} /> {t('stats.progress')}</h3>
           <div className="stats-donut" style={{ '--p': completionRate }}>
             <span className="stats-donut-value">{completionRate}%</span>
           </div>
           <p className="stats-caption">
-            {completedAnimes} de {total} {total === 1 ? 'anime completado' : 'animes completados'}
+            {t('stats.completedCount', { count: total, completed: completedAnimes, total })}
           </p>
         </article>
 
         <article className="stats-card stats-genres">
-          <h3><BarChart3 size={16} /> Top Géneros</h3>
+          <h3><BarChart3 size={16} /> {t('stats.topGenres')}</h3>
           {topGenres.length > 0 ? (
             <ul className="stats-genre-list">
               {topGenres.map(([genre, count]) => (
@@ -92,13 +95,13 @@ const Statistics = ({ animes }) => {
               ))}
             </ul>
           ) : (
-            <p className="stats-empty">Sin datos</p>
+            <p className="stats-empty">{t('stats.noData')}</p>
           )}
         </article>
       </div>
 
       <article className="stats-card stats-status">
-        <h3><Layers size={16} /> Distribución por estado</h3>
+        <h3><Layers size={16} /> {t('stats.statusDistribution')}</h3>
         <div className="stats-status-bar">
           {statusCounts.map((status) => (
             status.count > 0 ? (

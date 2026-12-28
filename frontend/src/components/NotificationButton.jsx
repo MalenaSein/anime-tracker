@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Bell, BellOff, BellRing, Loader2 } from 'lucide-react';
 import { apiFetch } from '../services/api';
+import { useI18n } from '../i18n';
 
 // PUBLIC_URL es /anime-tracker en GitHub Pages, '' en localhost
 const SW_URL = (process.env.PUBLIC_URL || '') + '/sw-anime.js';
@@ -15,6 +16,7 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 const NotificationButton = () => {
+  const { t } = useI18n();
   const [subscribed, setSubscribed] = useState(false);
   const [permission, setPermission] = useState('default');
   const [loading, setLoading] = useState(false);
@@ -77,7 +79,7 @@ const NotificationButton = () => {
   const doSubscribe = async () => {
     const perm = await Notification.requestPermission();
     setPermission(perm);
-    if (perm !== 'granted') throw new Error('Permiso denegado');
+    if (perm !== 'granted') throw new Error(t('push.permissionDenied'));
 
     let reg = await navigator.serviceWorker.getRegistration();
     if (!reg) {
@@ -87,9 +89,9 @@ const NotificationButton = () => {
     const readyReg = await navigator.serviceWorker.ready;
 
     const resp = await apiFetch('/push/vapid-public-key');
-    if (!resp.ok) throw new Error(`Error VAPID (${resp.status})`);
+    if (!resp.ok) throw new Error(t('push.vapidError', { status: resp.status }));
     const { publicKey } = await resp.json();
-    if (!publicKey) throw new Error('VAPID_PUBLIC_KEY no configurada en el servidor');
+    if (!publicKey) throw new Error(t('push.vapidMissing'));
 
     const sub = await readyReg.pushManager.subscribe({
       userVisibleOnly: true,
@@ -97,7 +99,7 @@ const NotificationButton = () => {
     });
 
     const token = localStorage.getItem('token');
-    if (!token) throw new Error('No hay sesion');
+    if (!token) throw new Error(t('push.noSession'));
 
     const saveResp = await apiFetch('/push/subscribe', {
       method: 'POST',
@@ -108,7 +110,7 @@ const NotificationButton = () => {
     });
     if (!saveResp.ok) {
       const err = await saveResp.json();
-      throw new Error(`Error guardando: ${err.error}`);
+      throw new Error(t('push.saveError', { error: err.error }));
     }
 
     setSubscribed(true);
@@ -132,12 +134,12 @@ const NotificationButton = () => {
 
   if (!supported) {
     return (
-      <div className="menu-item menu-item-static" title="Tu navegador no soporta notificaciones push">
+      <div className="menu-item menu-item-static" title={t('push.unsupportedTitle')}>
         <span className="menu-item-main">
           <BellOff size={16} />
-          <span>Notificaciones</span>
+          <span>{t('push.title')}</span>
         </span>
-        <span className="menu-item-status">No disponible</span>
+        <span className="menu-item-status">{t('push.unavailable')}</span>
       </div>
     );
   }
@@ -146,10 +148,10 @@ const NotificationButton = () => {
   const statusLabel = loading
     ? '...'
     : permission === 'denied'
-      ? 'Bloqueadas'
+      ? t('push.blocked')
       : isActive
-        ? 'Activadas'
-        : 'Desactivadas';
+        ? t('push.active')
+        : t('push.inactive');
 
   return (
     <div className="notif-menu-item">
@@ -158,8 +160,8 @@ const NotificationButton = () => {
         onClick={handleToggle}
         disabled={loading || permission === 'denied'}
         title={
-          permission === 'denied' ? 'Notificaciones bloqueadas en tu navegador' :
-          isActive ? 'Desactivar notificaciones' : 'Activar notificaciones de episodios'
+          permission === 'denied' ? t('push.blockedTitle') :
+          isActive ? t('push.disable') : t('push.enable')
         }
         className="menu-item menu-item-button"
       >
@@ -173,7 +175,7 @@ const NotificationButton = () => {
           ) : (
             <Bell size={16} />
           )}
-          <span>Notificaciones</span>
+          <span>{t('push.title')}</span>
         </span>
         <span className={`menu-item-status ${isActive ? 'is-active' : ''}`}>
           {statusLabel}
@@ -182,7 +184,7 @@ const NotificationButton = () => {
 
       {permission === 'denied' && (
         <div className="menu-item-message">
-          Habilitá las notificaciones desde la configuración del navegador.
+          {t('push.blockedMessage')}
         </div>
       )}
       {errorMsg && (

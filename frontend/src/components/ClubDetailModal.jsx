@@ -4,6 +4,7 @@ import {
   LogOut, Loader2, User
 } from 'lucide-react';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
 const ClubDetailModal = ({
   club,
@@ -17,6 +18,7 @@ const ClubDetailModal = ({
   onLeave,
   onJoin
 }) => {
+  const { t } = useI18n();
   const containerRef = useModal(onClose);
 
   const isOwner = club.owner_username === user?.username;
@@ -30,12 +32,12 @@ const ClubDetailModal = ({
         ref={containerRef}
         role="dialog"
         aria-modal="true"
-        aria-label={`Perfil de ${club.name}`}
+        aria-label={t('club.profile.aria', { club: club.name })}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="social-head">
-          <span className="social-head-title"><Users size={18} /> Perfil del club</span>
-          <button type="button" className="anime-details-close" onClick={onClose} aria-label="Cerrar">
+          <span className="social-head-title"><Users size={18} /> {t('club.profile.title')}</span>
+          <button type="button" className="anime-details-close" onClick={onClose} aria-label={t('common.close')}>
             <X size={18} />
           </button>
         </div>
@@ -43,7 +45,7 @@ const ClubDetailModal = ({
         <div className="wa-club-detail-scroll">
         <div className="wa-club-detail-cover">
           {club.cover_url ? (
-            <img src={club.cover_url} alt={`Portada de ${club.name}`} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+            <img src={club.cover_url} alt={t('club.profile.coverAlt', { club: club.name })} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
           ) : (
             <span className="wa-club-detail-cover-placeholder">{club.name}</span>
           )}
@@ -65,8 +67,8 @@ const ClubDetailModal = ({
             <div className="wa-club-detail-meta">
               <span>@{club.owner_username}</span>
               <span>·</span>
-              <span><Users size={13} /> {memberCount} {memberCount === 1 ? 'miembro' : 'miembros'}</span>
-              {club.is_private && <span className="wa-club-detail-private"><Lock size={11} /> Privado</span>}
+              <span><Users size={13} /> {t('club.memberCount', { count: memberCount })}</span>
+              {club.is_private && <span className="wa-club-detail-private"><Lock size={11} /> {t('club.private')}</span>}
             </div>
           </div>
         </div>
@@ -77,20 +79,20 @@ const ClubDetailModal = ({
           {club.joined && (
             <>
               <button type="button" className="btn-details-primary" onClick={onOpenPosts}>
-                <FileText size={15} /> Publicaciones
+                <FileText size={15} /> {t('club.posts')}
               </button>
               <button type="button" className="btn-details-secondary" onClick={onOpenChat}>
-                <MessageCircle size={15} /> Chat
+                <MessageCircle size={15} /> {t('club.chat')}
               </button>
             </>
           )}
           {isOwner && (
             <>
               <button type="button" className="btn-details-secondary" onClick={onEdit}>
-                <Pencil size={15} /> Editar
+                <Pencil size={15} /> {t('club.edit')}
               </button>
               <button type="button" className="btn-details-secondary" onClick={onInvite}>
-                <UserPlus size={15} /> Invitar
+                <UserPlus size={15} /> {t('club.inviteAction')}
               </button>
             </>
           )}
@@ -101,7 +103,7 @@ const ClubDetailModal = ({
               onClick={onLeave}
               disabled={busy}
             >
-              {busy ? <Loader2 size={15} className="spin" /> : <LogOut size={15} />} Salir
+              {busy ? <Loader2 size={15} className="spin" /> : <LogOut size={15} />} {t('club.leave')}
             </button>
           )}
           {!club.joined && !club.is_private && (
@@ -111,17 +113,17 @@ const ClubDetailModal = ({
               onClick={onJoin}
               disabled={busy}
             >
-              {busy ? <Loader2 size={15} className="spin" /> : <UserPlus size={15} />} Unirme
+              {busy ? <Loader2 size={15} className="spin" /> : <UserPlus size={15} />} {t('club.join')}
             </button>
           )}
           {!club.joined && club.is_private && (
-            <span className="social-note"><Lock size={12} /> Necesitás una invitación para unirte</span>
+            <span className="social-note"><Lock size={12} /> {t('club.inviteNeeded')}</span>
           )}
         </div>
 
         {(club.members || []).length > 0 && (
           <div className="wa-club-detail-members">
-            <h4><User size={15} /> Miembros</h4>
+            <h4><User size={15} /> {t('club.members')}</h4>
             <ul className="social-list">
               {(club.members || []).map((member) => (
                 <li key={member.user_id} className="social-item">
@@ -135,7 +137,7 @@ const ClubDetailModal = ({
                     </span>
                     <span>{member.username}</span>
                   </div>
-                  {member.role === 'owner' && <span className="social-note">Dueño</span>}
+                  {member.role === 'owner' && <span className="social-note">{t('club.owner')}</span>}
                 </li>
               ))}
             </ul>

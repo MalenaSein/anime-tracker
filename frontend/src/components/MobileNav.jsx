@@ -1,5 +1,6 @@
 import React from 'react';
 import { BookOpen, CalendarDays, User, Users } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 const MobileNav = ({
   user,
@@ -14,10 +15,11 @@ const MobileNav = ({
   onOpenProfile,
   onOpenFriends
 }) => {
+  const { t } = useI18n();
   const avatarUrl = user?.avatarUrl || '';
 
   return (
-    <nav className="mobile-bottom-nav" aria-label="Navegación principal">
+    <nav className="mobile-bottom-nav" aria-label={t('nav.mainLabel')}>
       <button
         type="button"
         className={`mobile-nav-btn ${isListTab || showStatistics || showSearch ? 'is-active' : ''}`}
@@ -25,18 +27,18 @@ const MobileNav = ({
         aria-current={isListTab || showStatistics || showSearch ? 'page' : undefined}
       >
         <BookOpen size={19} />
-        <span>Animes</span>
+        <span>{t('nav.animes')}</span>
       </button>
 
       <button
         type="button"
         className={`mobile-nav-btn ${showClubs ? 'is-active' : ''}`}
         onClick={onOpenFriends}
-        aria-label="Social: amigos"
+        aria-label={t('nav.socialLabel')}
         aria-current={showClubs ? 'page' : undefined}
       >
         <Users size={19} />
-        <span>Social</span>
+        <span>{t('nav.social')}</span>
       </button>
 
       <button
@@ -46,14 +48,14 @@ const MobileNav = ({
         aria-current={showSchedule ? 'page' : undefined}
       >
         <CalendarDays size={19} />
-        <span>Calendario</span>
+        <span>{t('nav.calendar')}</span>
       </button>
 
       <button
         type="button"
         className={`mobile-nav-btn mobile-nav-profile ${showProfile ? 'is-active' : ''}`}
         onClick={onOpenProfile}
-        aria-label="Perfil"
+        aria-label={t('nav.profile')}
         aria-current={showProfile ? 'page' : undefined}
       >
         <span className="mobile-nav-avatar" aria-hidden="true">
@@ -66,7 +68,7 @@ const MobileNav = ({
             />
           )}
         </span>
-        <span>Perfil</span>
+        <span>{t('nav.profile')}</span>
       </button>
     </nav>
   );

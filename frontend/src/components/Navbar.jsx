@@ -1,15 +1,17 @@
 import React from 'react';
 import { User } from 'lucide-react';
 import NotificationBell from './NotificationBell';
+import { useI18n } from '../i18n';
 
 const Navbar = ({ user, onOpenProfile, onOpenSocial, onOpenClubs, onOpenChat, onOpenCalendar }) => {
+  const { t } = useI18n();
   return (
     <div className="navbar">
       <div className="navbar-brand">
         <span className="navbar-mark" aria-hidden="true" />
         <div>
-          <h1 className="navbar-title">Anime Tracker</h1>
-          <p className="navbar-subtitle hide-mobile">Gestioná tu colección de anime</p>
+          <h1 className="navbar-title">{t('app.name')}</h1>
+          <p className="navbar-subtitle hide-mobile">{t('app.tagline')}</p>
         </div>
       </div>
 
@@ -25,8 +27,8 @@ const Navbar = ({ user, onOpenProfile, onOpenSocial, onOpenClubs, onOpenChat, on
           type="button"
           onClick={onOpenProfile}
           className="navbar-icon-btn"
-          aria-label="Mi perfil"
-          title="Mi perfil"
+          aria-label={t('navbar.profile')}
+          title={t('navbar.profile')}
           style={{ position: 'relative', overflow: 'hidden' }}
         >
           <User size={18} />

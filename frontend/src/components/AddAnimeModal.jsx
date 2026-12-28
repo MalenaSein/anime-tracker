@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
 const parseCapitulos = (value) => {
   if (value === '' || value === null || value === undefined) return 0;
@@ -8,6 +9,7 @@ const parseCapitulos = (value) => {
 };
 
 const AddAnimeModal = ({ show, onClose, onAdd }) => {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({
     nombre: '',
     capitulos_vistos: ''
@@ -153,25 +155,25 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
         aria-labelledby="add-anime-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="add-anime-title" style={styles.title}>Agregar Nuevo Anime</h2>
+        <h2 id="add-anime-title" style={styles.title}>{t('addAnime.title')}</h2>
         
         <div style={styles.formContainer}>
           <div>
-            <label htmlFor="add-anime-nombre" style={styles.label}>Nombre</label>
+            <label htmlFor="add-anime-nombre" style={styles.label}>{t('addAnime.name')}</label>
             <input
               id="add-anime-nombre"
               type="text"
               value={formData.nombre}
               onChange={(e) => setFormData({...formData, nombre: e.target.value})}
               style={styles.input}
-              placeholder="Ej: Naruto Shippuden"
+              placeholder={t('addAnime.namePlaceholder')}
               required
               autoFocus
             />
           </div>
 
           <div>
-            <label htmlFor="add-anime-capitulos" style={styles.label}>Capítulos Vistos</label>
+            <label htmlFor="add-anime-capitulos" style={styles.label}>{t('addAnime.episodes')}</label>
             <input
               id="add-anime-capitulos"
               type="number"
@@ -190,7 +192,7 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
               onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
               onMouseOut={(e) => e.target.style.background = 'var(--surface-2)'}
             >
-              Cancelar
+              {t('common.cancel')}
             </button>
             <button
               onClick={handleSubmit}
@@ -199,12 +201,12 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
               onMouseOut={(e) => e.target.style.background = 'var(--primary)'}
               disabled={!formData.nombre.trim() || submitting}
             >
-              {submitting ? 'Agregando...' : 'Agregar'}
+              {submitting ? t('addAnime.adding') : t('addAnime.submit')}
             </button>
           </div>
 
           <p style={styles.hint} className="hide-mobile">
-            💡 Presiona <strong>Enter</strong> para agregar o <strong>Esc</strong> para cancelar
+            {t('addAnime.hint', { enter: 'Enter', esc: 'Esc' })}
           </p>
         </div>
       </div>

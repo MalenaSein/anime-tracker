@@ -11,6 +11,19 @@ export const API_ORIGIN = API_URL.replace(/\/api$/, '');
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const REQUEST_TIMEOUT_MS = 30000;
 
+// Idioma activo para el header Accept-Language: así el backend puede localizar
+// errores y notificaciones. El perfil del usuario manda; si no, lo guardado.
+export const getRequestLanguage = () => {
+  try {
+    const stored = localStorage.getItem('language');
+    if (stored) return stored;
+  } catch {
+    // localStorage no disponible
+  }
+  if (typeof navigator !== 'undefined' && navigator.language) return navigator.language;
+  return 'es';
+};
+
 // Claves de respuesta que contienen rutas de medios subidos al backend.
 // El backend guarda rutas relativas (canónicas) y acá las hacemos absolutas
 // para que funcionen aunque el frontend viva en otro origen (GitHub Pages).
@@ -70,6 +83,7 @@ export const apiFetch = async (path, options = {}, retried = false) => {
 
   const headers = { ...(options.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
+  headers['Accept-Language'] = getRequestLanguage();
 
   const controller = new AbortController();
   const externalSignal = options.signal;
@@ -249,6 +263,12 @@ export const profileAPI = {
     method: 'PUT',
     headers: JSON_HEADERS,
     body: JSON.stringify(data)
+  }),
+
+  updateLanguage: (language) => jsonRequest('/profile/language', {
+    method: 'PATCH',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ language })
   }),
 
   uploadAvatar: (image) => jsonRequest('/profile/avatar', {

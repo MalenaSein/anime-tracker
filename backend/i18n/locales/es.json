@@ -1,0 +1,59 @@
+{
+  "errors": {
+    "common": {
+      "missingToken": "No se proporcionó token de autenticación",
+      "invalidTokenFormat": "Formato de token inválido",
+      "invalidToken": "Token inválido",
+      "sessionExpired": "Sesión expirada, por favor inicia sesión nuevamente",
+      "firebaseNoEmail": "El token de Firebase no incluye un email",
+      "accountConflict": "Ese email ya está vinculado a otra cuenta",
+      "emailNotVerified": "Verificá tu email antes de iniciar sesión con esta cuenta",
+      "legacyAuthDisabled": "La autenticación legacy no está disponible",
+      "userNotFound": "Tu cuenta ya no existe. Iniciá sesión nuevamente.",
+      "authError": "Error de autenticación",
+      "dbUnavailable": "Base de datos no disponible. Intentá nuevamente más tarde.",
+      "invalidLanguage": "Idioma no soportado. Opciones: es, en",
+      "invalidNotification": "Notificación inválida",
+      "notificationNotFound": "Notificación no encontrada",
+      "noNotificationPreferences": "No se recibieron preferencias de notificaciones",
+      "languageRequired": "El idioma es obligatorio"
+    }
+  },
+  "notifications": {
+    "friendAccepted": {
+      "title": "Solicitud de amistad aceptada",
+      "body": "{actor} aceptó tu solicitud de amistad"
+    },
+    "friendRequest": {
+      "title": "Nueva solicitud de amistad",
+      "body": "{actor} te envió una solicitud de amistad"
+    },
+    "clubInvite": {
+      "title": "Invitación al club {club}",
+      "body": "{actor} te invitó a unirte a \"{club}\""
+    },
+    "clubPost": {
+      "title": "Nueva publicación en {club}",
+      "body": "{actor} publicó: {preview}"
+    },
+    "clubMessage": {
+      "title": "Nuevo mensaje en {club}",
+      "body": "{actor} escribió: {preview}"
+    },
+    "directMessage": {
+      "title": "Mensaje de {actor}"
+    },
+    "watchPartyInvite": {
+      "title": "{actor} te invitó a ver \"{anime}\"",
+      "body": "Entrá a la sesión y miren juntos, con chat incluido."
+    },
+    "watchPartyMessage": {
+      "title": "Mensaje en la sesión de \"{anime}\"",
+      "body": "{actor}: {preview}"
+    },
+    "newEpisode": {
+      "title": "🎬 Nuevo episodio: {anime}",
+      "body": "\"{anime}\" empieza ahora según tu calendario."
+    }
+  }
+}

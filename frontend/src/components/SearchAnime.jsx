@@ -3,8 +3,10 @@ import { Search, Star, Plus, Check, Loader2 } from 'lucide-react';
 import { animeAPI } from '../services/api';
 import AnimeCover from './AnimeCover';
 import NewsFeed from './NewsFeed';
+import { useI18n } from '../i18n';
 
 const SearchAnime = ({ onAdd }) => {
+  const { t } = useI18n();
   const [term, setTerm] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -24,7 +26,7 @@ const SearchAnime = ({ onAdd }) => {
       setResults(Array.isArray(data.results) ? data.results : []);
       setSearched(true);
     } catch (err) {
-      setError(err.message || 'No se pudo buscar. Intentá nuevamente.');
+      setError(err.message || t('search.error'));
       setResults([]);
     } finally {
       setLoading(false);
@@ -53,8 +55,8 @@ const SearchAnime = ({ onAdd }) => {
           value={term}
           onChange={(event) => setTerm(event.target.value)}
           className="anime-details-input"
-          placeholder="Buscá un anime por nombre..."
-          aria-label="Buscar anime"
+          placeholder={t('search.placeholder')}
+          aria-label={t('search.ariaLabel')}
           maxLength={100}
           autoComplete="off"
         />
@@ -62,8 +64,8 @@ const SearchAnime = ({ onAdd }) => {
           type="submit"
           className="btn-details-primary wa-search-btn"
           disabled={loading || !term.trim()}
-          aria-label="Buscar"
-          title="Buscar"
+          aria-label={t('common.search')}
+          title={t('common.search')}
         >
           {loading ? <Loader2 size={14} className="spin" /> : <Search size={14} />}
         </button>
@@ -76,7 +78,7 @@ const SearchAnime = ({ onAdd }) => {
       )}
 
       {searched && !loading && !error && results.length === 0 && (
-        <div className="list-empty">No se encontraron animes para “{term.trim()}”.</div>
+        <div className="list-empty">{t('search.noResults', { term: term.trim() })}</div>
       )}
 
       {results.length > 0 && (
@@ -85,9 +87,9 @@ const SearchAnime = ({ onAdd }) => {
             <article key={item.external_id} className="search-anime-card">
               <div className="search-anime-cover">
                 {item.imagen_url ? (
-                  <AnimeCover src={item.imagen_url} alt="" fallbackText="Sin portada" />
+                  <AnimeCover src={item.imagen_url} alt="" fallbackText={t('search.noCover')} />
                 ) : (
-                  <span className="search-anime-cover-fallback">Sin portada</span>
+                  <span className="search-anime-cover-fallback">{t('search.noCover')}</span>
                 )}
               </div>
               <div className="search-anime-info">
@@ -102,7 +104,7 @@ const SearchAnime = ({ onAdd }) => {
                     </span>
                   )}
                   {item.formato && <span>{item.formato}</span>}
-                  {item.episodios != null && <span>{item.episodios} eps</span>}
+                  {item.episodios != null && <span>{t('search.eps', { count: item.episodios })}</span>}
                   {item.anio != null && <span>{item.anio}</span>}
                 </div>
                 {item.generos && <div className="search-anime-genres">{item.generos}</div>}
@@ -114,10 +116,10 @@ const SearchAnime = ({ onAdd }) => {
                   onClick={() => handleAdd(item)}
                 >
                   {item.en_lista
-                    ? <><Check size={15} /> En tu lista</>
+                    ? <><Check size={15} /> {t('search.inList')}</>
                     : addingId === item.external_id
-                      ? <><Loader2 size={15} /> Agregando...</>
-                      : <><Plus size={15} /> Agregar</>}
+                      ? <><Loader2 size={15} /> {t('search.adding')}</>
+                      : <><Plus size={15} /> {t('search.add')}</>}
                 </button>
               </div>
             </article>

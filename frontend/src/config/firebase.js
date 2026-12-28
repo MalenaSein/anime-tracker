@@ -21,5 +21,15 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
-// Configurar idioma español en los popups de Google
-auth.languageCode = 'es';
+// Idioma de los popups de Firebase (Google, recuperación de contraseña, etc.).
+// Sigue el idioma elegido por el usuario, con 'es' como fallback.
+const firebaseLanguage = (() => {
+  try {
+    const stored = localStorage.getItem('language');
+    if (stored) return stored;
+  } catch {
+    // localStorage no disponible
+  }
+  return (typeof navigator !== 'undefined' && navigator.language) || 'es';
+})();
+auth.languageCode = firebaseLanguage;

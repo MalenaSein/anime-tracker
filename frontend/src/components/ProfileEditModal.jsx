@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Image as ImageIcon, Loader2, Save, User, X } from 'lucide-react';
 import { animeAPI, authAPI, profileAPI } from '../services/api';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
 const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpdated }) => {
+  const { t } = useI18n();
   const profile = data?.profile || {};
   const [username, setUsername] = useState(user?.username || '');
   const [bio, setBio] = useState(profile.bio || '');
@@ -45,7 +47,7 @@ const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpd
 
     const trimmedUsername = username.trim();
     if (trimmedUsername.length < 3 || trimmedUsername.length > 50) {
-      setError('El nombre de usuario debe tener entre 3 y 50 caracteres');
+      setError(t('profile.edit.usernameMin'));
       return;
     }
 
@@ -78,7 +80,7 @@ const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpd
         localStorage.setItem('user', JSON.stringify(nextUser));
         if (onUserUpdated) onUserUpdated(nextUser);
       }
-      setError(err.message || 'No se pudo guardar el perfil');
+      setError(err.message || t('profile.edit.saveError'));
     } finally {
       setSaving(false);
     }
@@ -91,12 +93,12 @@ const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpd
         ref={containerRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Editar perfil"
+        aria-label={t('profile.edit.title')}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="profile-sheet-head">
-          <h3>Editar perfil</h3>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
+          <h3>{t('profile.edit.title')}</h3>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
             <X size={19} />
           </button>
         </div>
@@ -109,8 +111,8 @@ const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpd
               {avatarUrl ? <img src={avatarUrl} alt="" /> : <User size={20} />}
             </span>
             <span>
-              <strong>Foto de perfil</strong>
-              <small>{avatarUrl ? 'Cambiar foto' : 'Agregar foto'}</small>
+              <strong>{t('profile.edit.profilePhoto')}</strong>
+              <small>{avatarUrl ? t('profile.edit.changePhoto') : t('profile.edit.addPhoto')}</small>
             </span>
           </button>
 
@@ -119,15 +121,15 @@ const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpd
               {bannerUrl ? <img src={bannerUrl} alt="" /> : <ImageIcon size={20} />}
             </span>
             <span>
-              <strong>Banner</strong>
-              <small>{bannerUrl ? 'Cambiar banner' : 'Agregar banner'}</small>
+              <strong>{t('profile.edit.banner')}</strong>
+              <small>{bannerUrl ? t('profile.edit.changeBanner') : t('profile.edit.addBanner')}</small>
             </span>
           </button>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="profile-field">
-            <label htmlFor="profile-edit-username">Nombre de usuario</label>
+            <label htmlFor="profile-edit-username">{t('common.username')}</label>
             <input
               id="profile-edit-username"
               type="text"
@@ -141,26 +143,26 @@ const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpd
           </div>
 
           <div className="profile-field">
-            <label htmlFor="profile-edit-bio">Biografía ({bio.length}/160)</label>
+            <label htmlFor="profile-edit-bio">{t('profile.edit.bioLabel', { count: bio.length })}</label>
             <textarea
               id="profile-edit-bio"
               value={bio}
               onChange={(event) => setBio(event.target.value)}
               maxLength={160}
-              placeholder="Contá algo sobre vos o tu anime favorito"
+              placeholder={t('profile.edit.bioPlaceholder')}
               disabled={saving}
             />
           </div>
 
           <div className="profile-field">
-            <label htmlFor="profile-edit-favorite">Anime favorito</label>
+            <label htmlFor="profile-edit-favorite">{t('profile.edit.favorite')}</label>
             <select
               id="profile-edit-favorite"
               value={favoriteAnimeId}
               onChange={(event) => setFavoriteAnimeId(event.target.value)}
               disabled={saving || loadingAnimes}
             >
-              <option value="">{loadingAnimes ? 'Cargando animes...' : 'Sin favorito'}</option>
+              <option value="">{loadingAnimes ? t('profile.edit.loadingAnimes') : t('profile.edit.noFavorite')}</option>
               {animes.map((anime) => (
                 <option key={anime.id} value={anime.id}>{anime.nombre}</option>
               ))}
@@ -168,7 +170,7 @@ const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpd
           </div>
 
           <div className="profile-field profile-field-inline">
-            <label htmlFor="profile-edit-accent">Color de acento</label>
+            <label htmlFor="profile-edit-accent">{t('profile.edit.accent')}</label>
             <input
               id="profile-edit-accent"
               type="color"
@@ -186,18 +188,18 @@ const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpd
               disabled={saving}
             />
             <span>
-              Perfil público
-              <small>Si está desactivado, otros usuarios no pueden ver tu perfil por @{username || user.username}.</small>
+              {t('profile.edit.public')}
+              <small>{t('profile.edit.publicHint', { username: username || user.username })}</small>
             </span>
           </label>
 
           <div className="profile-sheet-actions">
             <button type="button" className="btn btn-ghost" onClick={onClose} disabled={saving}>
-              Cancelar
+              {t('common.cancel')}
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
-              {saving ? 'Guardando...' : 'Guardar perfil'}
+              {saving ? t('common.saving') : t('profile.edit.save')}
             </button>
           </div>
         </form>

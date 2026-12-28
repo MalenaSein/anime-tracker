@@ -3,8 +3,10 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import ThemeToggle from '../components/ThemeToggle';
 import { usernameFromEmail } from '../utils/user';
+import { useI18n } from '../i18n';
 
 const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -31,7 +33,7 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
         setError(result.error);
       }
     } catch {
-      setError('Error al conectar con el servidor');
+      setError(t('auth.login.connectionError'));
     } finally {
       setLoading(false);
     }
@@ -55,7 +57,7 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
         setError(result.error);
       }
     } catch {
-      setError('Error al iniciar sesión con Google');
+      setError(t('auth.login.googleError'));
     } finally {
       setLoadingGoogle(false);
     }
@@ -66,16 +68,16 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
       <ThemeToggle className="auth-theme-toggle" />
       <div className="auth-card">
         <div className="auth-header">
-          <div className="auth-eyebrow">Anime Tracker</div>
-          <h1 className="auth-title">Iniciar sesión</h1>
-          <p className="auth-subtitle">Ingresá para continuar con tu colección</p>
+          <div className="auth-eyebrow">{t('app.name')}</div>
+          <h1 className="auth-title">{t('auth.login.title')}</h1>
+          <p className="auth-subtitle">{t('auth.login.subtitle')}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
           {error && <div className="form-error" role="alert">{error}</div>}
 
           <div className="field">
-            <label htmlFor="login-email" className="field-label">Email</label>
+            <label htmlFor="login-email" className="field-label">{t('common.email')}</label>
             <input
               id="login-email"
               type="email"
@@ -89,7 +91,7 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
           </div>
 
           <div className="field">
-            <label htmlFor="login-password" className="field-label">Contraseña</label>
+            <label htmlFor="login-password" className="field-label">{t('common.password')}</label>
             <div className="input-wrapper">
               <input
                 id="login-password"
@@ -106,7 +108,7 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
                 onClick={() => setShowPassword(!showPassword)}
                 className="eye-btn"
                 tabIndex={-1}
-                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                aria-label={showPassword ? t('common.hidePassword') : t('common.showPassword')}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
@@ -115,17 +117,17 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
 
           <div className="auth-forgot">
             <button type="button" onClick={onForgotPassword} className="link-btn">
-              ¿Olvidaste tu contraseña?
+              {t('auth.login.forgot')}
             </button>
           </div>
 
           <button type="submit" disabled={loading} className="btn btn-primary auth-submit">
-            {loading ? 'Iniciando sesión...' : 'Iniciar sesión'}
+            {loading ? t('auth.login.submitting') : t('auth.login.submit')}
           </button>
         </form>
 
         <div className="auth-divider">
-          <span>o continuá con</span>
+          <span>{t('auth.login.divider')}</span>
         </div>
 
         <button
@@ -140,20 +142,20 @@ const Login = ({ onLogin, onSwitchToRegister, onForgotPassword }) => {
             <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
             <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
           </svg>
-          {loadingGoogle ? 'Conectando...' : 'Continuar con Google'}
+          {loadingGoogle ? t('auth.login.googleLoading') : t('auth.login.google')}
         </button>
 
         <div className="auth-footer">
-          ¿No tenés cuenta?{' '}
+          {t('auth.login.noAccount')}{' '}
           <button onClick={onSwitchToRegister} className="link-btn">
-            Registrate aquí
+            {t('auth.login.registerLink')}
           </button>
         </div>
 
         <div className="auth-legal" style={{ marginTop: '1rem', textAlign: 'center', fontSize: '0.75rem' }}>
-          <a href={`${process.env.PUBLIC_URL || ''}/terms.html`}>Términos</a>
+          <a href={`${process.env.PUBLIC_URL || ''}/terms.html`}>{t('auth.login.terms')}</a>
           {' · '}
-          <a href={`${process.env.PUBLIC_URL || ''}/privacy.html`}>Privacidad</a>
+          <a href={`${process.env.PUBLIC_URL || ''}/privacy.html`}>{t('auth.login.privacy')}</a>
         </div>
       </div>
     </div>
