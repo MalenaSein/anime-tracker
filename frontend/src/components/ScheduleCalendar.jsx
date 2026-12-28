@@ -3,8 +3,9 @@ import { Bell, BellOff, Plus, X, Clock, Calendar as CalendarIcon, ChevronLeft, C
 import { scheduleAPI } from '../services/api';
 import { readStoredDay, writeStoredDay } from '../utils/navigation';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
-const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const getDayNames = (t) => t('schedule.dayNames');
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = ['00', '15', '30', '45'];
 
@@ -382,6 +383,7 @@ const createStyles = (isMobile) => ({
 });
 
 const ScheduleItemComponent = ({ schedule, anime, onDelete, onToggle, onEdit, styles }) => {
+  const { t } = useI18n();
   const [isHovered, setIsHovered] = useState(false);
   const [isDeleteHovered, setIsDeleteHovered] = useState(false);
 
@@ -399,7 +401,7 @@ const ScheduleItemComponent = ({ schedule, anime, onDelete, onToggle, onEdit, st
     >
       <div style={{ flex: 1, overflow: 'hidden' }}>
         <div style={styles.animeName} title={anime?.nombre}>
-          {anime?.nombre || 'Anime Desconocido'}
+          {anime?.nombre || t('schedule.unknownAnime')}
         </div>
         <div style={styles.scheduleTime}>
           <Clock size={10} />
@@ -407,8 +409,8 @@ const ScheduleItemComponent = ({ schedule, anime, onDelete, onToggle, onEdit, st
         </div>
       </div>
       <button
-        title={schedule.notification_enabled ? 'Desactivar notificación' : 'Activar notificación'}
-        aria-label={schedule.notification_enabled ? 'Desactivar notificación' : 'Activar notificación'}
+        title={schedule.notification_enabled ? t('schedule.disableNotification') : t('schedule.enableNotification')}
+        aria-label={schedule.notification_enabled ? t('schedule.disableNotification') : t('schedule.enableNotification')}
         style={styles.deleteButton}
         onClick={(e) => {
           e.stopPropagation();
@@ -418,8 +420,8 @@ const ScheduleItemComponent = ({ schedule, anime, onDelete, onToggle, onEdit, st
         {schedule.notification_enabled ? <Bell size={12} /> : <BellOff size={12} />}
       </button>
       <button
-        title="Editar horario"
-        aria-label="Editar horario"
+        title={t('schedule.editSchedule')}
+        aria-label={t('schedule.editSchedule')}
         style={styles.deleteButton}
         onClick={(e) => {
           e.stopPropagation();
@@ -429,8 +431,8 @@ const ScheduleItemComponent = ({ schedule, anime, onDelete, onToggle, onEdit, st
         <Edit2 size={12} />
       </button>
       <button
-        title="Eliminar horario"
-        aria-label="Eliminar horario"
+        title={t('schedule.deleteSchedule')}
+        aria-label={t('schedule.deleteSchedule')}
         style={{
           ...styles.deleteButton,
           ...(isDeleteHovered ? styles.deleteButtonHover : {})
@@ -452,6 +454,8 @@ const ScheduleItemComponent = ({ schedule, anime, onDelete, onToggle, onEdit, st
 const MobileCalendar = ({
   styles, animes, selectedDay, navigateDay, getSchedulesForCell, openAddModal, onDelete, onToggle, onEdit
 }) => {
+  const { t } = useI18n();
+  const DAYS = getDayNames(t);
   const isToday = selectedDay === getTodayIndex();
 
   return (
@@ -460,7 +464,7 @@ const MobileCalendar = ({
         <button
           onClick={() => navigateDay(-1)}
           style={styles.navButton}
-          aria-label="Día anterior"
+          aria-label={t('schedule.prevDay')}
           onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
           onMouseOut={(e) => e.target.style.background = 'var(--border)'}
         >
@@ -468,12 +472,12 @@ const MobileCalendar = ({
         </button>
         <div style={styles.dayTitleGroup}>
           <div style={styles.dayTitle}>{DAYS[selectedDay]}</div>
-          {isToday && <span style={styles.todayBadge}>Hoy</span>}
+          {isToday && <span style={styles.todayBadge}>{t('schedule.today')}</span>}
         </div>
         <button
           onClick={() => navigateDay(1)}
           style={styles.navButton}
-          aria-label="Día siguiente"
+          aria-label={t('schedule.nextDay')}
           onMouseOver={(e) => e.target.style.background = 'var(--border-strong)'}
           onMouseOut={(e) => e.target.style.background = 'var(--border)'}
         >
@@ -491,7 +495,7 @@ const MobileCalendar = ({
               key={hour}
               role="button"
               tabIndex={0}
-              aria-label={`Agregar horario el ${DAYS[selectedDay]} a las ${hour.toString().padStart(2, '0')}:00`}
+              aria-label={t('schedule.addScheduleAt', { day: DAYS[selectedDay], time: `${hour.toString().padStart(2, '0')}:00` })}
               style={{
                 ...styles.hourCard,
                 ...(hasSchedules ? {} : styles.hourCardEmpty)
@@ -519,7 +523,7 @@ const MobileCalendar = ({
                       openAddModal(selectedDay, hour);
                     }}
                   >
-                    <Plus size={14} /> Agregar
+                    <Plus size={14} /> {t('schedule.add')}
                   </button>
                 )}
               </div>
@@ -551,6 +555,8 @@ const MobileCalendar = ({
 };
 
 const CellContent = ({ dayIndex, hour, styles, getSchedulesForCell, openAddModal, animes, onDelete, onToggle, onEdit }) => {
+  const { t } = useI18n();
+  const DAYS = getDayNames(t);
   const [isHovered, setIsHovered] = useState(false);
   const cellSchedules = getSchedulesForCell(dayIndex, hour);
 
@@ -558,7 +564,7 @@ const CellContent = ({ dayIndex, hour, styles, getSchedulesForCell, openAddModal
     <div
       role="button"
       tabIndex={0}
-      aria-label={`Agregar horario el ${DAYS[dayIndex]} a las ${hour.toString().padStart(2, '0')}:00`}
+      aria-label={t('schedule.addScheduleAt', { day: DAYS[dayIndex], time: `${hour.toString().padStart(2, '0')}:00` })}
       style={{
         ...styles.cell,
         ...(isHovered ? styles.cellHover : {})
@@ -591,7 +597,7 @@ const CellContent = ({ dayIndex, hour, styles, getSchedulesForCell, openAddModal
       {isHovered && cellSchedules.length === 0 && (
         <button style={styles.addButton}>
           <Plus size={14} />
-          Agregar
+          {t('schedule.add')}
         </button>
       )}
     </div>
@@ -600,10 +606,12 @@ const CellContent = ({ dayIndex, hour, styles, getSchedulesForCell, openAddModal
 
 // COMPONENTE DESKTOP
 const DesktopCalendar = ({ styles, animes, getSchedulesForCell, openAddModal, onDelete, onToggle, onEdit }) => {
+  const { t } = useI18n();
+  const DAYS = getDayNames(t);
   return (
     <div style={styles.calendarWrapper}>
       <div style={styles.calendarGrid}>
-        <div style={styles.headerCell}>Hora</div>
+        <div style={styles.headerCell}>{t('schedule.hour')}</div>
         {DAYS.map((day, index) => (
           <div key={index} style={styles.headerCell}>
             {day}
@@ -640,6 +648,8 @@ const DesktopCalendar = ({ styles, animes, getSchedulesForCell, openAddModal, on
 const AddScheduleModal = ({
   styles, isMobile, editing, selectedCell, formData, setFormData, errorMsg, animes, onAdd, onClose
 }) => {
+  const { t } = useI18n();
+  const DAYS = getDayNames(t);
   const [isPrimaryHovered, setIsPrimaryHovered] = useState(false);
   const [isSecondaryHovered, setIsSecondaryHovered] = useState(false);
   const [isSelectFocused, setIsSelectFocused] = useState(false);
@@ -655,14 +665,14 @@ const AddScheduleModal = ({
     <div style={styles.modal} onClick={onClose}>
       <div style={styles.modalContent} ref={containerRef} role="dialog" aria-modal="true" aria-labelledby="add-schedule-title" onClick={(e) => e.stopPropagation()}>
         <div style={styles.modalHeader}>
-          <h2 id="add-schedule-title" style={styles.modalTitle}>{editing ? 'Editar Horario' : 'Agregar Horario'}</h2>
+          <h2 id="add-schedule-title" style={styles.modalTitle}>{editing ? t('schedule.editTitle') : t('schedule.addTitle')}</h2>
           <p style={styles.modalSubtitle}>
             {editing
-              ? `${DAYS[Number(formData.day) || 0]} a las ${String(formData.hour ?? '0').padStart(2, '0')}:${formData.minute || '00'}`
-              : `${selectedDayName} a las ${selectedHourFormatted}`}
+              ? t('schedule.at', { day: DAYS[Number(formData.day) || 0], time: `${String(formData.hour ?? '0').padStart(2, '0')}:${formData.minute || '00'}` })
+              : t('schedule.at', { day: selectedDayName, time: selectedHourFormatted })}
             <span style={styles.notificationBadge}>
               <Bell size={12} />
-              Notificación activada
+              {t('schedule.notificationOn')}
             </span>
           </p>
         </div>
@@ -670,7 +680,7 @@ const AddScheduleModal = ({
         <div style={styles.formGroup}>
           <label style={styles.label}>
             <CalendarIcon size={16} style={{ display: 'inline', marginRight: '0.5rem', verticalAlign: 'middle' }} />
-            Selecciona el Anime
+            {t('schedule.selectAnime')}
           </label>
           <select
             value={formData.animeId}
@@ -683,7 +693,7 @@ const AddScheduleModal = ({
             onBlur={() => setIsSelectFocused(false)}
             autoFocus
           >
-            <option value="">-- Selecciona un anime --</option>
+            <option value="">{t('schedule.selectAnimeOption')}</option>
             {animes
               .filter(a => !a.estado || ['viendo', 'watching', 'en progreso', 'airing'].includes(a.estado.toLowerCase()))
               .map(anime => (
@@ -700,7 +710,7 @@ const AddScheduleModal = ({
             <div style={styles.formGroup}>
               <label style={styles.label}>
                 <CalendarIcon size={16} style={{ display: 'inline', marginRight: '0.5rem', verticalAlign: 'middle' }} />
-                Día
+                {t('schedule.day')}
               </label>
               <select
                 value={formData.day}
@@ -716,7 +726,7 @@ const AddScheduleModal = ({
             <div style={styles.formGroup}>
               <label style={styles.label}>
                 <Clock size={16} style={{ display: 'inline', marginRight: '0.5rem', verticalAlign: 'middle' }} />
-                Hora
+                {t('schedule.hour')}
               </label>
               <select
                 value={formData.hour}
@@ -734,7 +744,7 @@ const AddScheduleModal = ({
         <div style={styles.formGroup}>
           <label style={styles.label}>
             <Clock size={16} style={{ display: 'inline', marginRight: '0.5rem', verticalAlign: 'middle' }} />
-            Minutos
+            {t('schedule.minutes')}
           </label>
           <select
             value={formData.minute}
@@ -774,7 +784,7 @@ const AddScheduleModal = ({
             onMouseEnter={() => setIsPrimaryHovered(true)}
             onMouseLeave={() => setIsPrimaryHovered(false)}
           >
-            {editing ? 'Guardar' : 'Agregar'}
+            {editing ? t('common.save') : t('schedule.add')}
           </button>
           <button
             onClick={onClose}
@@ -786,13 +796,13 @@ const AddScheduleModal = ({
             onMouseEnter={() => setIsSecondaryHovered(true)}
             onMouseLeave={() => setIsSecondaryHovered(false)}
           >
-            Cancelar
+            {t('common.cancel')}
           </button>
         </div>
 
         {!isMobile && (
           <p style={styles.hint}>
-            💡 Presiona <strong>Enter</strong> para {editing ? 'guardar' : 'agregar'} o <strong>Esc</strong> para cancelar
+            {t('schedule.hint', { enter: 'Enter', esc: 'Esc', action: editing ? t('schedule.hintSave') : t('schedule.hintAdd') })}
           </p>
         )}
       </div>
@@ -801,6 +811,7 @@ const AddScheduleModal = ({
 };
 
 const ScheduleCalendar = ({ animes }) => {
+  const { t } = useI18n();
   const [schedules, setSchedules] = useState([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingScheduleId, setEditingScheduleId] = useState(null);
@@ -832,6 +843,7 @@ const ScheduleCalendar = ({ animes }) => {
 
   useEffect(() => {
     loadSchedules();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Conserva el día elegido (mobile) para restaurarlo al recargar.
@@ -848,7 +860,7 @@ const ScheduleCalendar = ({ animes }) => {
       setErrorMsg('');
     } catch (err) {
       console.error('Error al cargar horarios:', err);
-      setErrorMsg(err.message || 'No se pudieron cargar los horarios');
+      setErrorMsg(err.message || t('schedule.loadError'));
     }
   };
 
@@ -878,7 +890,7 @@ const ScheduleCalendar = ({ animes }) => {
       closeAddModal();
     } catch (err) {
       console.error('Error al guardar horario:', err);
-      setErrorMsg(err.message || 'Error de conexión. Intentá de nuevo.');
+      setErrorMsg(err.message || t('schedule.saveError'));
     }
   };
 
@@ -894,7 +906,7 @@ const ScheduleCalendar = ({ animes }) => {
       setErrorMsg('');
     } catch (err) {
       console.error('Error al actualizar notificación del horario:', err);
-      setErrorMsg(err.message || 'No se pudo actualizar la notificación');
+      setErrorMsg(err.message || t('schedule.toggleError'));
     }
   };
 
@@ -905,7 +917,7 @@ const ScheduleCalendar = ({ animes }) => {
       setErrorMsg('');
     } catch (err) {
       console.error('Error al eliminar horario:', err);
-      setErrorMsg(err.message || 'No se pudo eliminar el horario');
+      setErrorMsg(err.message || t('schedule.deleteError'));
     }
   };
 
@@ -975,11 +987,11 @@ const ScheduleCalendar = ({ animes }) => {
       <div style={styles.header}>
         <Clock size={isMobile ? 32 : 40} color="var(--primary)" />
         <div style={{ flex: 1 }}>
-          <h1 style={styles.title}>Calendario de Emisión</h1>
+          <h1 style={styles.title}>{t('schedule.title')}</h1>
           <p style={styles.subtitle}>
             {isMobile
-              ? 'Horarios y notificaciones push'
-              : 'Configura los horarios de tus animes favoritos y recibe notificaciones push'
+              ? t('schedule.subtitleMobile')
+              : t('schedule.subtitleDesktop')
             }
           </p>
         </div>
@@ -1002,7 +1014,7 @@ const ScheduleCalendar = ({ animes }) => {
               fontSize: '0.8rem', fontWeight: '600'
             }}
           >
-            Reintentar
+            {t('common.retry')}
           </button>
         </div>
       )}
