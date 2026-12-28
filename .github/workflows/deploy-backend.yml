@@ -1,0 +1,35 @@
+name: Deploy Backend to Render
+
+# El backend vive en Render. Render no está desplegando automáticamente los
+# pushes, así que este workflow dispara un Deploy Hook para mantenerlo al día.
+# Requiere el secret RENDER_DEPLOY_HOOK_URL (Render → Settings → Deploy Hook).
+# Si el secret no está configurado, el workflow avisa y no falla.
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - 'backend/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disparar deploy en Render
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::warning::Falta el secret RENDER_DEPLOY_HOOK_URL. Creá un Deploy Hook en Render y agregalo como secret del repo para automatizar el deploy del backend."
+            exit 0
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+          echo "Deploy disparado en Render."
