@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Plus, PlayCircle, Upload, ListChecks } from 'lucide-react';
-import { animeAPI, billingAPI } from '../services/api';
+import { animeAPI, billingAPI, streamingAPI } from '../services/api';
 import AnimeCard from '../components/AnimeCard';
 import AddAnimeModal from '../components/AddAnimeModal';
 import ImportAnimeModal from '../components/ImportAnimeModal';
@@ -190,10 +190,28 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
 
   const addAnime = async (formData) => {
     try {
-      const data = await animeAPI.create(formData);
+      const { streaming_service_id, streaming_url, ...animeData } = formData;
+      const data = await animeAPI.create(animeData);
       setAnimes((previous) => [...previous, data]);
+
+      let streamingFailed = false;
+      if (streaming_service_id) {
+        try {
+          await streamingAPI.set(data.id, {
+            service_id: streaming_service_id,
+            url: streaming_url || ''
+          });
+        } catch (streamingError) {
+          streamingFailed = true;
+          console.error('Error al guardar el streaming:', streamingError);
+        }
+      }
+
       setShowAddModal(false);
-      notify('success', t('dashboard.added'));
+      notify(
+        streamingFailed ? 'error' : 'success',
+        streamingFailed ? t('addAnime.streamingError') : t('dashboard.added')
+      );
       return true;
     } catch (err) {
       console.error('Error al agregar anime:', err);
@@ -221,12 +239,22 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const importAnimes = async (items, options = {}) => {
     const result = await animeAPI.importMany(items, options);
 
-    // Si se importó una lista sin portadas (por ejemplo, pegada como TSV),
-    // completamos las imágenes desde imports/animes.json sin duplicar nada.
+    // Si se importó una lista sin portadas o sin géneros/temporada,
+    // completamos los metadatos en lotes para no superar el timeout.
     try {
-      const covers = await animeAPI.refreshCovers();
-      result.coversUpdated = covers.updated;
-      result.coversRemaining = covers.remaining;
+      let coversUpdated = 0;
+      let remaining = null;
+      let previousRemaining = null;
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        const covers = await animeAPI.refreshCovers(20);
+        coversUpdated += covers.updated || 0;
+        remaining = Number.isFinite(covers.remaining) ? covers.remaining : 0;
+        if (remaining <= 0) break;
+        if (previousRemaining !== null && remaining >= previousRemaining && !covers.updated) break;
+        previousRemaining = remaining;
+      }
+      result.coversUpdated = coversUpdated;
+      result.coversRemaining = remaining ?? 0;
     } catch (coverError) {
       console.warn('No se pudieron actualizar las portadas:', coverError.message);
     }

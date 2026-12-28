@@ -227,6 +227,47 @@ test('setStreaming guarda la fuente preferida del anime', async () => {
   }
 });
 
+test('setStreaming permite guardar solo el servicio sin URL', async () => {
+  let upsertParams;
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('SELECT id FROM animes WHERE id = ? AND user_id = ?')) return [[{ id: 4 }]];
+    if (sql.includes('SELECT id FROM streaming_services')) return [[{ id: 2 }]];
+    if (sql.startsWith('INSERT INTO anime_streaming')) {
+      upsertParams = params;
+      return [{}];
+    }
+    if (sql.includes('FROM anime_streaming ast')) {
+      return [[{
+        anime_id: 4,
+        service_id: 2,
+        url: '',
+        slug: 'netflix',
+        service_nombre: 'Netflix',
+        url_home: 'https://www.netflix.com'
+      }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await streamingController.setStreaming(
+      {
+        user: { id: 1 },
+        params: { id: '4' },
+        body: { service_id: 2 }
+      },
+      res
+    );
+
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(upsertParams, [4, 2, '']);
+    assert.equal(res.body.service_nombre, 'Netflix');
+  } finally {
+    restoreDb();
+  }
+});
+
 test('buildNotificationLinks usa la URL de streaming o cae al deep link de la app', () => {
   const previousAppUrl = process.env.PUBLIC_APP_URL;
   try {

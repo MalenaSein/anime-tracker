@@ -671,6 +671,13 @@
     "name": "Name",
     "namePlaceholder": "E.g.: Naruto Shippuden",
     "episodes": "Episodes Watched",
+    "whereWatching": "Where are you watching it?",
+    "chooseService": "Choose a service (optional)",
+    "servicesUnavailable": "Could not load services",
+    "urlPlaceholder": "Anime URL (optional)",
+    "serviceRequired": "Choose a service to save the URL",
+    "urlError": "The URL must start with https:// and be valid",
+    "streamingError": "The anime was added, but the streaming service could not be saved",
     "adding": "Adding...",
     "submit": "Add",
     "hint": "💡 Press {enter} to add or {esc} to cancel"

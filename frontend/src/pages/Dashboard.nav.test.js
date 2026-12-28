@@ -12,6 +12,7 @@ jest.mock('../services/api', () => ({
     importMany: jest.fn(),
     refreshCovers: jest.fn()
   },
+  streamingAPI: { set: jest.fn() },
   billingAPI: { sync: jest.fn() }
 }));
 

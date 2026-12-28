@@ -66,7 +66,8 @@ exports.setStreaming = async (req, res) => {
       return res.status(400).json({ error: 'Servicio de streaming inválido' });
     }
 
-    if (!isValidHttpsUrl(req.body?.url)) {
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    if (rawUrl && !isValidHttpsUrl(rawUrl)) {
       return res.status(400).json({ error: 'La URL debe ser https válida (máximo 500 caracteres)' });
     }
 
@@ -86,7 +87,7 @@ exports.setStreaming = async (req, res) => {
       `INSERT INTO anime_streaming (anime_id, service_id, url)
        VALUES (?, ?, ?)
        ON DUPLICATE KEY UPDATE service_id = VALUES(service_id), url = VALUES(url), updated_at = CURRENT_TIMESTAMP`,
-      [animeId, serviceId, req.body.url.trim()]
+      [animeId, serviceId, rawUrl]
     );
     await awardXp(req.user.id, 'streaming_set', animeId);
 

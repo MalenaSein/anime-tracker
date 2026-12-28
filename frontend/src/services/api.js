@@ -87,11 +87,14 @@ export const apiFetch = async (path, options = {}, retried = false) => {
 
   const controller = new AbortController();
   const externalSignal = options.signal;
+  const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : REQUEST_TIMEOUT_MS;
+  const fetchOptions = { ...options };
+  delete fetchOptions.timeoutMs;
   let timedOut = false;
   const timeoutId = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, REQUEST_TIMEOUT_MS);
+  }, timeoutMs);
   const onExternalAbort = () => controller.abort();
   if (externalSignal) {
     if (externalSignal.aborted) {
@@ -104,7 +107,7 @@ export const apiFetch = async (path, options = {}, retried = false) => {
 
   try {
     response = await fetch(`${API_URL}${path}`, {
-      ...options,
+      ...fetchOptions,
       headers,
       signal: controller.signal
     });
@@ -198,8 +201,11 @@ export const animeAPI = {
     body: JSON.stringify({ animes, ...options })
   }),
 
-  refreshCovers: () => jsonRequest('/animes/refresh-covers', {
-    method: 'POST'
+  refreshCovers: (limit = 20) => jsonRequest('/animes/refresh-covers', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ limit }),
+    timeoutMs: 90000
   }),
 
   update: (id, animeData) => jsonRequest(`/animes/${id}`, {

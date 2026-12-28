@@ -11,7 +11,8 @@ jest.mock('../services/api', () => ({
     delete: jest.fn(),
     importMany: jest.fn(),
     refreshCovers: jest.fn()
-  }
+  },
+  streamingAPI: { set: jest.fn() }
 }));
 
 jest.mock('../hooks/useEntitlements', () => () => ({

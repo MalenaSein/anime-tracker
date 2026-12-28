@@ -46,8 +46,10 @@ function loadBundledCovers() {
 
 let bundledCoversCache = null;
 const failedCoverNames = new Map();
-const COVER_FAILURE_TTL_MS = 60 * 60 * 1000;
-const COVER_CONCURRENCY = 3;
+const COVER_FAILURE_TTL_MS = 5 * 60 * 1000;
+const COVER_CONCURRENCY = 5;
+const DEFAULT_ENRICH_LIMIT = 20;
+const MAX_ENRICH_LIMIT = 50;
 
 function getBundledCovers() {
   if (!bundledCoversCache) {
@@ -385,66 +387,108 @@ exports.updateAnime = async (req, res) => {
   }
 };
 
+function markMetadataFailed(nombre) {
+  const key = (nombre || '').trim().toLowerCase();
+  if (key) failedCoverNames.set(key, Date.now());
+}
+
+function isMetadataFailed(nombre) {
+  const key = (nombre || '').trim().toLowerCase();
+  if (!key) return true;
+  const failedAt = failedCoverNames.get(key);
+  if (!failedAt) return false;
+  if (Date.now() - failedAt < COVER_FAILURE_TTL_MS) return true;
+  failedCoverNames.delete(key);
+  return false;
+}
+
+function parseEnrichLimit(req) {
+  const raw = req.body?.limit ?? req.query?.limit;
+  const parsed = toInteger(raw);
+  if (parsed === null || parsed < 1) return DEFAULT_ENRICH_LIMIT;
+  return Math.min(parsed, MAX_ENRICH_LIMIT);
+}
+
+// Completa portada/géneros/temporada de los animes que los tengan faltantes.
+// Procesa como máximo `limit` animes por llamada para no superar el timeout
+// del cliente; el frontend repite la llamada hasta que `remaining` sea 0.
+async function enrichMissingAnimes(userId, { limit = DEFAULT_ENRICH_LIMIT } = {}) {
+  const [rows] = await db.query(
+    'SELECT id, nombre, imagen_url, generos, season, season_year FROM animes WHERE user_id = ? ORDER BY id',
+    [userId]
+  );
+
+  const missing = rows.filter((row) => isPlaceholderImage(row.imagen_url) || !row.generos);
+  const pending = missing.filter((row) => !isMetadataFailed(row.nombre));
+  const batch = pending.slice(0, limit);
+  const notFound = [];
+
+  let updated = 0;
+  let processed = 0;
+
+  await processWithConcurrency(batch, COVER_CONCURRENCY, async (row) => {
+    processed += 1;
+    const meta = await resolveMeta(row.nombre);
+    const setClauses = [];
+    const params = [];
+
+    if (isPlaceholderImage(row.imagen_url) && meta.imagen_url) {
+      setClauses.push('imagen_url = ?');
+      params.push(meta.imagen_url);
+    }
+    if (!row.generos && meta.generos) {
+      setClauses.push('generos = ?');
+      params.push(meta.generos);
+    }
+    if (!row.season && meta.season) {
+      setClauses.push('season = ?');
+      params.push(meta.season);
+    }
+    if (!row.season_year && meta.season_year) {
+      setClauses.push('season_year = ?');
+      params.push(meta.season_year);
+    }
+
+    if (setClauses.length === 0) {
+      markMetadataFailed(row.nombre);
+      notFound.push(row.nombre);
+      return;
+    }
+
+    setClauses.push('updated_at = CURRENT_TIMESTAMP');
+    params.push(row.id, userId);
+    await db.query(
+      `UPDATE animes SET ${setClauses.join(', ')} WHERE id = ? AND user_id = ?`,
+      params
+    );
+    updated += 1;
+  });
+
+  const remaining = rows.filter((row) => (
+    (isPlaceholderImage(row.imagen_url) || !row.generos)
+    && !isMetadataFailed(row.nombre)
+  )).length;
+
+  return {
+    total: rows.length,
+    missing: missing.length,
+    processed,
+    updated,
+    remaining,
+    notFound
+  };
+}
+
 // ============================================
 // ACTUALIZAR PORTADAS FALTANTES
 // POST /api/animes/refresh-covers
 // ============================================
 exports.refreshCovers = async (req, res) => {
   try {
-    const userId = req.user.id;
-    const [rows] = await db.query(
-      'SELECT id, nombre, imagen_url, generos, season, season_year FROM animes WHERE user_id = ?',
-      [userId]
-    );
-
-    const missing = rows.filter((row) => isPlaceholderImage(row.imagen_url) || !row.generos || !row.season);
-    const notFound = [];
-
-    let updated = 0;
-
-    await processWithConcurrency(missing, COVER_CONCURRENCY, async (row) => {
-      const meta = await resolveMeta(row.nombre);
-      const setClauses = [];
-      const params = [];
-
-      if (isPlaceholderImage(row.imagen_url) && meta.imagen_url) {
-        setClauses.push('imagen_url = ?');
-        params.push(meta.imagen_url);
-      }
-      if (!row.generos && meta.generos) {
-        setClauses.push('generos = ?');
-        params.push(meta.generos);
-      }
-      if (!row.season && meta.season) {
-        setClauses.push('season = ?');
-        params.push(meta.season);
-      }
-      if (!row.season_year && meta.season_year) {
-        setClauses.push('season_year = ?');
-        params.push(meta.season_year);
-      }
-
-      if (setClauses.length === 0) {
-        notFound.push(row.nombre);
-        return;
-      }
-
-      setClauses.push('updated_at = CURRENT_TIMESTAMP');
-      params.push(row.id, userId);
-      await db.query(
-        `UPDATE animes SET ${setClauses.join(', ')} WHERE id = ? AND user_id = ?`,
-        params
-      );
-      updated += 1;
+    const result = await enrichMissingAnimes(req.user.id, {
+      limit: parseEnrichLimit(req)
     });
-
-    res.json({
-      total: rows.length,
-      missing: missing.length,
-      updated,
-      remaining: notFound.length,
-      notFound
-    });
+    res.json(result);
   } catch (error) {
     logger.error('❌ Error actualizando portadas:', error);
     return sendDbErrorOr500(res, error);
@@ -567,6 +611,22 @@ exports.importAnimes = async (req, res) => {
     }
 
     await connection.commit();
+
+    // Enriquecer metadatos (géneros, temporada, portadas faltantes) después
+    // del commit: una tanda acotada acá y el resto lo continúa el frontend
+    // llamando a refresh-covers por lotes.
+    let metaUpdated = 0;
+    let metaRemaining = 0;
+    try {
+      const enrichment = await enrichMissingAnimes(userId, {
+        limit: parseEnrichLimit(req)
+      });
+      metaUpdated = enrichment.updated;
+      metaRemaining = enrichment.remaining;
+    } catch (enrichError) {
+      logger.warn('⚠️ No se pudieron completar los metadatos importados:', enrichError.message);
+    }
+
     await syncUserStats(userId);
 
     res.json({
@@ -575,6 +635,8 @@ exports.importAnimes = async (req, res) => {
       deleted,
       skipped: errors.filter((error) => error.skipped).length,
       failed: errors.filter((error) => !error.skipped).length,
+      metaUpdated,
+      metaRemaining,
       animes: imported,
       errors
     });

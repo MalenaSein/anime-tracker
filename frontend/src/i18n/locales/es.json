@@ -671,6 +671,13 @@
     "name": "Nombre",
     "namePlaceholder": "Ej: Naruto Shippuden",
     "episodes": "Capítulos Vistos",
+    "whereWatching": "¿Dónde lo estás viendo?",
+    "chooseService": "Elegí un servicio (opcional)",
+    "servicesUnavailable": "No se pudieron cargar los servicios",
+    "urlPlaceholder": "URL del anime (opcional)",
+    "serviceRequired": "Elegí un servicio para guardar la URL",
+    "urlError": "La URL debe comenzar con https:// y ser válida",
+    "streamingError": "El anime se agregó, pero no se pudo guardar dónde lo estás viendo",
     "adding": "Agregando...",
     "submit": "Agregar",
     "hint": "💡 Presiona {enter} para agregar o {esc} para cancelar"

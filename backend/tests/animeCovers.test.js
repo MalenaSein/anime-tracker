@@ -287,6 +287,137 @@ test('createAnime rechaza un anime duplicado del mismo usuario', async () => {
   }
 });
 
+test('refreshCovers procesa por lotes y calcula remaining', async () => {
+  const rows = [1, 2, 3].map((id) => ({
+    id,
+    nombre: `Externa Lote ${id}`,
+    imagen_url: PLACEHOLDER,
+    generos: null,
+    season: null,
+    season_year: null
+  }));
+  const updatedIds = [];
+
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.startsWith('SELECT id, nombre, imagen_url, generos, season, season_year FROM animes')) {
+      return [rows];
+    }
+    if (sql.startsWith('UPDATE animes SET')) {
+      const id = params[params.length - 2];
+      const row = rows.find((item) => item.id === id);
+      row.imagen_url = `https://external.test/lote-${id}.jpg`;
+      row.generos = 'Action, Drama';
+      row.season = 'WINTER';
+      row.season_year = 2024;
+      updatedIds.push(id);
+      return [{ affectedRows: 1 }];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const firstRes = createRes();
+    await animeController.refreshCovers(
+      { user: { id: 1 }, body: { limit: 2 }, query: {} },
+      firstRes
+    );
+
+    assert.equal(firstRes.statusCode, 200);
+    assert.equal(firstRes.body.processed, 2);
+    assert.equal(firstRes.body.updated, 2);
+    assert.equal(firstRes.body.remaining, 1);
+    assert.deepEqual(updatedIds, [1, 2]);
+
+    const secondRes = createRes();
+    await animeController.refreshCovers(
+      { user: { id: 1 }, body: { limit: 2 }, query: {} },
+      secondRes
+    );
+
+    assert.equal(secondRes.body.processed, 1);
+    assert.equal(secondRes.body.updated, 1);
+    assert.equal(secondRes.body.remaining, 0);
+    assert.deepEqual(updatedIds, [1, 2, 3]);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('importAnimes completa géneros y portada de los animes importados', async () => {
+  const rows = [];
+  const updatedIds = [];
+  const originalGetConnection = db.getConnection;
+
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.startsWith('SELECT id, nombre, imagen_url, generos, season, season_year FROM animes')) {
+      return [rows];
+    }
+    if (sql.startsWith('UPDATE animes SET')) {
+      const id = params[params.length - 2];
+      const row = rows.find((item) => item.id === id);
+      row.generos = 'Action, Drama';
+      row.imagen_url = `https://external.test/import-${id}.jpg`;
+      updatedIds.push(id);
+      return [{ affectedRows: 1 }];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  db.getConnection = async () => ({
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    query: async (sql, params) => {
+      if (sql.startsWith('SELECT id, nombre FROM animes')) {
+        return [[]];
+      }
+      if (sql.startsWith('INSERT INTO animes')) {
+        const row = {
+          id: rows.length + 1,
+          nombre: params[1],
+          imagen_url: params[2],
+          generos: params[7],
+          season: null,
+          season_year: null
+        };
+        rows.push(row);
+        return [{ insertId: row.id }];
+      }
+      throw new Error(`Query de conexión no esperada: ${sql}`);
+    }
+  });
+
+  try {
+    const res = createRes();
+    await animeController.importAnimes(
+      {
+        user: { id: 1 },
+        body: {
+          animes: [{
+            nombre: 'Externa Importada',
+            tipo: 'TV',
+            estado: 'completado',
+            capitulos_vistos: 12
+          }]
+        }
+      },
+      res
+    );
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.imported, 1);
+    assert.equal(res.body.metaUpdated, 1);
+    assert.equal(res.body.metaRemaining, 0);
+    assert.deepEqual(updatedIds, [1]);
+    assert.equal(rows[0].generos, 'Action, Drama');
+    assert.match(rows[0].imagen_url, /^https:\/\/external\.test\//);
+  } finally {
+    restoreDb();
+    db.getConnection = originalGetConnection;
+  }
+});
+
 test('updateAnime rechaza renombrar a un anime ya existente', async () => {
   const restoreDb = mockQuery(async (sql) => {
     if (sql.includes('SELECT * FROM animes WHERE id = ? AND user_id = ?')) {

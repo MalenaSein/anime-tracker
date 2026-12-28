@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { streamingAPI } from '../services/api';
 import useModal from '../hooks/useModal';
 import { useI18n } from '../i18n';
 
@@ -12,10 +13,29 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
   const { t } = useI18n();
   const [formData, setFormData] = useState({
     nombre: '',
-    capitulos_vistos: ''
+    capitulos_vistos: '',
+    streaming_service_id: '',
+    streaming_url: ''
   });
+  const [services, setServices] = useState([]);
+  const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const containerRef = useModal(onClose, { enabled: show });
+
+  useEffect(() => {
+    if (!show) return undefined;
+    let cancelled = false;
+
+    streamingAPI.getServices()
+      .then((list) => {
+        if (!cancelled) setServices(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        if (!cancelled) setServices([]);
+      });
+
+    return () => { cancelled = true; };
+  }, [show]);
 
   // Efecto para manejar la tecla Enter
   useEffect(() => {
@@ -41,16 +61,43 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
   const handleSubmit = async () => {
     if (!formData.nombre.trim() || submitting) return;
 
+    setFormError('');
+    const servicioId = formData.streaming_service_id;
+    const streamingUrl = formData.streaming_url.trim();
+
+    if (streamingUrl && !servicioId) {
+      setFormError(t('addAnime.serviceRequired'));
+      return;
+    }
+    if (streamingUrl) {
+      try {
+        const parsed = new URL(streamingUrl);
+        if (parsed.protocol !== 'https:') throw new Error();
+      } catch {
+        setFormError(t('addAnime.urlError'));
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       const payload = {
         nombre: formData.nombre.trim(),
         capitulos_vistos: parseCapitulos(formData.capitulos_vistos)
       };
+      if (servicioId) {
+        payload.streaming_service_id = Number(servicioId);
+        payload.streaming_url = streamingUrl;
+      }
       const result = await onAdd(payload);
       // Solo limpiar el formulario si el alta fue exitosa.
       if (result !== false) {
-        setFormData({ nombre: '', capitulos_vistos: '' });
+        setFormData({
+          nombre: '',
+          capitulos_vistos: '',
+          streaming_service_id: '',
+          streaming_url: ''
+        });
       }
     } finally {
       setSubmitting(false);
@@ -137,6 +184,14 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
       fontWeight: '500',
       transition: 'background-color 0.2s'
     },
+    error: {
+      background: 'var(--danger-bg)',
+      border: '1px solid var(--danger-border)',
+      color: 'var(--danger-text)',
+      padding: '0.5rem 0.75rem',
+      borderRadius: '0.5rem',
+      fontSize: '0.8rem'
+    },
     hint: {
       fontSize: '0.75rem',
       color: 'var(--text-subtle)',
@@ -184,6 +239,37 @@ const AddAnimeModal = ({ show, onClose, onAdd }) => {
               placeholder="0"
             />
           </div>
+
+          <div>
+            <label htmlFor="add-anime-streaming" style={styles.label}>{t('addAnime.whereWatching')}</label>
+            <select
+              id="add-anime-streaming"
+              value={formData.streaming_service_id}
+              onChange={(e) => setFormData({ ...formData, streaming_service_id: e.target.value })}
+              style={styles.select}
+              disabled={services.length === 0}
+            >
+              <option value="">
+                {services.length === 0 ? t('addAnime.servicesUnavailable') : t('addAnime.chooseService')}
+              </option>
+              {services.map((service) => (
+                <option key={service.id} value={service.id}>{service.nombre}</option>
+              ))}
+            </select>
+            <input
+              id="add-anime-streaming-url"
+              type="url"
+              value={formData.streaming_url}
+              onChange={(e) => setFormData({ ...formData, streaming_url: e.target.value })}
+              style={{ ...styles.input, marginTop: '0.5rem' }}
+              placeholder={t('addAnime.urlPlaceholder')}
+              aria-label={t('addAnime.urlPlaceholder')}
+            />
+          </div>
+
+          {formError && (
+            <div style={styles.error} role="alert">{formError}</div>
+          )}
 
           <div style={styles.buttonContainer}>
             <button
