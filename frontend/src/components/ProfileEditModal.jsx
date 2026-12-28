@@ -13,7 +13,7 @@ const ProfileEditModal = ({ user, data, onClose, onEditImage, onSaved, onUserUpd
   const [favoriteAnimeId, setFavoriteAnimeId] = useState(
     profile.favorite_anime_id ? String(profile.favorite_anime_id) : ''
   );
-  const [isPublic, setIsPublic] = useState(profile.is_public === true);
+  const [isPublic, setIsPublic] = useState(Boolean(profile.is_public));
   const [animes, setAnimes] = useState([]);
   const [loadingAnimes, setLoadingAnimes] = useState(true);
   const [saving, setSaving] = useState(false);

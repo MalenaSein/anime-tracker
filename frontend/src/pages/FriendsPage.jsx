@@ -12,6 +12,7 @@ import ClubDetailModal from '../components/ClubDetailModal';
 import ClubEditModal from '../components/ClubEditModal';
 import ClubInviteModal from '../components/ClubInviteModal';
 import { useI18n } from '../i18n';
+import { isDesktop } from '../hooks/useAutoFocusDesktop';
 
 const EMPTY_FRIENDS = { friends: [], incoming: [], outgoing: [], friendsCount: 0 };
 
@@ -81,6 +82,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
   const [clubChatMessages, setClubChatMessages] = useState([]);
   const [clubChatContent, setClubChatContent] = useState('');
   const [clubChatLoading, setClubChatLoading] = useState(false);
+  const clubChatInputRef = useRef(null);
   const [clubPosts, setClubPosts] = useState([]);
   const [clubPostsLoading, setClubPostsLoading] = useState(false);
   const [clubForPosts, setClubForPosts] = useState(null);
@@ -272,6 +274,12 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       setPosting(false);
     }
   };
+
+  useEffect(() => {
+    if (clubForChat && isDesktop() && clubChatInputRef.current) {
+      clubChatInputRef.current.focus();
+    }
+  }, [clubForChat]);
 
   const sendClubMessage = async (event) => {
     event.preventDefault();
@@ -1191,6 +1199,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
           </div>
           <form onSubmit={sendClubMessage} className="wa-club-chat-input-form">
             <input
+              ref={clubChatInputRef}
               type="text"
               value={clubChatContent}
               onChange={(event) => setClubChatContent(event.target.value)}

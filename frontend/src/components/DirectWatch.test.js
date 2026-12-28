@@ -119,3 +119,26 @@ test('WatchPartyModal muestra la sala y permite avanzar el episodio', async () =
 
   expect(socialAPI.updateWatchParty).toHaveBeenCalledWith(3, { episode: 2 });
 });
+
+test('DirectChatModal enfoca el campo de mensaje al abrir en escritorio', async () => {
+  socialAPI.getDirectMessages.mockResolvedValue({ messages: [], hasMore: false });
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1024 });
+
+  mount(<DirectChatModal friend={{ user_id: 2, username: 'beto' }} onClose={jest.fn()} />);
+  await flush();
+
+  const input = container.querySelector('input[aria-label="Mensaje"]');
+  expect(document.activeElement).toBe(input);
+});
+
+test('DirectChatModal no enfoca el campo de mensaje en móvil', async () => {
+  socialAPI.getDirectMessages.mockResolvedValue({ messages: [], hasMore: false });
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 });
+
+  mount(<DirectChatModal friend={{ user_id: 2, username: 'beto' }} onClose={jest.fn()} />);
+  await flush();
+
+  const input = container.querySelector('input[aria-label="Mensaje"]');
+  expect(document.activeElement).not.toBe(input);
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1024 });
+});

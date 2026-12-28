@@ -403,3 +403,35 @@ test('ProfilePage: el lápiz abre la edición y guarda la biografía', async () 
     avatarUrl: null
   }));
 });
+
+test('ProfilePage: mantiene marcado perfil público cuando la API devuelve 1', async () => {
+  profileAPI.getMe.mockResolvedValue(baseData({ profile: { is_public: 1 } }));
+  profileAPI.updateMe.mockResolvedValue(baseData({ profile: { is_public: true } }));
+  const user = { username: 'ana', email: 'ana@example.com', avatarUrl: null };
+
+  mount(
+    <ProfilePage
+      user={user}
+      onOpenSettings={jest.fn()}
+      onLogout={jest.fn()}
+      onProfileUpdated={jest.fn()}
+    />
+  );
+  await flush();
+
+  act(() => {
+    container.querySelector('[aria-label="Editar perfil"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  const checkbox = container.querySelector('.profile-public-toggle input');
+  expect(checkbox.checked).toBe(true);
+
+  await act(async () => {
+    checkbox.closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(profileAPI.updateMe).toHaveBeenCalledWith(expect.objectContaining({ is_public: true }));
+});

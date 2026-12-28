@@ -55,7 +55,8 @@ async function fetchProfile(userId) {
      WHERE p.user_id = ?`,
     [userId]
   );
-  return rows[0] || null;
+  const row = rows[0] || null;
+  return row ? { ...row, is_public: Boolean(row.is_public) } : null;
 }
 
 async function buildFullProfile(userId) {

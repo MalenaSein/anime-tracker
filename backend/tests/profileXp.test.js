@@ -176,7 +176,7 @@ test('getMyProfile devuelve perfil, nivel y logros', async () => {
         avatar_url: null,
         accent_color: '#8e3a4b',
         favorite_anime_id: 2,
-        is_public: false,
+        is_public: 1,
         favorite_anime_nombre: 'Naruto'
       }]];
     }
@@ -206,6 +206,7 @@ test('getMyProfile devuelve perfil, nivel y logros', async () => {
     await profileController.getMyProfile({ user: { id: 1 } }, res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.profile.favorite_anime_nombre, 'Naruto');
+    assert.equal(res.body.profile.is_public, true);
     assert.equal(res.body.progress.level, 2);
     assert.equal(res.body.achievements[0].unlocked, true);
   } finally {

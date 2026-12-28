@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X, Send, Loader2, User } from 'lucide-react';
 import { socialAPI } from '../services/api';
 import useModal from '../hooks/useModal';
+import useAutoFocusDesktop from '../hooks/useAutoFocusDesktop';
 import { useI18n } from '../i18n';
 
 const POLL_MS = 5000;
@@ -16,6 +17,7 @@ const DirectChatModal = ({ friend, onClose, onOpenProfile }) => {
   const [sending, setSending] = useState(false);
   const listRef = useRef(null);
   const containerRef = useModal(onClose);
+  const inputRef = useAutoFocusDesktop();
 
   const load = useCallback(async () => {
     try {
@@ -136,6 +138,7 @@ const DirectChatModal = ({ friend, onClose, onOpenProfile }) => {
 
         <form className="direct-chat-form" onSubmit={handleSend}>
           <input
+            ref={inputRef}
             type="text"
             value={text}
             onChange={(event) => setText(event.target.value)}

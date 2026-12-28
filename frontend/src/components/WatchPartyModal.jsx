@@ -3,6 +3,7 @@ import { X, Loader2, Minus, Plus, Send, Clapperboard, User } from 'lucide-react'
 import { socialAPI, animeAPI } from '../services/api';
 import AnimeCover from './AnimeCover';
 import useModal from '../hooks/useModal';
+import { isDesktop } from '../hooks/useAutoFocusDesktop';
 import { useI18n } from '../i18n';
 
 const POLL_MS = 4000;
@@ -20,6 +21,13 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
   const [text, setText] = useState('');
   const listRef = useRef(null);
   const containerRef = useModal(onClose);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (party?.status === 'active' && isDesktop() && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [party?.status]);
 
   // Cargar la lista de animes para elegir con qué empezar (cuando se invita).
   useEffect(() => {
@@ -252,6 +260,7 @@ const WatchPartyModal = ({ friend, partyId, onClose }) => {
               {party.status === 'active' && (
                 <form className="direct-chat-form" onSubmit={handleSend}>
                   <input
+                    ref={inputRef}
                     type="text"
                     value={text}
                     onChange={(event) => setText(event.target.value)}
