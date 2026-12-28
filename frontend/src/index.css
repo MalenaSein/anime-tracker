@@ -4984,6 +4984,138 @@ button, a {
   white-space: pre-wrap;
 }
 
+.wa-club-feed-image {
+  display: block;
+  width: 100%;
+  margin-top: 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  object-fit: cover;
+  max-height: 20rem;
+}
+
+/* Composer de publicación de club */
+.wa-club-post-form {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  padding: 0.6rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.wa-club-post-preview {
+  position: relative;
+  align-self: flex-start;
+}
+
+.wa-club-post-preview img {
+  display: block;
+  max-height: 7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.wa-club-post-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--on-primary);
+  cursor: pointer;
+}
+
+.wa-club-post-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wa-club-post-attach {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.wa-club-post-attach:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.wa-club-post-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.wa-club-post-input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.wa-club-post-send {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.6rem 0.95rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wa-club-post-send:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.wa-club-post-send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Cabecera clickeable del chat privado */
+.direct-chat-title-btn {
+  border: none;
+  background: transparent;
+  padding: 0.25rem 0.35rem;
+  margin: -0.25rem -0.35rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+
+.direct-chat-title-btn:hover,
+.direct-chat-title-btn:focus-visible {
+  background: var(--surface-2);
+}
+
 .wa-club-chat-body {
   flex: 1;
   overflow-y: auto;

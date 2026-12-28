@@ -275,6 +275,7 @@ test('deleteClub borra las imágenes locales del club de la base', async () => {
     if (sql.startsWith('SELECT owner_id, avatar_url, cover_url FROM clubs WHERE id = ?')) {
       return [[{ owner_id: 1, avatar_url: avatarUrl, cover_url: coverUrl }]];
     }
+    if (sql.startsWith('SELECT image_url FROM club_posts')) return [[]];
     if (sql.startsWith('DELETE FROM clubs')) return [{}];
     if (sql.startsWith('DELETE FROM media')) {
       deleted.push(params[0]);
@@ -289,6 +290,35 @@ test('deleteClub borra las imágenes locales del club de la base', async () => {
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(res.statusCode, 200);
     assert.deepEqual(deleted.sort(), [avatarUrl, coverUrl].sort());
+  } finally {
+    restoreDb();
+  }
+});
+
+test('deleteClub borra también las imágenes de las publicaciones', async () => {
+  const postImage = '/uploads/club-posts/5-ccc.png';
+  const deleted = [];
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.startsWith('SELECT owner_id, avatar_url, cover_url FROM clubs WHERE id = ?')) {
+      return [[{ owner_id: 1, avatar_url: null, cover_url: null }]];
+    }
+    if (sql.startsWith('SELECT image_url FROM club_posts')) {
+      return [[{ image_url: postImage }]];
+    }
+    if (sql.startsWith('DELETE FROM clubs')) return [{}];
+    if (sql.startsWith('DELETE FROM media')) {
+      deleted.push(params[0]);
+      return [{}];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.deleteClub({ user: { id: 1 }, params: { id: '5' } }, res);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(deleted, [postImage]);
   } finally {
     restoreDb();
   }

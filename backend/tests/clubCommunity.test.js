@@ -125,10 +125,75 @@ test('createClubPost inserta la publicación de un miembro y la devuelve', async
       res
     );
     assert.equal(res.statusCode, 201);
-    assert.deepEqual(inserted, [5, 1, 'Hola club']);
+    assert.deepEqual(inserted, [5, 1, 'Hola club', null]);
     assert.equal(res.body.id, 9);
     assert.equal(res.body.content, 'Hola club');
     assert.equal(res.body.can_delete, true);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('createClubPost guarda una imagen y permite publicar solo con imagen', async () => {
+  let inserted;
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+  const dataUrl = `data:image/png;base64,${pngBytes.toString('base64')}`;
+  const mediaInserts = [];
+
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('FROM clubs c') && sql.includes('LEFT JOIN club_members')) {
+      return [[accessRow()]];
+    }
+    if (sql.startsWith('INSERT INTO media')) {
+      mediaInserts.push(params);
+      return [{ insertId: 1 }];
+    }
+    if (sql.startsWith('INSERT INTO club_posts')) {
+      inserted = params;
+      return [{ insertId: 11 }];
+    }
+    if (sql.includes('FROM club_posts p')) {
+      return [[{
+        id: 11, club_id: 5, user_id: 1, content: '',
+        image_url: '/uploads/club-posts/5-abc.png',
+        created_at: '2026-12-25T10:00:00.000Z', username: 'ana', avatar_url: null
+      }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.createClubPost(
+      { user: { id: 1, username: 'ana' }, params: { id: '5' }, body: { content: '', image: dataUrl } },
+      res
+    );
+    assert.equal(res.statusCode, 201);
+    assert.equal(inserted[2], '');
+    assert.equal(mediaInserts.length, 1);
+    assert.match(inserted[3], /^\/uploads\/club-posts\/5-[a-f0-9]+\.png$/);
+    assert.equal(res.body.image_url, '/uploads/club-posts/5-abc.png');
+  } finally {
+    restoreDb();
+  }
+});
+
+test('createClubPost rechaza una imagen inválida', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM clubs c') && sql.includes('LEFT JOIN club_members')) {
+      return [[accessRow()]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.createClubPost(
+      { user: { id: 1 }, params: { id: '5' }, body: { content: '', image: 'data:image/png;base64,####' } },
+      res
+    );
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body.error, /Imagen inválida/);
   } finally {
     restoreDb();
   }
@@ -241,7 +306,7 @@ test('deleteClubPost permite al dueño eliminar publicaciones de otros', async (
     if (sql.includes('FROM clubs c') && sql.includes('LEFT JOIN club_members')) {
       return [[accessRow({ owner_id: 1, role: 'owner' })]];
     }
-    if (sql.startsWith('SELECT id, user_id FROM club_posts')) {
+    if (sql.startsWith('SELECT id, user_id, image_url FROM club_posts')) {
       return [[{ id: 9, user_id: 3 }]];
     }
     if (sql.startsWith('DELETE FROM club_posts')) {
@@ -269,7 +334,7 @@ test('deleteClubPost impide que un miembro común elimine publicaciones ajenas',
     if (sql.includes('FROM clubs c') && sql.includes('LEFT JOIN club_members')) {
       return [[accessRow()]];
     }
-    if (sql.startsWith('SELECT id, user_id FROM club_posts')) {
+    if (sql.startsWith('SELECT id, user_id, image_url FROM club_posts')) {
       return [[{ id: 9, user_id: 3 }]];
     }
     throw new Error(`Query no esperada: ${sql}`);

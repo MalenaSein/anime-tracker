@@ -82,6 +82,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
   const [clubPosts, setClubPosts] = useState([]);
   const [clubPostsLoading, setClubPostsLoading] = useState(false);
   const [clubForPosts, setClubForPosts] = useState(null);
+  const [postContent, setPostContent] = useState('');
+  const [postImage, setPostImage] = useState('');
+  const [posting, setPosting] = useState(false);
   const [clubForChat, setClubForChat] = useState(null);
   const [menuOpenFriendId, setMenuOpenFriendId] = useState(null);
   const [menuStyle, setMenuStyle] = useState(null);
@@ -116,17 +119,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       return undefined;
     }
 
-    const isMobileViewport = () => (
-      typeof window.matchMedia === 'function'
-      && window.matchMedia('(max-width: 640px)').matches
-    );
-
     const updatePosition = () => {
-      if (!isMobileViewport()) {
-        setMenuStyle((previous) => (previous === null ? previous : null));
-        return;
-      }
-
       const triggerRect = trigger.getBoundingClientRect();
       const menuWidth = dropdown.offsetWidth || 160;
       const menuHeight = dropdown.offsetHeight || 0;
@@ -246,6 +239,35 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       } catch {
         // Sin permisos/detalle: nos quedamos con la info básica de la lista.
       }
+    }
+  };
+
+  const handlePostImage = async (file) => {
+    if (!file) return;
+    try {
+      const dataUrl = await readImageAsDataUrl(file);
+      setPostImage(dataUrl);
+    } catch (err) {
+      setError(err.message || 'No se pudo leer la imagen');
+    }
+  };
+
+  const submitClubPost = async (event) => {
+    event.preventDefault();
+    if (!clubForPosts) return;
+    const content = postContent.trim();
+    if ((!content && !postImage) || posting) return;
+    setPosting(true);
+    setError('');
+    try {
+      await clubAPI.createPost(clubForPosts.id, content, postImage || undefined);
+      setPostContent('');
+      setPostImage('');
+      await openClubPosts(clubForPosts);
+    } catch (err) {
+      setError(err.message || 'No se pudo crear el post');
+    } finally {
+      setPosting(false);
     }
   };
 
@@ -1055,16 +1077,6 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
               <ClubAvatar name={clubForPosts.name} url={clubForPosts.avatar_url} size={32} />
               <span className="wa-club-feed-name">{clubForPosts.name}</span>
             </button>
-            <button type="button" className="wa-action-btn" title="Nuevo post" aria-label="Nuevo post" onClick={() => {
-              const content = window.prompt('Escribí tu post:');
-              if (content && content.trim()) {
-                clubAPI.createPost(clubForPosts.id, content.trim()).then(() => {
-                  openClubPosts(clubForPosts);
-                }).catch((err) => setError(err.message || 'No se pudo crear el post'));
-              }
-            }}>
-              <Plus size={18} />
-            </button>
           </div>
           <div className="wa-club-feed-body">
             {clubPostsLoading ? (
@@ -1082,12 +1094,63 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                         <div className="wa-club-feed-time">{formatClubTime(post.created_at)}</div>
                       </div>
                     </div>
-                    <div className="wa-club-feed-content">{post.content}</div>
+                    {post.content && <div className="wa-club-feed-content">{post.content}</div>}
+                    {post.image_url && (
+                      <img
+                        className="wa-club-feed-image"
+                        src={post.image_url}
+                        alt="Imagen de la publicación"
+                        onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
             )}
           </div>
+          <form className="wa-club-post-form" onSubmit={submitClubPost}>
+            {postImage && (
+              <div className="wa-club-post-preview">
+                <img src={postImage} alt="Adjunto" />
+                <button
+                  type="button"
+                  className="wa-club-post-remove"
+                  aria-label="Quitar imagen"
+                  onClick={() => setPostImage('')}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+            <div className="wa-club-post-row">
+              <label className="wa-club-post-attach" title="Adjuntar foto" aria-label="Adjuntar foto">
+                <Plus size={18} />
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  hidden
+                  onChange={(event) => { handlePostImage(event.target.files?.[0]); event.target.value = ''; }}
+                />
+              </label>
+              <input
+                type="text"
+                value={postContent}
+                onChange={(event) => setPostContent(event.target.value)}
+                placeholder="Escribí un post..."
+                className="wa-club-post-input"
+                aria-label="Escribí un post"
+                maxLength={1000}
+              />
+              <button
+                type="submit"
+                className="wa-club-post-send"
+                disabled={posting || (!postContent.trim() && !postImage)}
+              >
+                {posting ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
+                Enviar
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
@@ -1177,7 +1240,14 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
         />
       )}
       {chatFriend && (
-        <DirectChatModal friend={chatFriend} onClose={() => setChatFriend(null)} />
+        <DirectChatModal
+          friend={chatFriend}
+          onClose={() => setChatFriend(null)}
+          onOpenProfile={(username) => {
+            setChatFriend(null);
+            setProfileUsername(username);
+          }}
+        />
       )}
       {(inviteFriend || openPartyId) && (
         <WatchPartyModal

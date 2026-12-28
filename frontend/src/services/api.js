@@ -465,10 +465,10 @@ export const clubAPI = {
     return jsonRequest(`/clubs/${id}/posts${query ? `?${query}` : ''}`);
   },
 
-  createPost: (id, content) => jsonRequest(`/clubs/${id}/posts`, {
+  createPost: (id, content, image) => jsonRequest(`/clubs/${id}/posts`, {
     method: 'POST',
     headers: JSON_HEADERS,
-    body: JSON.stringify({ content })
+    body: JSON.stringify({ content, image })
   }),
 
   deletePost: (id, postId) => jsonRequest(`/clubs/${id}/posts/${postId}`, { method: 'DELETE' }),

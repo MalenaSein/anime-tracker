@@ -5,8 +5,10 @@ const {
   parseImageDataUrl,
   saveClubAvatar,
   saveClubCover,
+  saveClubPost,
   deleteLocalClubAvatarUrl,
   deleteLocalClubCoverUrl,
+  deleteLocalClubPostImageUrl,
   MAX_AVATAR_BYTES,
   MAX_BANNER_BYTES
 } = require('../utils/avatarStorage');
@@ -168,7 +170,7 @@ function mapClubContent(row, userId, access) {
 
 async function fetchClubPostRow(postId, clubId) {
   const [rows] = await db.query(
-    `SELECT p.id, p.club_id, p.user_id, p.content, p.created_at,
+    `SELECT p.id, p.club_id, p.user_id, p.content, p.image_url, p.created_at,
             u.username, pr.avatar_url
      FROM club_posts p
      JOIN usuarios u ON u.id = p.user_id
@@ -752,11 +754,17 @@ exports.deleteClub = async (req, res) => {
       return res.status(403).json({ error: 'Solo el dueño puede eliminar el club' });
     }
 
+    const [postImages] = await db.query(
+      'SELECT image_url FROM club_posts WHERE club_id = ? AND image_url IS NOT NULL',
+      [clubId]
+    );
+
     await db.query('DELETE FROM clubs WHERE id = ? AND owner_id = ?', [clubId, userId]);
     // El borrado en cascada elimina las filas de clubes, pero no las imágenes
     // guardadas en `media`: las limpiamos explícitamente para no dejar huérfanas.
     deleteLocalClubAvatarUrl(rows[0].avatar_url);
     deleteLocalClubCoverUrl(rows[0].cover_url);
+    postImages.forEach((post) => deleteLocalClubPostImageUrl(post.image_url));
     res.json({ message: 'Club eliminado' });
   } catch (error) {
     logger.error('❌ Error eliminando club:', error);
@@ -980,7 +988,7 @@ exports.getClubPosts = async (req, res) => {
     const before = toInteger(query.before);
 
     const params = [clubId];
-    let sql = `SELECT p.id, p.club_id, p.user_id, p.content, p.created_at,
+    let sql = `SELECT p.id, p.club_id, p.user_id, p.content, p.image_url, p.created_at,
               u.username, pr.avatar_url
        FROM club_posts p
        JOIN usuarios u ON u.id = p.user_id
@@ -1016,8 +1024,16 @@ exports.createClubPost = async (req, res) => {
       return res.status(400).json({ error: 'Club inválido' });
     }
 
-    const validation = normalizeClubText(req.body?.content, 1000);
-    if (validation.error) return res.status(400).json({ error: validation.error });
+    const rawContent = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+    if (rawContent.length > 1000) {
+      return res.status(400).json({ error: 'El contenido no puede superar los 1000 caracteres' });
+    }
+
+    const rawImage = req.body?.image;
+    const hasImage = typeof rawImage === 'string' && rawImage.trim() !== '';
+    if (!rawContent && !hasImage) {
+      return res.status(400).json({ error: 'La publicación necesita un texto o una imagen' });
+    }
 
     const access = await fetchClubAccess(clubId, req.user.id);
     if (!access) return res.status(404).json({ error: 'Club no encontrado' });
@@ -1025,10 +1041,32 @@ exports.createClubPost = async (req, res) => {
       return res.status(403).json({ error: 'Tenés que unirte al club para publicar' });
     }
 
-    const [result] = await db.query(
-      'INSERT INTO club_posts (club_id, user_id, content) VALUES (?, ?, ?)',
-      [clubId, req.user.id, validation.content]
-    );
+    let imageUrl = null;
+    if (hasImage) {
+      if (rawImage.startsWith('data:')) {
+        const parsed = parseImageDataUrl(rawImage, MAX_BANNER_BYTES);
+        if (!parsed) {
+          return res.status(400).json({ error: 'Imagen inválida. Usá PNG, JPG o WebP de hasta 2 MB' });
+        }
+        imageUrl = await saveClubPost(clubId, parsed.buffer, parsed.ext);
+      } else if (isValidHttpsUrl(rawImage)) {
+        imageUrl = rawImage.trim();
+      } else {
+        return res.status(400).json({ error: 'La imagen debe ser un archivo válido o una URL https' });
+      }
+    }
+
+    let result;
+    try {
+      [result] = await db.query(
+        'INSERT INTO club_posts (club_id, user_id, content, image_url) VALUES (?, ?, ?, ?)',
+        [clubId, req.user.id, rawContent, imageUrl]
+      );
+    } catch (insertError) {
+      if (imageUrl) deleteLocalClubPostImageUrl(imageUrl);
+      throw insertError;
+    }
+
     const created = await fetchClubPostRow(result.insertId, clubId);
     if (!created) {
       return res.status(500).json({ error: 'No se pudo obtener la publicación creada' });
@@ -1040,7 +1078,7 @@ exports.createClubPost = async (req, res) => {
       actorName: actorUsername(req),
       type: 'club_post',
       title: `Nueva publicación en ${clubName}`,
-      body: `${actorUsername(req)} publicó: ${validation.content.slice(0, 180)}`,
+      body: `${actorUsername(req)} publicó: ${(rawContent || 'Imagen').slice(0, 180)}`,
       link: `?view=clubs&club=${clubId}`
     });
     res.status(201).json(mapClubContent(created, req.user.id, access));
@@ -1065,7 +1103,7 @@ exports.deleteClubPost = async (req, res) => {
     }
 
     const [rows] = await db.query(
-      'SELECT id, user_id FROM club_posts WHERE id = ? AND club_id = ? LIMIT 1',
+      'SELECT id, user_id, image_url FROM club_posts WHERE id = ? AND club_id = ? LIMIT 1',
       [postId, clubId]
     );
     if (rows.length === 0) {
@@ -1076,6 +1114,7 @@ exports.deleteClubPost = async (req, res) => {
     }
 
     await db.query('DELETE FROM club_posts WHERE id = ? AND club_id = ?', [postId, clubId]);
+    deleteLocalClubPostImageUrl(rows[0].image_url);
     res.json({ message: 'Publicación eliminada' });
   } catch (error) {
     logger.error('❌ Error eliminando publicación del club:', error);

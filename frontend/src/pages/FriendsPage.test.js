@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import FriendsPage from './FriendsPage';
-import { socialAPI, clubAPI } from '../services/api';
+import { socialAPI, clubAPI, profileAPI } from '../services/api';
 
 jest.mock('../services/api', () => ({
   socialAPI: {
@@ -11,7 +11,9 @@ jest.mock('../services/api', () => ({
     searchUsers: jest.fn(),
     sendFriendRequest: jest.fn(),
     respondFriendRequest: jest.fn(),
-    removeFriend: jest.fn()
+    removeFriend: jest.fn(),
+    getDirectMessages: jest.fn(),
+    sendDirectMessage: jest.fn()
   },
   clubAPI: {
     getAll: jest.fn(),
@@ -26,6 +28,9 @@ jest.mock('../services/api', () => ({
     createPost: jest.fn(),
     getMessages: jest.fn(),
     createMessage: jest.fn()
+  },
+  profileAPI: {
+    getPublic: jest.fn()
   }
 }));
 
@@ -91,6 +96,14 @@ beforeEach(() => {
   }));
   clubAPI.getPosts.mockResolvedValue({ posts: [] });
   clubAPI.getMessages.mockResolvedValue({ messages: [] });
+  socialAPI.getDirectMessages.mockResolvedValue({ messages: [] });
+  socialAPI.sendDirectMessage.mockResolvedValue({ id: 1, content: 'hola', mine: true });
+  profileAPI.getPublic.mockResolvedValue({
+    profile: { username: 'beto', avatar_url: null, banner_url: null, bio: '', accent_color: null },
+    progress: { level: 1, totalXp: 0, xpIntoLevel: 0, xpForNextLevel: 100 },
+    achievements: [],
+    reviews: []
+  });
   window.confirm = jest.fn(() => false);
 });
 
@@ -246,7 +259,7 @@ test('FriendsPage abre el perfil al tocar un club no unido', async () => {
   expect(clubAPI.getPosts).not.toHaveBeenCalled();
 });
 
-test('FriendsPage posiciona el menú de amigo dentro del viewport en mobile', async () => {
+test('FriendsPage posiciona el menú de amigo con position fixed dentro del viewport', async () => {
   const originalMatchMedia = window.matchMedia;
   const originalInnerWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
   const originalInnerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
@@ -297,4 +310,70 @@ test('FriendsPage posiciona el menú de amigo dentro del viewport en mobile', as
     if (originalOffsetHeight) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalOffsetHeight);
     HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect;
   }
+});
+
+test('FriendsPage abre el perfil al tocar el nombre en la cabecera del chat privado', async () => {
+  mount(<FriendsPage user={{ id: 1, username: 'ana' }} onBack={jest.fn()} />);
+  await flush();
+
+  await act(async () => {
+    container.querySelector('.wa-friend-item').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  const titleButton = container.querySelector('.direct-chat-title-btn');
+  expect(titleButton).not.toBeNull();
+  expect(titleButton.textContent).toContain('beto');
+
+  await act(async () => {
+    titleButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(profileAPI.getPublic).toHaveBeenCalledWith('beto');
+  expect(container.textContent).toContain('Perfil de @beto');
+});
+
+test('FriendsPage permite escribir y enviar un post desde el composer del club', async () => {
+  mount(<FriendsPage user={{ id: 1, username: 'ana' }} onBack={jest.fn()} />);
+  await flush();
+
+  act(() => {
+    findButton('Clubes').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  await act(async () => {
+    container.querySelector('.wa-club-item').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(container.querySelector('.wa-club-feed-modal')).not.toBeNull();
+
+  const attach = container.querySelector('.wa-club-post-attach input[type="file"]');
+  expect(attach).not.toBeNull();
+  expect(attach.getAttribute('accept')).toContain('image');
+
+  const input = container.querySelector('.wa-club-post-input');
+  const sendButton = container.querySelector('.wa-club-post-send');
+  expect(sendButton.disabled).toBe(true);
+
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(input, 'Nuevo post');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  clubAPI.createPost.mockResolvedValue({ id: 1, content: 'Nuevo post' });
+
+  await act(async () => {
+    sendButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(clubAPI.createPost).toHaveBeenCalledWith(10, 'Nuevo post', undefined);
 });

@@ -12,7 +12,7 @@ function formatTime(value) {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-const DirectChatModal = ({ friend, onClose }) => {
+const DirectChatModal = ({ friend, onClose, onOpenProfile }) => {
   const friendId = friend.user_id || friend.id;
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -102,14 +102,19 @@ const DirectChatModal = ({ friend, onClose }) => {
         onClick={(event) => event.stopPropagation()}
       >
         <div className="social-head">
-          <span className="social-head-title">
+          <button
+            type="button"
+            className="social-head-title direct-chat-title-btn"
+            title="Ver perfil"
+            onClick={() => { if (onOpenProfile) onOpenProfile(friend.username); }}
+          >
             <span className="social-avatar">
               {friend.avatar_url
                 ? <img src={friend.avatar_url} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
                 : <User size={16} />}
             </span>
             {friend.username}
-          </span>
+          </button>
           <button type="button" className="anime-details-close" onClick={onClose} aria-label="Cerrar">
             <X size={18} />
           </button>

@@ -106,6 +106,11 @@ function saveClubCover(clubId, buffer, ext, executor) {
   return saveImage('club-covers', clubId, buffer, ext, executor);
 }
 
+// Guarda la imagen de una publicación de club (/uploads/club-posts/...).
+function saveClubPost(clubId, buffer, ext, executor) {
+  return saveImage('club-posts', clubId, buffer, ext, executor);
+}
+
 function isLocalImageUrl(url, folder) {
   return typeof url === 'string' && url.startsWith(`${PUBLIC_UPLOAD_PATH}/${folder}/`);
 }
@@ -156,18 +161,25 @@ function deleteLocalClubCoverUrl(url) {
   deleteLocalImageUrl(url, 'club-covers');
 }
 
+// Borra la imagen local previa de una publicación de club. Ignora URLs externas.
+function deleteLocalClubPostImageUrl(url) {
+  deleteLocalImageUrl(url, 'club-posts');
+}
+
 module.exports = {
   parseImageDataUrl,
   saveAvatar,
   saveBanner,
   saveClubAvatar,
   saveClubCover,
+  saveClubPost,
   isLocalAvatarUrl,
   isLocalBannerUrl,
   deleteLocalAvatarUrl,
   deleteLocalBannerUrl,
   deleteLocalClubAvatarUrl,
   deleteLocalClubCoverUrl,
+  deleteLocalClubPostImageUrl,
   MAX_AVATAR_BYTES,
   MAX_BANNER_BYTES
 };

@@ -773,6 +773,7 @@ async function initDatabase() {
           club_id INT NOT NULL,
           user_id INT NOT NULL,
           content VARCHAR(1000) NOT NULL,
+          image_url VARCHAR(500) NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE CASCADE,
@@ -782,6 +783,15 @@ async function initDatabase() {
       `);
       logger.info('✅ Tabla "club_posts" creada');
     } else {
+      const [clubPostCols] = await db.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'club_posts'
+      `);
+      if (!clubPostCols.map((column) => column.COLUMN_NAME).includes('image_url')) {
+        await db.query('ALTER TABLE club_posts ADD COLUMN image_url VARCHAR(500) NULL')
+          .catch((error) => logger.warn('⚠️ No se pudo agregar image_url a club_posts:', error.message));
+        logger.info('✅ Columna image_url agregada a club_posts');
+      }
       logger.info('✅ Tabla "club_posts" verificada');
     }
 
