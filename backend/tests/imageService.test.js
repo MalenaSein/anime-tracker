@@ -74,7 +74,39 @@ test('reintenta AniList ante 429 y devuelve los datos cuando se recupera', async
   assert.equal(data.season_year, 2002);
 });
 
-test('marca notFound cuando AniList y Jikan responden sin resultados', async () => {
+test('usa Kitsu como fallback cuando AniList no encuentra el título', async () => {
+  fetchHandler = async (url) => {
+    if (url.includes('anilist')) return jsonResponse(404, { errors: [{ message: 'Not Found' }] });
+    return jsonResponse(200, {
+      data: [
+        {
+          id: '1',
+          attributes: {
+            canonicalTitle: 'Fruits Basket (2019)',
+            startDate: '2019-04-06',
+            posterImage: { large: 'https://img.test/fruits.jpg' }
+          }
+        }
+      ],
+      included: [
+        { type: 'categories', attributes: { title: 'Shoujo' } },
+        { type: 'categories', attributes: { title: 'Romance' } }
+      ]
+    });
+  };
+
+  const data = await imageService.obtenerDatosAnime('Fruitsbasket');
+
+  assert.equal(data.imagen_url, 'https://img.test/fruits.jpg');
+  assert.equal(data.generos, 'Shoujo, Romance');
+  assert.equal(data.season, 'SPRING');
+  assert.equal(data.season_year, 2019);
+  const kitsuCall = fetchCalls.find((call) => call.url.includes('kitsu'));
+  assert.equal(kitsuCall.options.headers['User-Agent'].startsWith('anime-tracker/'), true);
+  assert.equal(fetchCalls.filter((call) => call.url.includes('jikan')).length, 0);
+});
+
+test('marca notFound cuando AniList y Kitsu responden sin resultados', async () => {
   fetchHandler = async (url) => {
     if (url.includes('anilist')) return jsonResponse(404, { errors: [{ message: 'Not Found' }] });
     return jsonResponse(200, { data: [] });
@@ -84,7 +116,7 @@ test('marca notFound cuando AniList y Jikan responden sin resultados', async () 
 
   assert.equal(data.notFound, true);
   assert.equal(fetchCalls.filter((call) => call.url.includes('anilist')).length, 1);
-  assert.equal(fetchCalls.filter((call) => call.url.includes('jikan')).length, 1);
+  assert.equal(fetchCalls.filter((call) => call.url.includes('kitsu')).length, 1);
 });
 
 test('devuelve null transitorio si ambas APIs siguen en 429 tras los reintentos', async () => {
@@ -97,5 +129,5 @@ test('devuelve null transitorio si ambas APIs siguen en 429 tras los reintentos'
 
   assert.equal(data, null);
   assert.equal(fetchCalls.filter((call) => call.url.includes('anilist')).length, 3);
-  assert.equal(fetchCalls.filter((call) => call.url.includes('jikan')).length, 3);
+  assert.equal(fetchCalls.filter((call) => call.url.includes('kitsu')).length, 3);
 });

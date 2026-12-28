@@ -5,7 +5,7 @@ const logger = require('../utils/logger');
 // SERVICIO PARA OBTENER DATOS DE ANIME
 // ============================================
 // AniList es la fuente principal (búsqueda más confiable y sin rate limit
-// tan agresivo). Jikan/MyAnimeList queda como fallback.
+// tan agresivo). Kitsu queda como fallback cuando AniList no encuentra el título.
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
   const controller = new AbortController();
@@ -37,7 +37,7 @@ function parseRetryAfterMs(value) {
   return null;
 }
 
-// Reintenta respuestas transitorias de AniList/Jikan (429, 5xx) con espera
+// Reintenta respuestas transitorias de las APIs externas (429, 5xx) con espera
 // corta. Los timeouts de red no se reintentan acá: el scheduler volverá a
 // intentar más tarde sin duplicar el tiempo de espera por anime.
 async function fetchWithRetries(url, options = {}, timeoutMs = 8000) {
@@ -59,7 +59,16 @@ function joinGenres(genres) {
     .map((genre) => (typeof genre === 'string' ? genre.trim() : ''))
     .filter(Boolean);
   if (clean.length === 0) return null;
-  return clean.join(', ').slice(0, 255);
+
+  const selected = [];
+  let length = 0;
+  for (const genre of clean) {
+    const extra = (selected.length > 0 ? 2 : 0) + genre.length;
+    if (length + extra > 255) break;
+    selected.push(genre);
+    length += extra;
+  }
+  return selected.length > 0 ? selected.join(', ') : null;
 }
 
 const SEASONS = ['WINTER', 'SPRING', 'SUMMER', 'FALL'];
@@ -117,32 +126,48 @@ async function obtenerDatosAniList(nombreAnime) {
   }
 }
 
-async function obtenerDatosJikan(nombreAnime) {
+async function obtenerDatosKitsu(nombreAnime) {
   try {
-    const searchUrl = `https://api.jikan.moe/v4/anime?q=${encodeURIComponent(nombreAnime)}&limit=1`;
-    const response = await fetchWithRetries(searchUrl);
+    const searchUrl =
+      `https://kitsu.io/api/edge/anime?filter[text]=${encodeURIComponent(nombreAnime)}` +
+      '&page[limit]=1&include=categories';
+    const response = await fetchWithRetries(searchUrl, {
+      headers: {
+        Accept: 'application/vnd.api+json',
+        'User-Agent': 'anime-tracker/2.0 (+https://github.com/MalenaSein/anime-tracker)'
+      }
+    });
 
     if (!response.ok) {
       return { data: null, transient: RETRYABLE_STATUSES.has(response.status) };
     }
 
-    const data = await response.json();
-    const anime = data.data?.[0];
+    const payload = await response.json();
+    const anime = payload.data?.[0];
     if (!anime) return { data: null, transient: false };
 
-    const airedSeason = seasonFromDate(anime.aired?.from);
+    const attributes = anime.attributes || {};
+    const airedSeason = seasonFromDate(attributes.startDate);
+    const included = Array.isArray(payload.included) ? payload.included : [];
+    const genres = included
+      .filter((item) => item?.type === 'categories')
+      .map((item) => item.attributes?.title);
 
     return {
       data: {
-        imagen_url: anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url || null,
-        generos: joinGenres((anime.genres || []).map((genre) => genre?.name)),
+        imagen_url:
+          attributes.posterImage?.large ||
+          attributes.posterImage?.original ||
+          attributes.posterImage?.medium ||
+          null,
+        generos: joinGenres(genres),
         season: airedSeason?.season || null,
-        season_year: Number.isFinite(anime.year) ? anime.year : (airedSeason?.year || null)
+        season_year: airedSeason?.year || null
       },
       transient: false
     };
   } catch (error) {
-    logger.error('❌ Error obteniendo datos de Jikan:', error.message);
+    logger.error('❌ Error obteniendo datos de Kitsu:', error.message);
     return { data: null, transient: true };
   }
 }
@@ -164,12 +189,12 @@ async function obtenerDatosAnime(nombreAnime) {
   }
   transient = transient || aniListResult.transient;
 
-  const jikanResult = await obtenerDatosJikan(nombreAnime);
-  if (jikanResult.data && (jikanResult.data.imagen_url || jikanResult.data.generos)) {
-    logger.debug('Datos encontrados (Jikan)');
-    return jikanResult.data;
+  const kitsuResult = await obtenerDatosKitsu(nombreAnime);
+  if (kitsuResult.data && (kitsuResult.data.imagen_url || kitsuResult.data.generos)) {
+    logger.debug('Datos encontrados (Kitsu)');
+    return kitsuResult.data;
   }
-  transient = transient || jikanResult.transient;
+  transient = transient || kitsuResult.transient;
 
   if (transient) {
     logger.warn(`⚠️ No se pudieron consultar las APIs para "${nombreAnime}"; se reintentará`);

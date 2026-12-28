@@ -89,10 +89,10 @@ Límites: hasta 500 animes por importación y cuerpo JSON de hasta 2 MB.
 Los animes que ya existen en la cuenta se omiten automáticamente. Si el JSON trae
 `imagen_url`, la importación también actualiza la portada de los animes existentes.
 Al importar o crear/editar animes, las portadas faltantes se resuelven automáticamente
-(primero el catálogo incluido y luego AniList/Jikan). La importación responde sin esperar
+(primero el catálogo incluido y luego AniList/Kitsu). La importación responde sin esperar
 a las APIs externas: el frontend refresca los primeros lotes y el scheduler del backend
 sigue completando el resto en segundo plano, aunque cierres la app. Los fallos de
-AniList/Jikan se reintentan con backoff creciente (`metadata_attempts`/`metadata_retry_at`)
+AniList/Kitsu se reintentan con backoff creciente (`metadata_attempts`/`metadata_retry_at`)
 y los 429/5xx tienen reintentos cortos antes de pasar al fallback. El botón manual de
 portadas fue eliminado.
 La opción **Reemplazar mi lista actual** borra todos los animes y horarios antes de
