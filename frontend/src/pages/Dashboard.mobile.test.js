@@ -72,7 +72,7 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test('Dashboard mobile mantiene la barra de categorías al entrar y salir de Buscar', async () => {
+test('Dashboard mobile mantiene la barra de categorías al entrar y salir de Novedades', async () => {
   mount(<Dashboard user={{ username: 'ana', email: 'ana@example.com' }} onLogout={jest.fn()} />);
   await flush();
 
@@ -80,11 +80,11 @@ test('Dashboard mobile mantiene la barra de categorías al entrar y salir de Bus
   expect(tabsBefore).not.toBeNull();
 
   act(() => {
-    findButton('Buscar').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    findButton('Novedades').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 
   expect(container.querySelector('.tabs')).toBe(tabsBefore);
-  expect(findButton('Buscar').classList.contains('nav-tab-active')).toBe(true);
+  expect(findButton('Novedades').classList.contains('nav-tab-active')).toBe(true);
   expect(container.querySelector('.mobile-list-heading')).toBeNull();
 
   act(() => {
@@ -93,7 +93,7 @@ test('Dashboard mobile mantiene la barra de categorías al entrar y salir de Bus
 
   expect(container.querySelector('.tabs')).toBe(tabsBefore);
   expect(container.querySelector('.mobile-list-heading')).not.toBeNull();
-  expect(findButton('Buscar').classList.contains('nav-tab-active')).toBe(false);
+  expect(findButton('Novedades').classList.contains('nav-tab-active')).toBe(false);
 });
 
 test('Dashboard mobile mantiene la barra de categorías al seleccionar Estadísticas', async () => {

@@ -1,0 +1,286 @@
+const logger = require('../utils/logger');
+const { fetchWithTimeout, joinGenres, stripHtml } = require('./imageService');
+
+// ============================================
+// SERVICIO DE NOVEDADES (sección Novedades)
+// ============================================
+// Fuente principal: AniList GraphQL (emisión actual, próximos estrenos y
+// próximas temporadas). Fallback: Jikan/MyAnimeList. Todo el contenido es
+// real; nunca se inventan títulos ni fechas. Los resultados se cachean para
+// no golpear las APIs externas en cada visita.
+
+const ANILIST_URL = 'https://graphql.anilist.co';
+const JIKAN_URL = 'https://api.jikan.moe/v4';
+const CACHE_TTL_MS = 30 * 60 * 1000;
+const CACHE_MAX = 40;
+
+const cache = new Map();
+
+// Cachea el resultado de `producer` (que puede ser una promesa) durante
+// CACHE_TTL_MS. Guarda la promesa para deduplicar llamadas concurrentes.
+function cached(key, producer) {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+
+  const value = Promise.resolve().then(producer);
+  if (cache.size >= CACHE_MAX) {
+    cache.delete(cache.keys().next().value);
+  }
+  cache.set(key, { at: Date.now(), value });
+  return value;
+}
+
+function pickTitle(title) {
+  return title?.romaji || title?.english || title?.native || null;
+}
+
+function formatDate(date) {
+  if (!date || !date.year) return null;
+  const month = date.month ? String(date.month).padStart(2, '0') : null;
+  const day = date.day ? String(date.day).padStart(2, '0') : null;
+  if (month && day) return `${date.year}-${month}-${day}`;
+  if (month) return `${date.year}-${month}`;
+  return `${date.year}`;
+}
+
+function sourceLabel(externalId) {
+  return String(externalId).startsWith('mal:') ? 'MyAnimeList' : 'AniList';
+}
+
+async function aniListPage(query, variables) {
+  try {
+    const response = await fetchWithTimeout(ANILIST_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, variables })
+    });
+
+    if (!response.ok) return null;
+
+    const data = await response.json();
+    const media = data.data?.Page?.media;
+    return Array.isArray(media) ? media : null;
+  } catch (error) {
+    logger.error('❌ Error consultando AniList (novedades):', error.message);
+    return null;
+  }
+}
+
+async function jikanSeason(path, limit) {
+  try {
+    const response = await fetchWithTimeout(`${JIKAN_URL}/seasons/${path}?limit=${limit}`, {}, 8000);
+
+    if (!response.ok) return null;
+
+    const data = await response.json();
+    return Array.isArray(data.data) ? data.data : null;
+  } catch (error) {
+    logger.error(`❌ Error consultando Jikan (${path}):`, error.message);
+    return null;
+  }
+}
+
+function normalizeAiring(media) {
+  const titulo = pickTitle(media?.title);
+  if (!media?.id || !titulo) return null;
+
+  return {
+    external_id: `anilist:${media.id}`,
+    titulo,
+    titulo_alternativo: media.title?.english && media.title.english !== titulo ? media.title.english : null,
+    imagen_url: media.coverImage?.extraLarge || media.coverImage?.large || null,
+    puntuacion: Number.isFinite(media.averageScore) ? Math.round(media.averageScore) / 10 : null,
+    episodios: Number.isFinite(media.episodes) ? media.episodes : null,
+    generos: joinGenres(media.genres),
+    formato: media.format || null,
+    estado: media.status || null,
+    anio: Number.isFinite(media.seasonYear) ? media.seasonYear : null,
+    descripcion: stripHtml(media.description),
+    url: media.siteUrl || null,
+    proximo_episodio: media.nextAiringEpisode
+      ? {
+        episodio: media.nextAiringEpisode.episode,
+        fecha: media.nextAiringEpisode.airingAt
+          ? new Date(media.nextAiringEpisode.airingAt * 1000).toISOString()
+          : null
+      }
+      : null
+  };
+}
+
+function normalizeUpcoming(media) {
+  const titulo = pickTitle(media?.title);
+  if (!media?.id || !titulo) return null;
+
+  const hasPrequel = (media.relations?.edges || [])
+    .some((edge) => edge?.relationType === 'PREQUEL');
+
+  return {
+    external_id: `anilist:${media.id}`,
+    titulo,
+    titulo_alternativo: media.title?.english && media.title.english !== titulo ? media.title.english : null,
+    imagen_url: media.coverImage?.extraLarge || media.coverImage?.large || null,
+    puntuacion: Number.isFinite(media.averageScore) ? Math.round(media.averageScore) / 10 : null,
+    episodios: Number.isFinite(media.episodes) ? media.episodes : null,
+    generos: joinGenres(media.genres),
+    formato: media.format || null,
+    estado: media.status || null,
+    anio: Number.isFinite(media.seasonYear)
+      ? media.seasonYear
+      : (Number.isFinite(media.startDate?.year) ? media.startDate.year : null),
+    temporada: media.season || null,
+    fecha_estreno: formatDate(media.startDate),
+    tipo: hasPrequel ? 'temporada' : 'estreno',
+    origen: media.source || null,
+    descripcion: stripHtml(media.description),
+    url: media.siteUrl || null
+  };
+}
+
+function normalizeJikan(anime) {
+  const titulo = anime?.title_english || anime?.title || anime?.title_japanese;
+  if (!anime?.mal_id || !titulo) return null;
+
+  return {
+    external_id: `mal:${anime.mal_id}`,
+    titulo,
+    titulo_alternativo: anime.title && anime.title !== titulo ? anime.title : null,
+    imagen_url: anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url || null,
+    puntuacion: Number.isFinite(anime.score) ? anime.score : null,
+    episodios: Number.isFinite(anime.episodes) ? anime.episodes : null,
+    generos: joinGenres((anime.genres || []).map((genre) => genre?.name)),
+    formato: anime.type || null,
+    estado: anime.status || null,
+    anio: Number.isFinite(anime.year) ? anime.year : null,
+    temporada: null,
+    fecha_estreno: anime.aired?.from ? String(anime.aired.from).slice(0, 10) : null,
+    tipo: 'estreno',
+    origen: anime.source || null,
+    descripcion: stripHtml(anime.synopsis),
+    url: anime.url || null,
+    emision: anime.broadcast?.string || null
+  };
+}
+
+const AIRING_QUERY = `
+  query ($page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      media(type: ANIME, status: RELEASING, sort: POPULARITY_DESC) {
+        id
+        title { romaji english native }
+        coverImage { extraLarge large }
+        averageScore
+        episodes
+        genres
+        format
+        status
+        seasonYear
+        description(asHtml: false)
+        siteUrl
+        nextAiringEpisode { episode airingAt }
+      }
+    }
+  }
+`;
+
+const UPCOMING_QUERY = `
+  query ($page: Int, $perPage: Int) {
+    Page(page: $page, perPage: $perPage) {
+      media(type: ANIME, status: NOT_YET_RELEASED, sort: POPULARITY_DESC) {
+        id
+        title { romaji english native }
+        coverImage { extraLarge large }
+        averageScore
+        episodes
+        genres
+        format
+        status
+        seasonYear
+        season
+        startDate { year month day }
+        description(asHtml: false)
+        siteUrl
+        source
+        relations { edges { relationType } }
+      }
+    }
+  }
+`;
+
+// Animes que se están emitiendo actualmente.
+async function getAiring(limit = 12) {
+  return cached(`airing:${limit}`, async () => {
+    const media = await aniListPage(AIRING_QUERY, { page: 1, perPage: limit });
+    if (media && media.length > 0) {
+      return media.map(normalizeAiring).filter(Boolean);
+    }
+
+    const jikan = await jikanSeason('now', limit);
+    if (jikan && jikan.length > 0) {
+      return jikan.map(normalizeJikan).filter(Boolean);
+    }
+
+    return [];
+  });
+}
+
+// Próximos estrenos y próximas temporadas (animes aún no estrenados).
+async function getUpcoming(limit = 18) {
+  return cached(`upcoming:${limit}`, async () => {
+    const media = await aniListPage(UPCOMING_QUERY, { page: 1, perPage: limit });
+    if (media && media.length > 0) {
+      return media.map(normalizeUpcoming).filter(Boolean);
+    }
+
+    const jikan = await jikanSeason('upcoming', limit);
+    if (jikan && jikan.length > 0) {
+      return jikan.map(normalizeJikan).filter(Boolean);
+    }
+
+    return [];
+  });
+}
+
+function buildAnnouncements(items, limit) {
+  return items.slice(0, limit).map((item) => ({
+    external_id: item.external_id,
+    titulo: item.titulo,
+    imagen_url: item.imagen_url,
+    descripcion: item.descripcion,
+    origen: item.origen || null,
+    formato: item.formato || null,
+    fecha_estreno: item.fecha_estreno || null,
+    tipo: item.tipo,
+    fuente: sourceLabel(item.external_id),
+    url: item.url || null
+  }));
+}
+
+/**
+ * Devuelve el feed completo de novedades.
+ * @param {number} limit - Máximo de items por sección.
+ * @returns {Promise<{generatedAt: string, airing: Array, upcomingSeasons: Array, upcomingPremieres: Array, announcements: Array}>}
+ */
+async function getNews(limit = 12) {
+  const [airing, upcoming] = await Promise.all([
+    getAiring(limit),
+    getUpcoming(limit * 2)
+  ]);
+
+  const upcomingSeasons = upcoming.filter((item) => item.tipo === 'temporada').slice(0, limit);
+  const upcomingPremieres = upcoming.filter((item) => item.tipo !== 'temporada').slice(0, limit);
+
+  return {
+    generatedAt: new Date().toISOString(),
+    airing,
+    upcomingSeasons,
+    upcomingPremieres,
+    announcements: buildAnnouncements(upcoming, limit)
+  };
+}
+
+module.exports = {
+  getNews,
+  getAiring,
+  getUpcoming
+};

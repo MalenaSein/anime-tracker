@@ -4,8 +4,10 @@ import SearchAnime from './SearchAnime';
 import { animeAPI } from '../services/api';
 
 jest.mock('../services/api', () => ({
-  animeAPI: { search: jest.fn(), create: jest.fn() }
+  animeAPI: { search: jest.fn(), create: jest.fn(), news: jest.fn() }
 }));
+
+jest.mock('./NewsFeed', () => () => null);
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -3942,6 +3942,221 @@ button, a {
 }
 
 /* ============================================
+   NOVEDADES (feed debajo del buscador)
+   ============================================ */
+.news-feed {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.news-feed-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.news-feed-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.1rem;
+  color: var(--text-strong);
+}
+
+.news-feed-subtitle {
+  font-size: 0.78rem;
+  color: var(--text-subtle);
+}
+
+.news-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.news-section-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.news-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.9rem;
+}
+
+.news-card {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.65rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.news-card:hover {
+  border-color: var(--primary);
+  transform: translateY(-2px);
+}
+
+.news-card-cover {
+  width: 78px;
+  height: 112px;
+  flex-shrink: 0;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: var(--sunken);
+}
+
+.news-card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.news-card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.news-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.news-badge-airing {
+  background: rgba(34, 197, 94, 0.15);
+  color: #22c55e;
+}
+
+.news-badge-season {
+  background: rgba(59, 130, 246, 0.15);
+  color: #3b82f6;
+}
+
+.news-badge-premiere {
+  background: rgba(168, 85, 247, 0.15);
+  color: var(--primary);
+}
+
+.news-badge-announcement {
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+}
+
+.news-card-title {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-strong);
+  line-height: 1.25;
+}
+
+.news-card-alt {
+  font-size: 0.7rem;
+  color: var(--text-subtle);
+}
+
+.news-card-schedule {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.news-card-meta,
+.news-card-genres {
+  font-size: 0.7rem;
+  color: var(--text-subtle);
+}
+
+.news-card-desc {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.news-card-link {
+  margin-top: auto;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.news-card-link:hover {
+  text-decoration: underline;
+}
+
+.news-card-skeleton {
+  pointer-events: none;
+}
+
+.news-card-skeleton .news-card-cover {
+  background: var(--surface-2);
+}
+
+.news-skeleton-line {
+  display: block;
+  height: 0.6rem;
+  border-radius: 0.3rem;
+  background: var(--surface-2);
+  margin-bottom: 0.45rem;
+  animation: news-pulse 1.4s ease-in-out infinite;
+}
+
+.news-skeleton-line-title {
+  width: 80%;
+  height: 0.8rem;
+}
+
+.news-skeleton-line-short {
+  width: 50%;
+}
+
+@keyframes news-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@media (max-width: 640px) {
+  .news-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================
    CHAT PRIVADO Y VER EN CONJUNTO
    ============================================ */
 .social-unread {

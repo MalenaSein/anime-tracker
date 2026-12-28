@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Search, Star, Plus, Check, Loader2 } from 'lucide-react';
 import { animeAPI } from '../services/api';
 import AnimeCover from './AnimeCover';
+import NewsFeed from './NewsFeed';
 
 const SearchAnime = ({ onAdd }) => {
   const [term, setTerm] = useState('');
@@ -123,6 +124,8 @@ const SearchAnime = ({ onAdd }) => {
           ))}
         </div>
       )}
+
+      <NewsFeed />
     </section>
   );
 };

@@ -264,5 +264,8 @@ async function buscarAnimes(term, limit = 12) {
 module.exports = {
   obtenerDatosAnime,
   obtenerImagenPorDefecto,
-  buscarAnimes
+  buscarAnimes,
+  fetchWithTimeout,
+  joinGenres,
+  stripHtml
 };

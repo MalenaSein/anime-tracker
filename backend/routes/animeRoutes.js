@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const animeController = require('../controllers/animeController');
 const ratingController = require('../controllers/ratingController');
+const newsController = require('../controllers/newsController');
 const authMiddleware = require('../middleware/authMiddleware');
 
 // ============================================
@@ -19,6 +20,10 @@ router.get('/', authMiddleware, animeController.getAnimes);
 // GET /api/animes/search?q=
 // Buscar animes con puntuaciones y metadatos (AniList/Jikan)
 router.get('/search', authMiddleware, animeController.searchAnimes);
+
+// GET /api/animes/news
+// Feed de novedades: en emisión, próximas temporadas, estrenos y anuncios
+router.get('/news', authMiddleware, newsController.getNews);
 
 // POST /api/animes
 // Crear un nuevo anime

@@ -152,6 +152,15 @@ const searchLimiter = rateLimit({
   message: { error: 'Demasiadas búsquedas. Esperá unos minutos.' }
 });
 
+// Las novedades también consultan AniList/Jikan (con caché de 30 min).
+const newsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Demasiadas peticiones de novedades. Esperá unos minutos.' }
+});
+
 // Los webhooks también son llamados desde internet; un tope amplio evita abuso.
 const webhookLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -166,6 +175,7 @@ app.use('/api/auth', authLimiter);
 app.use('/api/animes/import', importLimiter);
 app.use('/api/animes/refresh-covers', coversLimiter);
 app.use('/api/animes/search', searchLimiter);
+app.use('/api/animes/news', newsLimiter);
 app.use('/api/billing/webhook', webhookLimiter);
 
 app.use((req, res, next) => {
@@ -226,13 +236,14 @@ app.get('/', (req, res) => {
     version: '2.0.0',
     commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'unknown',
     db: dbState.ready ? 'ready' : 'unavailable',
-    features: ['auth', 'animes', 'import', 'refresh-covers', 'search', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs', 'club-posts', 'club-chat', 'club-invitations', 'notifications', 'ads', 'lists', 'internal-cron'],
+    features: ['auth', 'animes', 'import', 'refresh-covers', 'search', 'news', 'schedules', 'push', 'ratings', 'streaming', 'profile', 'billing', 'social', 'clubs', 'club-posts', 'club-chat', 'club-invitations', 'notifications', 'ads', 'lists', 'internal-cron'],
     endpoints: {
       auth: '/api/auth',
       animes: '/api/animes',
       import: '/api/animes/import',
       refreshCovers: '/api/animes/refresh-covers',
       search: '/api/animes/search',
+      news: '/api/animes/news',
       schedules: '/api/schedules',
       push: '/api/push',
       social: '/api/social',

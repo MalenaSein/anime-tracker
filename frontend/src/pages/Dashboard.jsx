@@ -382,7 +382,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
               onClick={() => { setShowSearch(true); setShowStatistics(false); setShowSchedule(false); setShowFriends(false); }}
               className={`nav-tab ${showSearch ? 'nav-tab-active' : ''}`}
             >
-              Buscar
+              Novedades
             </button>
 
             <button

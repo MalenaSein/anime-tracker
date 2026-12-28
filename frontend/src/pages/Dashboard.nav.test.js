@@ -104,12 +104,12 @@ test('restaura Amigos en la subsección Clubes con ?view=clubs&club=3', async ()
   expect(window.location.search).toContain('club=3');
 });
 
-test('escribe la ubicación en la URL al navegar a Buscar y a Calendario', async () => {
+test('escribe la ubicación en la URL al navegar a Novedades y a Calendario', async () => {
   renderDashboard();
   await flush();
 
   act(() => {
-    findButton('Buscar').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    findButton('Novedades').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   expect(container.querySelector('[data-view="search"]')).not.toBeNull();
   expect(window.location.search).toContain('view=search');

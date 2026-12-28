@@ -170,6 +170,8 @@ export const animeAPI = {
 
   search: (q) => jsonRequest(`/animes/search?q=${encodeURIComponent(q)}`),
 
+  news: () => jsonRequest('/animes/news'),
+
   create: (animeData) => jsonRequest('/animes', {
     method: 'POST',
     headers: JSON_HEADERS,
