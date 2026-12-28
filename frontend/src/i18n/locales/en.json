@@ -572,7 +572,6 @@
   "card": {
     "deleteConfirm": "Delete \"{name}\"? This action cannot be undone.",
     "edit": "Edit",
-    "viewDetails": "View anime details",
     "moveToPending": "Move to Plan to watch",
     "finished": "Finished",
     "abandon": "Drop",

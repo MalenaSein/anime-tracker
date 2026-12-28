@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import AnimeListsModal from './AnimeListsModal';
-import { listAPI } from '../services/api';
+import { listAPI, ratingAPI, streamingAPI } from '../services/api';
 
 jest.mock('../services/api', () => ({
   listAPI: {
@@ -12,6 +12,17 @@ jest.mock('../services/api', () => ({
     remove: jest.fn(),
     addItem: jest.fn(),
     removeItem: jest.fn()
+  },
+  ratingAPI: {
+    getAll: jest.fn().mockResolvedValue({ ratings: [] }),
+    set: jest.fn(),
+    remove: jest.fn()
+  },
+  streamingAPI: {
+    getServices: jest.fn().mockResolvedValue([]),
+    get: jest.fn().mockResolvedValue(null),
+    set: jest.fn(),
+    remove: jest.fn()
   }
 }));
 
@@ -36,6 +47,9 @@ async function flush() {
 }
 
 beforeEach(() => {
+  ratingAPI.getAll.mockResolvedValue({ ratings: [] });
+  streamingAPI.getServices.mockResolvedValue([]);
+  streamingAPI.get.mockResolvedValue(null);
   listAPI.getAll.mockResolvedValue([
     { id: 1, nombre: 'Favoritos', item_count: 1 }
   ]);
@@ -123,4 +137,46 @@ test('AnimeListsModal no se rompe si la lista creada no trae animes', async () =
 test('AnimeListsModal no renderiza nada si show es false', () => {
   mount(<AnimeListsModal show={false} animes={[]} onClose={jest.fn()} />);
   expect(container.textContent).toBe('');
+});
+
+test('AnimeListsModal abre los detalles al tocar un anime de la lista', async () => {
+  mount(<AnimeListsModal show animes={[{ id: 9, nombre: 'Bleach' }]} onClose={jest.fn()} />);
+  await flush();
+
+  const listButton = Array.from(container.querySelectorAll('button'))
+    .find((node) => node.textContent.includes('Favoritos'));
+  await act(async () => {
+    listButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  await act(async () => {
+    container.querySelector('.anime-lists-item').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(container.querySelector('.anime-details-overlay')).not.toBeNull();
+});
+
+test('AnimeListsModal no abre detalles al tocar el botón de quitar', async () => {
+  listAPI.removeItem.mockResolvedValue({ id: 1, nombre: 'Favoritos', animes: [] });
+  mount(<AnimeListsModal show animes={[{ id: 9, nombre: 'Bleach' }]} onClose={jest.fn()} />);
+  await flush();
+
+  const listButton = Array.from(container.querySelectorAll('button'))
+    .find((node) => node.textContent.includes('Favoritos'));
+  await act(async () => {
+    listButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  const removeButton = container.querySelector('button[aria-label="Quitar Bleach de la lista"]');
+  await act(async () => {
+    removeButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  expect(listAPI.removeItem).toHaveBeenCalledWith(1, 9);
+  expect(container.querySelector('.anime-details-overlay')).toBeNull();
 });

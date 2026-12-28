@@ -22,7 +22,7 @@ function renderNav(overrides = {}) {
     isListTab: true,
     showStatistics: false,
     showSchedule: false,
-    showClubs: false,
+    showSocial: false,
     showSearch: false,
     showProfile: false,
     onSelectTab: jest.fn(),
@@ -111,4 +111,12 @@ test('MobileNav: Animes permanece activo durante la vista Buscar', () => {
   const animesButton = findButton('Animes');
   expect(animesButton.classList.contains('is-active')).toBe(true);
   expect(animesButton.getAttribute('aria-current')).toBe('page');
+});
+
+test('MobileNav: Social queda activo en Amigos y Clubes', () => {
+  renderNav({ isListTab: false, showSocial: true });
+
+  const socialButton = findButton('Social');
+  expect(socialButton.classList.contains('is-active')).toBe(true);
+  expect(socialButton.getAttribute('aria-current')).toBe('page');
 });

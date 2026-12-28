@@ -31,7 +31,11 @@ jest.mock('../components/Filters', () => () => null);
 jest.mock('../components/Statistics', () => () => require('react').createElement('div', { 'data-view': 'statistics' }));
 jest.mock('../components/ScheduleCalendar', () => () => require('react').createElement('div', { 'data-view': 'calendar' }));
 jest.mock('../components/MusicPlayer', () => () => null);
-jest.mock('../components/MobileNav', () => () => null);
+jest.mock('../components/MobileNav', () => (props) => require('react').createElement(
+  'div',
+  { 'data-mobile-nav': true, 'data-mobile-social': String(Boolean(props.showSocial)) },
+  require('react').createElement('button', { onClick: props.onOpenFriends }, 'Social móvil')
+));
 jest.mock('../components/SearchAnime', () => () => require('react').createElement('div', { 'data-view': 'search' }));
 jest.mock('../components/AnimeListsModal', () => () => null);
 jest.mock('../components/AdSlot', () => () => null);
@@ -131,4 +135,26 @@ test('conserva la categoría de animes en la URL', async () => {
   });
 
   expect(window.location.search).toContain('tab=abandonado');
+});
+
+test('marca Social como activo en la barra móvil al abrir Amigos o Clubes', async () => {
+  renderDashboard();
+  await flush();
+
+  expect(container.querySelector('[data-mobile-nav]').getAttribute('data-mobile-social')).toBe('false');
+
+  act(() => {
+    findButton('Social móvil').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+
+  expect(container.querySelector('[data-mobile-nav]').getAttribute('data-mobile-social')).toBe('true');
+  expect(window.location.search).toContain('view=friends');
+});
+
+test('restaura Social activo en la barra móvil al recargar en Clubes', async () => {
+  window.history.replaceState({}, '', '/?view=clubs');
+  renderDashboard();
+  await flush();
+
+  expect(container.querySelector('[data-mobile-nav]').getAttribute('data-mobile-social')).toBe('true');
 });

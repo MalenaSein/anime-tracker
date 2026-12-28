@@ -636,6 +636,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         isListTab={isListTab}
         showStatistics={showStatistics}
         showSchedule={showSchedule}
+        showSocial={showFriends}
         showSearch={showSearch}
         showProfile={showProfile}
         onSelectTab={(tabId) => {

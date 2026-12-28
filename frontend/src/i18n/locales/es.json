@@ -572,7 +572,6 @@
   "card": {
     "deleteConfirm": "¿Eliminar \"{name}\"? Esta acción no se puede deshacer.",
     "edit": "Editar",
-    "viewDetails": "Ver detalle del anime",
     "moveToPending": "Mover a Por Ver",
     "finished": "Finalizado",
     "abandon": "Abandonar",

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Plus, Trash2, Loader2, ListChecks, Pencil } from 'lucide-react';
 import { listAPI } from '../services/api';
 import AnimeCover from './AnimeCover';
+import AnimeDetailsModal from './AnimeDetailsModal';
 import useModal from '../hooks/useModal';
 import { useI18n } from '../i18n';
 
@@ -11,6 +12,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
   const { t } = useI18n();
   const [lists, setLists] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [detailAnime, setDetailAnime] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -39,9 +41,25 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
     return () => { cancelled = true; };
   }, [show, t]);
 
+  useEffect(() => {
+    if (!show) setDetailAnime(null);
+  }, [show]);
+
   const containerRef = useModal(onClose, { enabled: show });
 
   if (!show) return null;
+
+  const openAnimeDetails = (anime, event) => {
+    if (event?.target?.closest?.('button, input, select, textarea, a')) return;
+    setDetailAnime(anime);
+  };
+
+  const handleAnimeKeyDown = (anime, event) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    setDetailAnime(anime);
+  };
 
   const syncCounts = (updated) => {
     setLists((previous) => previous.map((list) => (
@@ -158,6 +176,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
   const availableAnimes = animes.filter((anime) => !selectedIds.has(anime.id));
 
   return (
+    <>
     <div className="social-overlay" onClick={onClose}>
       <div
         className="anime-lists-modal"
@@ -291,7 +310,15 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
                   ) : (
                     <ul className="anime-lists-items">
                       {(selected.animes || []).map((anime) => (
-                        <li key={anime.id} className="anime-lists-item">
+                        <li
+                          key={anime.id}
+                          className="anime-lists-item"
+                          style={{ cursor: 'pointer' }}
+                          onClick={(event) => openAnimeDetails(anime, event)}
+                          onKeyDown={(event) => handleAnimeKeyDown(anime, event)}
+                          role="button"
+                          tabIndex={0}
+                        >
                           <AnimeCover
                             src={anime.imagen_url}
                             alt=""
@@ -303,7 +330,10 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
                           <button
                             type="button"
                             className="btn-details-danger"
-                            onClick={() => handleRemoveItem(anime.id)}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleRemoveItem(anime.id);
+                            }}
                             disabled={busy}
                             aria-label={t('lists.removeAria', { anime: anime.nombre })}
                           >
@@ -320,6 +350,10 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
         )}
       </div>
     </div>
+    {detailAnime && (
+      <AnimeDetailsModal anime={detailAnime} onClose={() => setDetailAnime(null)} />
+    )}
+    </>
   );
 };
 

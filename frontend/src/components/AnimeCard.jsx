@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { ChevronUp, ChevronDown, MoreVertical, Star, Trash2, Check, PlayCircle, Edit2, X, Save, Tv, Clock } from 'lucide-react';
+import { ChevronUp, ChevronDown, MoreVertical, Star, Trash2, Check, PlayCircle, Edit2, X, Save, Clock } from 'lucide-react';
 import AnimeDetailsModal from './AnimeDetailsModal';
 import AnimeCover from './AnimeCover';
 import useModal from '../hooks/useModal';
@@ -140,6 +140,26 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     }
   };
 
+  const openDetails = () => {
+    if (isEditing) return;
+    setShowMenu(false);
+    setShowDetails(true);
+  };
+
+  const handleRowClick = (event) => {
+    if (isEditing) return;
+    const interactive = event.target.closest?.('button, input, select, textarea, a');
+    if (interactive) return;
+    openDetails();
+  };
+
+  const handleRowKeyDown = (event) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    openDetails();
+  };
+
   const handleMenuAction = async (action) => {
     setShowMenu(false);
     await new Promise((resolve) => {
@@ -181,7 +201,7 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
       row: {
         display: 'flex', alignItems: 'flex-start', gap: '0.85rem',
         padding: '0.8rem 0.85rem', borderBottom: '1px solid var(--border)',
-        background: 'var(--surface)'
+        background: 'var(--surface)', cursor: isEditing ? 'default' : 'pointer'
       },
       image: {
         width: '48px', height: '68px', objectFit: 'cover',
@@ -237,7 +257,13 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
 
     return (
       <>
-        <div style={ms.row}>
+        <div
+          style={ms.row}
+          onClick={handleRowClick}
+          onKeyDown={handleRowKeyDown}
+          role={isEditing ? undefined : 'button'}
+          tabIndex={isEditing ? undefined : 0}
+        >
           {/* Portada */}
           <AnimeCover
             src={anime.imagen_url}
@@ -364,12 +390,6 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                 <Edit2 size={16} /> {t('card.edit')}
               </button>
             )}
-            <button onClick={() => handleMenuAction(() => setShowDetails(true))}
-              style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
-              onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'}
-              onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
-              <Tv size={16} /> {t('card.viewDetails')}
-            </button>
             {anime.estado !== 'por_ver' && (
               <button onClick={() => handleMenuAction(() => handleChangeEstado('por_ver'))}
                 style={{ width: '100%', textAlign: 'left', padding: '0.75rem 1rem', border: 'none', background: 'var(--surface)', color: 'var(--text)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}
@@ -466,7 +486,8 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         ? '80px 1fr 150px 150px 100px'
         : '80px 1fr 150px 150px 140px 100px',
       gap: '1rem', padding: '1rem', borderBottom: '1px solid var(--border)',
-      alignItems: 'center', background: 'var(--surface)', transition: 'background-color 0.2s'
+      alignItems: 'center', background: 'var(--surface)', transition: 'background-color 0.2s',
+      cursor: isEditing ? 'default' : 'pointer'
     },
     image: { width: '70px', height: '100px', objectFit: 'cover', borderRadius: '0.375rem', border: '2px solid var(--border)' },
     input: { width: '100%', padding: '0.5rem', border: '1px solid var(--primary)', borderRadius: '0.375rem', fontSize: '0.875rem', boxSizing: 'border-box', background: 'var(--sunken)', color: 'var(--text)' },
@@ -493,7 +514,13 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
 
   return (
     <>
-      <div style={styles.row}>
+      <div
+        style={styles.row}
+        onClick={handleRowClick}
+        onKeyDown={handleRowKeyDown}
+        role={isEditing ? undefined : 'button'}
+        tabIndex={isEditing ? undefined : 0}
+      >
         <div><AnimeCover src={anime.imagen_url} alt={anime.nombre} style={styles.image} /></div>
 
         <div>
@@ -584,10 +611,6 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
               <Edit2 size={16} /> {t('card.edit')}
             </button>
           )}
-          <button onClick={() => handleMenuAction(() => setShowDetails(true))} style={menuItemStyle()}
-            onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>
-            <Tv size={16} /> {t('card.viewDetails')}
-          </button>
           {anime.estado !== 'por_ver' && (
             <button onClick={() => handleMenuAction(() => handleChangeEstado('por_ver'))} style={menuItemStyle()}
               onMouseOver={(e) => e.currentTarget.style.background = 'var(--border)'} onMouseOut={(e) => e.currentTarget.style.background = 'var(--surface)'}>

@@ -7,7 +7,7 @@ const MobileNav = ({
   isListTab,
   showStatistics,
   showSchedule,
-  showClubs,
+  showSocial,
   showSearch,
   showProfile,
   onSelectTab,
@@ -32,10 +32,10 @@ const MobileNav = ({
 
       <button
         type="button"
-        className={`mobile-nav-btn ${showClubs ? 'is-active' : ''}`}
+        className={`mobile-nav-btn ${showSocial ? 'is-active' : ''}`}
         onClick={onOpenFriends}
         aria-label={t('nav.socialLabel')}
-        aria-current={showClubs ? 'page' : undefined}
+        aria-current={showSocial ? 'page' : undefined}
       >
         <Users size={19} />
         <span>{t('nav.social')}</span>

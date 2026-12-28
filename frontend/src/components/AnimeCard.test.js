@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import AnimeCard from './AnimeCard';
+import { ratingAPI, streamingAPI } from '../services/api';
 
 jest.mock('../services/api', () => ({
   ratingAPI: {
@@ -47,6 +48,12 @@ function findButton(text) {
     .find((button) => button.textContent.includes(text));
 }
 
+beforeEach(() => {
+  ratingAPI.getAll.mockResolvedValue({ ratings: [] });
+  streamingAPI.getServices.mockResolvedValue([]);
+  streamingAPI.get.mockResolvedValue(null);
+});
+
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
@@ -70,6 +77,7 @@ test('AnimeCard permite editar un anime en estado por_ver', async () => {
   });
 
   expect(findButton('Editar')).toBeTruthy();
+  expect(container.textContent).not.toContain('Ver detalle del anime');
 });
 
 test('AnimeCard permite finalizar sin calificación', async () => {
@@ -131,4 +139,51 @@ test('AnimeCard suma capítulos aunque el valor llegue como string', async () =>
   expect(onUpdate).toHaveBeenCalledWith(5, expect.objectContaining({
     capitulos_vistos: 11
   }));
+  expect(container.querySelector('.anime-details-overlay')).toBeNull();
+});
+
+test('AnimeCard abre los detalles al tocar la fila en móvil', async () => {
+  mount(
+    <AnimeCard
+      anime={{ id: 6, nombre: 'Naruto', tipo: 'Shonen', estado: 'viendo', capitulos_vistos: 2, calificacion: 0 }}
+      isWatching
+      onUpdate={jest.fn()}
+      onDelete={jest.fn()}
+      isMobile
+    />
+  );
+
+  await act(async () => {
+    container.firstElementChild.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(container.querySelector('.anime-details-overlay')).not.toBeNull();
+});
+
+test('AnimeCard abre los detalles al clickear la fila en escritorio', async () => {
+  mount(
+    <AnimeCard
+      anime={{ id: 7, nombre: 'Bleach', tipo: 'Shonen', estado: 'completado', capitulos_vistos: 10, calificacion: 4 }}
+      isWatching={false}
+      onUpdate={jest.fn()}
+      onDelete={jest.fn()}
+      isMobile={false}
+    />
+  );
+
+  const menuButton = container.querySelector('button[aria-label="Acciones del anime"]');
+  act(() => {
+    menuButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(container.textContent).not.toContain('Ver detalle del anime');
+
+  await act(async () => {
+    container.firstElementChild.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(container.querySelector('.anime-details-overlay')).not.toBeNull();
 });
