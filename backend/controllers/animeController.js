@@ -78,31 +78,20 @@ async function fetchExternalMeta(nombre) {
   return null;
 }
 
-// Busca primero en las portadas incluidas y luego en AniList/Jikan.
-// Nunca lanza: si falla la búsqueda externa se conserva la portada actual.
-async function resolveCover(nombre) {
-  const key = (nombre || '').trim().toLowerCase();
-  if (!key) return null;
-
-  const bundled = getBundledCovers().get(key);
-  if (bundled) return bundled;
-
-  const meta = await fetchExternalMeta(nombre);
-  return meta?.imagen_url || null;
-}
-
-// Portada + géneros. Prefiere la portada incluida si existe, pero igual
-// consulta AniList/Jikan para completar los géneros.
+// Portada + géneros + temporada. Prefiere la portada incluida si existe, pero
+// igual consulta AniList/Jikan para completar los géneros y la temporada.
 async function resolveMeta(nombre) {
   const key = (nombre || '').trim().toLowerCase();
-  if (!key) return { imagen_url: null, generos: null };
+  if (!key) return { imagen_url: null, generos: null, season: null, season_year: null };
 
   const bundled = getBundledCovers().get(key);
   const meta = await fetchExternalMeta(nombre);
 
   return {
     imagen_url: meta?.imagen_url || bundled || null,
-    generos: meta?.generos || null
+    generos: meta?.generos || null,
+    season: meta?.season || null,
+    season_year: meta?.season_year || null
   };
 }
 
@@ -237,16 +226,14 @@ exports.createAnime = async (req, res) => {
     const providedGeneros = isNonEmptyString(generos) ? generos.trim().slice(0, 255) : null;
     const nota = isNonEmptyString(notaRaw) ? notaRaw.trim().slice(0, 2000) : null;
 
-    const meta = providedGeneros
-      ? { imagen_url: await resolveCover(nombreAnime), generos: providedGeneros }
-      : await resolveMeta(nombreAnime);
+    const meta = await resolveMeta(nombreAnime);
 
     const imagen_url = meta.imagen_url || obtenerImagenPorDefecto();
-    const generosValue = meta.generos || null;
+    const generosValue = providedGeneros || meta.generos || null;
 
     const [result] = await db.query(
-      'INSERT INTO animes (user_id, nombre, imagen_url, tipo, capitulos_vistos, estado, calificacion, generos, nota) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [userId, nombreAnime, imagen_url, tipoValido, caps, estadoValido, calificacionValue, generosValue, nota]
+      'INSERT INTO animes (user_id, nombre, imagen_url, tipo, capitulos_vistos, estado, calificacion, generos, nota, season, season_year) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [userId, nombreAnime, imagen_url, tipoValido, caps, estadoValido, calificacionValue, generosValue, nota, meta.season, meta.season_year]
     );
 
     const [newAnime] = await db.query(
@@ -332,6 +319,8 @@ exports.updateAnime = async (req, res) => {
     let updatedImagen = current.imagen_url;
     let updatedGeneros = current.generos;
     let updatedNota = current.nota;
+    let updatedSeason = current.season;
+    let updatedSeasonYear = current.season_year;
     if (generos !== undefined) {
       updatedGeneros = isNonEmptyString(generos) ? generos.trim().slice(0, 255) : null;
     }
@@ -348,7 +337,7 @@ exports.updateAnime = async (req, res) => {
         return res.status(409).json({ error: 'Ya tenés un anime con ese nombre en tu lista' });
       }
     }
-    // Solo resolver portada/géneros cuando cambia el nombre: actualizar
+    // Solo resolver portada/géneros/temporada cuando cambia el nombre: actualizar
     // capítulos/estado no debe esperar una búsqueda externa (AniList/Jikan).
     if (nameChanged) {
       const meta = await resolveMeta(updatedNombre);
@@ -356,13 +345,15 @@ exports.updateAnime = async (req, res) => {
       if (generos === undefined && !updatedGeneros && meta.generos) {
         updatedGeneros = meta.generos;
       }
+      if (meta.season) updatedSeason = meta.season;
+      if (meta.season_year) updatedSeasonYear = meta.season_year;
     }
 
     const [result] = await db.query(
       `UPDATE animes
-       SET nombre = ?, tipo = ?, capitulos_vistos = ?, estado = ?, calificacion = ?, imagen_url = ?, generos = ?, nota = ?, updated_at = CURRENT_TIMESTAMP
+       SET nombre = ?, tipo = ?, capitulos_vistos = ?, estado = ?, calificacion = ?, imagen_url = ?, generos = ?, nota = ?, season = ?, season_year = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id = ? AND user_id = ?`,
-      [updatedNombre, updatedTipo, updatedCaps, updatedEstado, updatedCalificacion, updatedImagen, updatedGeneros, updatedNota, animeId, userId]
+      [updatedNombre, updatedTipo, updatedCaps, updatedEstado, updatedCalificacion, updatedImagen, updatedGeneros, updatedNota, updatedSeason, updatedSeasonYear, animeId, userId]
     );
 
     if (result.affectedRows === 0) {
@@ -402,11 +393,11 @@ exports.refreshCovers = async (req, res) => {
   try {
     const userId = req.user.id;
     const [rows] = await db.query(
-      'SELECT id, nombre, imagen_url, generos FROM animes WHERE user_id = ?',
+      'SELECT id, nombre, imagen_url, generos, season, season_year FROM animes WHERE user_id = ?',
       [userId]
     );
 
-    const missing = rows.filter((row) => isPlaceholderImage(row.imagen_url) || !row.generos);
+    const missing = rows.filter((row) => isPlaceholderImage(row.imagen_url) || !row.generos || !row.season);
     const notFound = [];
 
     let updated = 0;
@@ -423,6 +414,14 @@ exports.refreshCovers = async (req, res) => {
       if (!row.generos && meta.generos) {
         setClauses.push('generos = ?');
         params.push(meta.generos);
+      }
+      if (!row.season && meta.season) {
+        setClauses.push('season = ?');
+        params.push(meta.season);
+      }
+      if (!row.season_year && meta.season_year) {
+        setClauses.push('season_year = ?');
+        params.push(meta.season_year);
       }
 
       if (setClauses.length === 0) {

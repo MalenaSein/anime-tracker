@@ -40,7 +40,7 @@ Este documento reemplaza la versión anterior. Es un inventario vivo de: funcion
 - **Calificaciones granulares**: temporada y episodio con 1–5 estrellas; ownership validado.
 - **Streaming**: catálogo `streaming_services` seed, fuente preferida por anime con URL `https`, deep links en push y SW.
 - **Búsqueda de animes** (§12.3): `GET /api/animes/search?q=` con AniList + fallback Jikan, caché 5 min, rate limit propio; pestaña **Buscar**.
-- **Perfil/XP/logros**: `user_profiles`, `user_stats`, `xp_events`, 10 logros seed, avatar/banner por URL o subida, bio, color, favorito, privacidad; borrado en cascada.
+- **Perfil/XP/logros**: `user_profiles`, `user_stats`, `xp_events`, 14 logros seed (incl. temporada actual), avatar/banner por URL o subida, bio, color, favorito, privacidad; borrado en cascada.
 - **Subida de imágenes**: avatar y banner propios (`POST/DELETE /api/profile/avatar` y `/banner`) guardados en `media`; editor de encuadre (`ProfileImageEditor`); borrado del archivo anterior al reemplazar.
 - **Amigos**: búsqueda, solicitudes, aceptación, eliminación, notificaciones y campanita con polling. `FriendsPage` es **página completa** con clubes incluidos.
 - **Clubes**: crear (público/privado)/unir/salir/eliminar, publicaciones (1000 chars), chat grupal (500 chars, polling 5 s), miembros, borrado por autor o dueño, deep link `?view=clubs&club=<id>`. Clubes privados solo por invitación (`club_invitations`). UI tipo Twitter/X de 3 columnas en escritorio.

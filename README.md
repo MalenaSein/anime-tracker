@@ -142,8 +142,11 @@ Sin Storage primero: el avatar es una URL externa validada, no se suben archivos
 
 Las acciones otorgan XP con tope diario e idempotencia por anime/temporada/episodio
 (completar, calificar, guardar streaming). Cada 100 XP sube un nivel; los logros
-iniciales se desbloquean una sola vez y dan XP extra. Todos estos datos se eliminan
-en cascada al borrar la cuenta.
+iniciales se desbloquean una sola vez y dan XP extra. Incluye logros de **temporada
+actual**: al agregar un anime se guarda su temporada de emisión (`season`/`season_year`
+desde AniList/Jikan, con backfill en `POST /api/animes/refresh-covers`) y se otorgan
+logros por tener 1, 3, 5 animes de la temporada en curso o completar uno. Todos estos
+datos se eliminan en cascada al borrar la cuenta.
 
 ## Premium, pagos y anuncios
 

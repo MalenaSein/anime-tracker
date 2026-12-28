@@ -155,6 +155,8 @@ async function initDatabase() {
           estado ENUM('viendo', 'completado', 'abandonado', 'por_ver') DEFAULT 'viendo',
           calificacion INT,
           generos VARCHAR(255),
+          season VARCHAR(6),
+          season_year INT,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -196,6 +198,24 @@ async function initDatabase() {
       if (notaCol.length === 0) {
         await db.query(`ALTER TABLE animes ADD COLUMN nota TEXT`);
         logger.info('✅ Columna "nota" agregada a animes');
+      }
+
+      const [seasonCol] = await db.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'animes' AND COLUMN_NAME = 'season'
+      `);
+      if (seasonCol.length === 0) {
+        await db.query(`ALTER TABLE animes ADD COLUMN season VARCHAR(6)`);
+        logger.info('✅ Columna "season" agregada a animes');
+      }
+
+      const [seasonYearCol] = await db.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'animes' AND COLUMN_NAME = 'season_year'
+      `);
+      if (seasonYearCol.length === 0) {
+        await db.query(`ALTER TABLE animes ADD COLUMN season_year INT`);
+        logger.info('✅ Columna "season_year" agregada a animes');
       }
 
       logger.info('✅ Tabla "animes" verificada');
@@ -518,7 +538,11 @@ async function initDatabase() {
         ('first_streaming', 'Encontró su fuente', 'Guardaste dónde ves un anime', 20),
         ('episodes_100', 'Cien episodios', 'Viste 100 episodios', 200),
         ('profile_complete', 'Perfil completo', 'Completaste tu perfil con avatar, bio y favorito', 100),
-        ('streak_30', 'Constancia', 'Mantuviste una racha de 30 días', 500)
+        ('streak_30', 'Constancia', 'Mantuviste una racha de 30 días', 500),
+        ('season_current_first', 'Estreno de temporada', 'Agregaste tu primer anime de la temporada actual', 30),
+        ('season_current_three', 'Siguiendo la temporada', 'Tres animes de la temporada actual en tu lista', 100),
+        ('season_current_five', 'Fan de la temporada', 'Cinco animes de la temporada actual en tu lista', 200),
+        ('season_current_completed', 'Temporada cerrada', 'Completaste un anime de la temporada actual', 150)
     `);
 
     if (!tableExists('user_achievements')) {

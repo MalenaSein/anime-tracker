@@ -3,6 +3,17 @@ const logger = require('../utils/logger');
 
 const XP_PER_LEVEL = 100;
 
+const SEASONS = ['WINTER', 'SPRING', 'SUMMER', 'FALL'];
+
+// Temporada de anime actual (trimestre) y su año. AniList usa WINTER/SPRING/
+// SUMMER/FALL; el trimestre se calcula por mes en UTC para no depender del TZ.
+function currentSeason(date = new Date()) {
+  return {
+    season: SEASONS[Math.floor(date.getUTCMonth() / 3)],
+    year: date.getUTCFullYear()
+  };
+}
+
 const XP_RULES = {
   anime_completed: { amount: 50, dailyCap: 200 },
   anime_rated: { amount: 15, dailyCap: 75 },
@@ -159,6 +170,42 @@ async function refreshDerivedStats(userId) {
   );
 }
 
+// Logros que dependen de tener animes de la temporada de emisión actual.
+async function evaluateSeasonAchievements(userId) {
+  const unlocked = [];
+  const { season, year } = currentSeason();
+
+  const [rows] = await db.query(
+    `SELECT COUNT(*) AS total,
+            COALESCE(SUM(estado = 'completado'), 0) AS completed
+     FROM animes
+     WHERE user_id = ? AND season = ? AND season_year = ?`,
+    [userId, season, year]
+  );
+
+  const total = Number(rows[0]?.total || 0);
+  const completed = Number(rows[0]?.completed || 0);
+
+  if (total >= 1) {
+    const code = await unlockAchievement(userId, 'season_current_first');
+    if (code) unlocked.push(code);
+  }
+  if (total >= 3) {
+    const code = await unlockAchievement(userId, 'season_current_three');
+    if (code) unlocked.push(code);
+  }
+  if (total >= 5) {
+    const code = await unlockAchievement(userId, 'season_current_five');
+    if (code) unlocked.push(code);
+  }
+  if (completed >= 1) {
+    const code = await unlockAchievement(userId, 'season_current_completed');
+    if (code) unlocked.push(code);
+  }
+
+  return unlocked;
+}
+
 // Logros que dependen de contadores acumulados o del perfil completo.
 async function evaluateStatAchievements(userId) {
   const unlocked = [];
@@ -187,6 +234,8 @@ async function evaluateStatAchievements(userId) {
     const code = await unlockAchievement(userId, 'profile_complete');
     if (code) unlocked.push(code);
   }
+
+  unlocked.push(...await evaluateSeasonAchievements(userId));
 
   return unlocked;
 }
@@ -253,5 +302,7 @@ module.exports = {
   getProgress,
   touchStreak,
   refreshDerivedStats,
-  evaluateStatAchievements
+  currentSeason,
+  evaluateStatAchievements,
+  evaluateSeasonAchievements
 };

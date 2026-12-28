@@ -305,6 +305,9 @@ test('evaluateStatAchievements desbloquea logros por estadísticas y perfil', as
     if (sql.includes('SELECT episodes_watched, longest_streak FROM user_stats')) {
       return [[{ episodes_watched: 120, longest_streak: 35 }]];
     }
+    if (sql.includes('FROM animes') && sql.includes("estado = 'completado'")) {
+      return [[{ total: 0, completed: 0 }]];
+    }
     if (sql.includes('FROM user_profiles WHERE user_id')) {
       return [[{ bio: 'Fan', avatar_url: 'https://a.b/c.png', favorite_anime_id: 2 }]];
     }
@@ -319,6 +322,58 @@ test('evaluateStatAchievements desbloquea logros por estadísticas y perfil', as
   try {
     const unlocked = await xpService.evaluateStatAchievements(7);
     assert.deepEqual(unlocked.sort(), ['episodes_100', 'profile_complete', 'streak_30']);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('currentSeason calcula la temporada por trimestre', () => {
+  assert.deepEqual(xpService.currentSeason(new Date('2026-01-15T12:00:00Z')), { season: 'WINTER', year: 2026 });
+  assert.deepEqual(xpService.currentSeason(new Date('2026-04-01T00:00:00Z')), { season: 'SPRING', year: 2026 });
+  assert.deepEqual(xpService.currentSeason(new Date('2026-07-31T23:59:59Z')), { season: 'SUMMER', year: 2026 });
+  assert.deepEqual(xpService.currentSeason(new Date('2026-10-01T00:00:00Z')), { season: 'FALL', year: 2026 });
+});
+
+test('evaluateSeasonAchievements desbloquea logros según la temporada actual', async () => {
+  const { season, year } = xpService.currentSeason();
+  let queryParams;
+
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('COALESCE(SUM(estado = ')) {
+      queryParams = params;
+      return [[{ total: 5, completed: 1 }]];
+    }
+    if (sql.includes('SELECT id, xp_reward FROM achievements')) return [[{ id: 1, xp_reward: 50 }]];
+    if (sql.startsWith('INSERT IGNORE INTO user_achievements')) return [{ affectedRows: 1 }];
+    if (sql.startsWith('SELECT id FROM xp_events')) return [[]];
+    if (sql.startsWith('INSERT INTO xp_events')) return [{ insertId: 1 }];
+    if (sql.startsWith('UPDATE user_stats SET total_xp')) return [{}];
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const unlocked = await xpService.evaluateSeasonAchievements(7);
+    assert.deepEqual(queryParams, [7, season, year]);
+    assert.deepEqual(unlocked.sort(), [
+      'season_current_completed',
+      'season_current_first',
+      'season_current_five',
+      'season_current_three'
+    ]);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('evaluateSeasonAchievements no desbloquea nada si no hay animes de la temporada', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('COALESCE(SUM(estado = ')) return [[{ total: 0, completed: 0 }]];
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const unlocked = await xpService.evaluateSeasonAchievements(7);
+    assert.deepEqual(unlocked, []);
   } finally {
     restoreDb();
   }

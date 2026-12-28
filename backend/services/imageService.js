@@ -27,6 +27,16 @@ function joinGenres(genres) {
   return clean.join(', ').slice(0, 255);
 }
 
+const SEASONS = ['WINTER', 'SPRING', 'SUMMER', 'FALL'];
+
+// Deriva la temporada de anime (trimestre) a partir de una fecha ISO.
+function seasonFromDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return { season: SEASONS[Math.floor(date.getUTCMonth() / 3)], year: date.getUTCFullYear() };
+}
+
 async function obtenerDatosAniList(nombreAnime) {
   try {
     const query = `
@@ -37,6 +47,8 @@ async function obtenerDatosAniList(nombreAnime) {
             large
           }
           genres
+          season
+          seasonYear
         }
       }
     `;
@@ -55,7 +67,9 @@ async function obtenerDatosAniList(nombreAnime) {
 
     return {
       imagen_url: media.coverImage?.extraLarge || media.coverImage?.large || null,
-      generos: joinGenres(media.genres)
+      generos: joinGenres(media.genres),
+      season: media.season || null,
+      season_year: Number.isFinite(media.seasonYear) ? media.seasonYear : null
     };
   } catch (error) {
     logger.error('❌ Error obteniendo datos de AniList:', error.message);
@@ -74,9 +88,13 @@ async function obtenerDatosJikan(nombreAnime) {
     const anime = data.data?.[0];
     if (!anime) return null;
 
+    const airedSeason = seasonFromDate(anime.aired?.from);
+
     return {
       imagen_url: anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url || null,
-      generos: joinGenres((anime.genres || []).map((genre) => genre?.name))
+      generos: joinGenres((anime.genres || []).map((genre) => genre?.name)),
+      season: airedSeason?.season || null,
+      season_year: Number.isFinite(anime.year) ? anime.year : (airedSeason?.year || null)
     };
   } catch (error) {
     logger.error('❌ Error obteniendo datos de Jikan:', error.message);
