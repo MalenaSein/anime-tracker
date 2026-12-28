@@ -67,3 +67,18 @@ test('no cachea resultados vacíos: reintenta en la próxima carga', async () =>
   assert.equal(second.length, 0);
   assert.ok(calls.length > callsAfterFirst, 'la segunda carga debe volver a consultar');
 });
+
+test('descarta contenido adulto (isAdult o género Hentai)', async () => {
+  behavior = (url) => (url.includes('anilist')
+    ? okMedia([
+      { ...media(10), isAdult: false },
+      { ...media(11), isAdult: true },
+      { ...media(12), genres: ['Hentai'] }
+    ])
+    : notOk(500));
+
+  const result = await newsService.getAiring(44);
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0].titulo, 'Anime 10');
+});

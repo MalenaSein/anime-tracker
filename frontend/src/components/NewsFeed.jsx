@@ -5,7 +5,6 @@ import {
   Sparkles,
   Radio,
   Clock,
-  ExternalLink,
   Loader2
 } from 'lucide-react';
 import { animeAPI } from '../services/api';
@@ -56,18 +55,6 @@ const NewsCard = ({ item, badge, badgeVariant, airing = false }) => {
         {meta.length > 0 && <div className="news-card-meta">{meta.join(' · ')}</div>}
         {item.generos && <div className="news-card-genres">{item.generos}</div>}
         {item.descripcion && <p className="news-card-desc">{item.descripcion}</p>}
-
-        {item.url && (
-          <a
-            className="news-card-link"
-            href={item.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {item.fuente ? `Ver en ${item.fuente}` : 'Ver más'}
-            <ExternalLink size={12} />
-          </a>
-        )}
       </div>
     </article>
   );

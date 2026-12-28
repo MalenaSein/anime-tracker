@@ -4103,22 +4103,6 @@ button, a {
   overflow: hidden;
 }
 
-.news-card-link {
-  margin-top: auto;
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--primary);
-  text-decoration: none;
-}
-
-.news-card-link:hover {
-  text-decoration: underline;
-}
-
 .news-card-skeleton {
   pointer-events: none;
 }

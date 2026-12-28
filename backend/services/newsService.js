@@ -60,6 +60,18 @@ function pickTitle(title) {
   return title?.romaji || title?.english || title?.native || null;
 }
 
+// Descarta contenido adulto (hentai) en las novedades.
+function isAdultAniList(media) {
+  if (media?.isAdult === true) return true;
+  return Array.isArray(media?.genres) && media.genres.includes('Hentai');
+}
+
+function isAdultJikan(anime) {
+  const genres = (anime?.genres || []).map((genre) => genre?.name);
+  if (genres.includes('Hentai')) return true;
+  return String(anime?.rating || '').startsWith('Rx');
+}
+
 function formatDate(date) {
   if (!date || !date.year) return null;
   const month = date.month ? String(date.month).padStart(2, '0') : null;
@@ -140,7 +152,7 @@ async function jikanSeason(path, limit) {
 
 function normalizeAiring(media) {
   const titulo = pickTitle(media?.title);
-  if (!media?.id || !titulo) return null;
+  if (!media?.id || !titulo || isAdultAniList(media)) return null;
 
   return {
     external_id: `anilist:${media.id}`,
@@ -168,7 +180,7 @@ function normalizeAiring(media) {
 
 function normalizeUpcoming(media) {
   const titulo = pickTitle(media?.title);
-  if (!media?.id || !titulo) return null;
+  if (!media?.id || !titulo || isAdultAniList(media)) return null;
 
   const hasPrequel = (media.relations?.edges || [])
     .some((edge) => edge?.relationType === 'PREQUEL');
@@ -197,7 +209,7 @@ function normalizeUpcoming(media) {
 
 function normalizeJikan(anime) {
   const titulo = anime?.title_english || anime?.title || anime?.title_japanese;
-  if (!anime?.mal_id || !titulo) return null;
+  if (!anime?.mal_id || !titulo || isAdultJikan(anime)) return null;
 
   return {
     external_id: `mal:${anime.mal_id}`,
@@ -233,6 +245,7 @@ const AIRING_QUERY = `
         format
         status
         seasonYear
+        isAdult
         description(asHtml: false)
         siteUrl
         nextAiringEpisode { episode airingAt }
@@ -255,6 +268,7 @@ const UPCOMING_QUERY = `
         status
         seasonYear
         season
+        isAdult
         startDate { year month day }
         description(asHtml: false)
         siteUrl
@@ -268,14 +282,16 @@ const UPCOMING_QUERY = `
 // Animes que se están emitiendo actualmente.
 async function getAiring(limit = 12) {
   return cached(`airing:${limit}`, async () => {
-    const media = await aniListPage(AIRING_QUERY, { page: 1, perPage: limit });
+    // Se pide de más porque el filtro de contenido adulto puede descartar items.
+    const fetchLimit = Math.min(limit * 2, 50);
+    const media = await aniListPage(AIRING_QUERY, { page: 1, perPage: fetchLimit });
     if (media && media.length > 0) {
-      return media.map(normalizeAiring).filter(Boolean);
+      return media.map(normalizeAiring).filter(Boolean).slice(0, limit);
     }
 
-    const jikan = await jikanSeason('now', limit);
+    const jikan = await jikanSeason('now', fetchLimit);
     if (jikan && jikan.length > 0) {
-      return jikan.map(normalizeJikan).filter(Boolean);
+      return jikan.map(normalizeJikan).filter(Boolean).slice(0, limit);
     }
 
     return [];
@@ -285,14 +301,15 @@ async function getAiring(limit = 12) {
 // Próximos estrenos y próximas temporadas (animes aún no estrenados).
 async function getUpcoming(limit = 18) {
   return cached(`upcoming:${limit}`, async () => {
-    const media = await aniListPage(UPCOMING_QUERY, { page: 1, perPage: limit });
+    const fetchLimit = Math.min(limit * 2, 50);
+    const media = await aniListPage(UPCOMING_QUERY, { page: 1, perPage: fetchLimit });
     if (media && media.length > 0) {
-      return media.map(normalizeUpcoming).filter(Boolean);
+      return media.map(normalizeUpcoming).filter(Boolean).slice(0, limit);
     }
 
-    const jikan = await jikanSeason('upcoming', limit);
+    const jikan = await jikanSeason('upcoming', fetchLimit);
     if (jikan && jikan.length > 0) {
-      return jikan.map(normalizeJikan).filter(Boolean);
+      return jikan.map(normalizeJikan).filter(Boolean).slice(0, limit);
     }
 
     return [];

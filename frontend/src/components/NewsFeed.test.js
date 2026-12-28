@@ -78,11 +78,7 @@ test('NewsFeed muestra las secciones con los datos reales', async () => {
   expect(container.textContent).toContain('Anuncios importantes');
   expect(container.textContent).toContain('Anime en emisión');
   expect(container.textContent).toContain('En emisión');
-
-  const link = container.querySelector('.news-card-link');
-  expect(link).not.toBeNull();
-  expect(link.getAttribute('href')).toBe('https://anilist.co/anime/1');
-  expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+  expect(container.querySelector('.news-card-link')).toBeNull();
 });
 
 test('NewsFeed muestra un mensaje cuando no hay novedades', async () => {
