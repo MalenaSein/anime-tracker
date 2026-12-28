@@ -13,20 +13,46 @@ const ANILIST_URL = 'https://graphql.anilist.co';
 const JIKAN_URL = 'https://api.jikan.moe/v4';
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_MAX = 40;
+// Token opcional de AniList. Con token el límite de peticiones es más alto
+// (útil si la IP compartida de Render sufre 429).
+const ANILIST_TOKEN = process.env.ANILIST_TOKEN;
 
 const cache = new Map();
 
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 // Cachea el resultado de `producer` (que puede ser una promesa) durante
 // CACHE_TTL_MS. Guarda la promesa para deduplicar llamadas concurrentes.
+// Los resultados vacíos NO se cachean: si la API externa falla una vez, la
+// próxima carga la vuelve a intentar en lugar de quedar vacía por 30 min.
 function cached(key, producer) {
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.value;
 
-  const value = Promise.resolve().then(producer);
+  const value = Promise.resolve()
+    .then(producer)
+    .then((result) => {
+      const hasData = Array.isArray(result) && result.length > 0;
+      if (!hasData) {
+        cache.delete(key);
+        return result;
+      }
+      if (cache.size >= CACHE_MAX) {
+        cache.delete(cache.keys().next().value);
+      }
+      cache.set(key, { at: Date.now(), ttl: CACHE_TTL_MS, value: Promise.resolve(result) });
+      return result;
+    })
+    .catch((error) => {
+      cache.delete(key);
+      throw error;
+    });
+
+  // Placeholder para deduplicar llamadas concurrentes mientras se resuelve.
   if (cache.size >= CACHE_MAX) {
     cache.delete(cache.keys().next().value);
   }
-  cache.set(key, { at: Date.now(), value });
+  cache.set(key, { at: Date.now(), ttl: CACHE_TTL_MS, value });
   return value;
 }
 
@@ -47,21 +73,53 @@ function sourceLabel(externalId) {
   return String(externalId).startsWith('mal:') ? 'MyAnimeList' : 'AniList';
 }
 
+function aniListHeaders() {
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+  if (ANILIST_TOKEN) headers.Authorization = `Bearer ${ANILIST_TOKEN}`;
+  return headers;
+}
+
+// Una sola consulta a AniList. Devuelve null si la respuesta no es OK, si
+// AniList devuelve errores, o si no hay media. Nunca lanza.
+async function requestAniList(query, variables) {
+  const response = await fetchWithTimeout(ANILIST_URL, {
+    method: 'POST',
+    headers: aniListHeaders(),
+    body: JSON.stringify({ query, variables })
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    logger.warn(`⚠️ AniList respondió ${response.status} (novedades). ${String(detail).slice(0, 200)}`);
+    return null;
+  }
+
+  const data = await response.json();
+  if (Array.isArray(data.errors) && data.errors.length > 0) {
+    logger.warn('⚠️ AniList devolvió errores (novedades):', JSON.stringify(data.errors).slice(0, 300));
+    return null;
+  }
+
+  const media = data.data?.Page?.media;
+  return Array.isArray(media) ? media : null;
+}
+
+// Consulta a AniList con un reintento corto ante fallos transitorios
+// (429, arranque en frío, red).
 async function aniListPage(query, variables) {
   try {
-    const response = await fetchWithTimeout(ANILIST_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, variables })
-    });
-
-    if (!response.ok) return null;
-
-    const data = await response.json();
-    const media = data.data?.Page?.media;
-    return Array.isArray(media) ? media : null;
+    const first = await requestAniList(query, variables);
+    if (first && first.length > 0) return first;
   } catch (error) {
     logger.error('❌ Error consultando AniList (novedades):', error.message);
+  }
+
+  try {
+    await delay(500);
+    const retry = await requestAniList(query, variables);
+    return retry && retry.length > 0 ? retry : null;
+  } catch (error) {
+    logger.error('❌ Error consultando AniList en reintento (novedades):', error.message);
     return null;
   }
 }
@@ -262,10 +320,10 @@ function buildAnnouncements(items, limit) {
  * @returns {Promise<{generatedAt: string, airing: Array, upcomingSeasons: Array, upcomingPremieres: Array, announcements: Array}>}
  */
 async function getNews(limit = 12) {
-  const [airing, upcoming] = await Promise.all([
-    getAiring(limit),
-    getUpcoming(limit * 2)
-  ]);
+  // Secuencial (no Promise.all) para no disparar dos consultas simultáneas a
+  // AniList y reducir el riesgo de rate limit (429).
+  const airing = await getAiring(limit);
+  const upcoming = await getUpcoming(limit * 2);
 
   const upcomingSeasons = upcoming.filter((item) => item.tipo === 'temporada').slice(0, limit);
   const upcomingPremieres = upcoming.filter((item) => item.tipo !== 'temporada').slice(0, limit);
