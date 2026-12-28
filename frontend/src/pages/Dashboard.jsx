@@ -19,8 +19,10 @@ import AnimeListsModal from '../components/AnimeListsModal';
 import AdSlot from '../components/AdSlot';
 import useEntitlements from '../hooks/useEntitlements';
 import { parseNavState, buildNavQuery } from '../utils/navigation';
+import { useI18n } from '../i18n';
 
 const Dashboard = ({ user, onLogout, onUserUpdated }) => {
+  const { t } = useI18n();
   const { entitlements, refresh: refreshEntitlements } = useEntitlements();
   const [initialNav] = useState(() => parseNavState(window.location.search));
   const [animes, setAnimes] = useState([]);
@@ -63,14 +65,14 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
 
     let reconcileTimer = null;
     if (billing === 'success') {
-      notify('success', 'Pago recibido. Premium puede tardar unos segundos en activarse.');
+      notify('success', t('dashboard.billingSuccess'));
       const reconcile = () => billingAPI.sync().catch(() => null).then(() => refreshEntitlements());
       reconcile();
       reconcileTimer = window.setTimeout(reconcile, 4000);
     } else if (billing === 'cancel') {
-      notify('error', 'Pago cancelado.');
+      notify('error', t('dashboard.billingCancel'));
     } else if (billing === 'portal') {
-      notify('success', 'Suscripción actualizada.');
+      notify('success', t('dashboard.billingPortal'));
       refreshEntitlements();
     }
 
@@ -180,7 +182,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
       if (Array.isArray(data)) setAnimes(data);
     } catch (err) {
       console.error('Error al cargar animes:', err);
-      setLoadError(err.message || 'No se pudieron cargar los animes');
+      setLoadError(err.message || t('dashboard.loadError'));
     } finally {
       setLoading(false);
     }
@@ -191,11 +193,11 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
       const data = await animeAPI.create(formData);
       setAnimes((previous) => [...previous, data]);
       setShowAddModal(false);
-      notify('success', 'Anime agregado correctamente');
+      notify('success', t('dashboard.added'));
       return true;
     } catch (err) {
       console.error('Error al agregar anime:', err);
-      notify('error', err.message || 'No se pudo agregar el anime');
+      notify('error', err.message || t('dashboard.addError'));
       return false;
     }
   };
@@ -208,10 +210,10 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         generos: item.generos || undefined
       });
       setAnimes((previous) => [...previous, data]);
-      notify('success', `"${data.nombre}" agregado a Viendo`);
+      notify('success', t('dashboard.addedTo', { name: data.nombre }));
       return true;
     } catch (err) {
-      notify('error', err.message || 'No se pudo agregar el anime');
+      notify('error', err.message || t('dashboard.addError'));
       return false;
     }
   };
@@ -230,10 +232,15 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     }
 
     await loadAnimes();
-    notify(
-      'success',
-      `Importados: ${result.imported}${result.updated ? ` · Portadas actualizadas: ${result.updated}` : ''}${result.coversUpdated ? ` · Portadas corregidas: ${result.coversUpdated}` : ''}${result.deleted ? ` · Eliminados: ${result.deleted}` : ''}${result.skipped ? ` · Ya existían: ${result.skipped}` : ''}${result.failed ? ` · Fallidos: ${result.failed}` : ''}`
-    );
+    const summary = [
+      t('import.summaryImported', { count: result.imported }),
+      result.updated ? t('import.summaryCoversUpdated', { count: result.updated }) : '',
+      result.coversUpdated ? t('import.summaryCoversFixed', { count: result.coversUpdated }) : '',
+      result.deleted ? t('import.summaryDeleted', { count: result.deleted }) : '',
+      result.skipped ? t('import.summarySkipped', { count: result.skipped }) : '',
+      result.failed ? t('import.summaryFailed', { count: result.failed }) : ''
+    ].filter(Boolean).join(' · ');
+    notify('success', summary);
     return result;
   };
 
@@ -263,7 +270,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
         setAnimes((previous) => previous.map(a => a.id === id ? previousAnime : a));
       }
       console.error('Error al actualizar anime:', err);
-      notify('error', err.message || 'No se pudo actualizar el anime');
+      notify('error', err.message || t('dashboard.updateError'));
       return false;
     }
   };
@@ -272,11 +279,11 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     try {
       await animeAPI.delete(id);
       setAnimes((previous) => previous.filter(a => a.id !== id));
-      notify('success', 'Anime eliminado');
+      notify('success', t('dashboard.deleted'));
       return true;
     } catch (err) {
       console.error('Error al eliminar anime:', err);
-      notify('error', err.message || 'No se pudo eliminar el anime');
+      notify('error', err.message || t('dashboard.deleteError'));
       return false;
     }
   };
@@ -314,16 +321,16 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
 
   // Tabs configuración
   const tabs = [
-    { id: 'viendo', label: 'Viendo' },
-    { id: 'por_ver', label: 'Por Ver' },
-    { id: 'completado', label: 'Completados' },
-    { id: 'abandonado', label: 'Abandonados' },
+    { id: 'viendo', label: t('dashboard.tabViendo') },
+    { id: 'por_ver', label: t('dashboard.tabPorVer') },
+    { id: 'completado', label: t('dashboard.tabCompletado') },
+    { id: 'abandonado', label: t('dashboard.tabAbandonado') },
   ];
 
   if (loading) {
     return (
       <div className="page-loading">
-        <div className="page-loading-text">Cargando...</div>
+        <div className="page-loading-text">{t('common.loading')}</div>
       </div>
     );
   }
@@ -346,7 +353,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           <div role="alert" className="dashboard-alert form-error">
             <span>{loadError}</span>
             <button type="button" onClick={loadAnimes} className="btn btn-ghost retry-btn">
-              Reintentar
+              {t('common.retry')}
             </button>
           </div>
         )}
@@ -382,21 +389,21 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
               onClick={() => { setShowSearch(true); setShowStatistics(false); setShowSchedule(false); setShowFriends(false); }}
               className={`nav-tab ${showSearch ? 'nav-tab-active' : ''}`}
             >
-              Novedades
+              {t('dashboard.news')}
             </button>
 
             <button
               onClick={() => { setShowStatistics(true); setShowSchedule(false); setShowSearch(false); setShowFriends(false); }}
               className={`nav-tab ${showStatistics && !showSchedule ? 'nav-tab-active' : ''}`}
             >
-              Estadísticas
+              {t('dashboard.statistics')}
             </button>
 
             <button
               onClick={() => { setShowSchedule(true); setShowStatistics(false); setShowSearch(false); setShowFriends(false); }}
               className={`nav-tab nav-tab-calendar ${showSchedule ? 'nav-tab-active' : ''}`}
             >
-              Calendario
+              {t('dashboard.calendar')}
             </button>
 
             {!isMobile && (
@@ -405,14 +412,14 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
                   onClick={() => { openFriends(); }}
                   className={`nav-tab ${showFriends && friendsTab === 'amigos' ? 'nav-tab-active' : ''}`}
                 >
-                  Amigos
+                  {t('dashboard.friends')}
                 </button>
 
                 <button
                   onClick={() => openClubs()}
                   className={`nav-tab ${showFriends && friendsTab === 'clubes' ? 'nav-tab-active' : ''}`}
                 >
-                  Clubes
+                  {t('dashboard.clubs')}
                 </button>
               </>
             )}
@@ -447,10 +454,10 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
           <>
             <div className="mobile-list-heading">
               <span className="mobile-list-title">
-                {tabs.find((tab) => tab.id === activeTab)?.label || 'Animes'}
+                {tabs.find((tab) => tab.id === activeTab)?.label || t('dashboard.animes')}
               </span>
               <span className="mobile-list-count">
-                {filteredAnimes.length} {filteredAnimes.length === 1 ? 'anime' : 'animes'}
+                {t('dashboard.animeCount', { count: filteredAnimes.length })}
               </span>
             </div>
 
@@ -463,21 +470,21 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
                 className="btn btn-primary"
               >
                 <Plus size={17} />
-                {activeTab === 'por_ver' ? 'Agregar a Por Ver' : 'Nuevo Anime'}
+                {activeTab === 'por_ver' ? t('dashboard.addToPending') : t('dashboard.newAnime')}
               </button>
 
               <button
                 onClick={() => setShowImportModal(true)}
                 className="btn btn-outline"
               >
-                <Upload size={17} /> Importar lista
+                <Upload size={17} /> {t('dashboard.importList')}
               </button>
 
               <button
                 onClick={() => setShowLists(true)}
                 className="btn btn-ghost"
               >
-                <ListChecks size={17} /> Listas
+                <ListChecks size={17} /> {t('dashboard.lists')}
               </button>
 
               {activeTab === 'viendo' && (
@@ -485,7 +492,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
                   onClick={() => setShowSeasonModal(true)}
                   className="btn btn-ghost"
                 >
-                  <PlayCircle size={17} /> Nueva temporada
+                  <PlayCircle size={17} /> {t('dashboard.newSeason')}
                 </button>
               )}
             </div>
@@ -499,25 +506,25 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
                     : '80px 1fr 150px 150px 140px 100px'
                 }}
               >
-                <div>Portada</div>
-                <div>Nombre</div>
-                <div>Género</div>
-                <div>{activeTab === 'viendo' ? 'Capítulos' : 'Caps vistos'}</div>
-                {activeTab !== 'viendo' && activeTab !== 'por_ver' && <div>Calificación</div>}
-                {activeTab === 'por_ver' && <div>Estado</div>}
-                <div>Acciones</div>
+                <div>{t('dashboard.colCover')}</div>
+                <div>{t('dashboard.colName')}</div>
+                <div>{t('dashboard.colGenre')}</div>
+                <div>{activeTab === 'viendo' ? t('dashboard.colChapters') : t('dashboard.colCapsWatched')}</div>
+                {activeTab !== 'viendo' && activeTab !== 'por_ver' && <div>{t('dashboard.colRating')}</div>}
+                {activeTab === 'por_ver' && <div>{t('dashboard.colStatus')}</div>}
+                <div>{t('dashboard.colActions')}</div>
               </div>
 
               {filteredAnimes.length === 0 ? (
                 <div className="list-empty">
                   {(filters.search || '').trim()
-                    ? `No se encontraron animes con ese nombre en esta categoría`
+                    ? t('dashboard.emptySearch')
                     : (
                       <>
-                        {activeTab === 'viendo' && 'No hay animes en esta categoría'}
-                        {activeTab === 'por_ver' && 'No hay animes en "Por Ver". Agregá algunos para empezar.'}
-                        {activeTab === 'completado' && 'No hay animes completados con estos filtros'}
-                        {activeTab === 'abandonado' && 'No hay animes abandonados con estos filtros'}
+                        {activeTab === 'viendo' && t('dashboard.emptyViendo')}
+                        {activeTab === 'por_ver' && t('dashboard.emptyPorVer')}
+                        {activeTab === 'completado' && t('dashboard.emptyCompletado')}
+                        {activeTab === 'abandonado' && t('dashboard.emptyAbandonado')}
                       </>
                     )}
                 </div>
