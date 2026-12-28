@@ -4,7 +4,6 @@ const { notifyUser } = require('../services/notificationService');
 const { buildNotificationLinks } = require('../utils/notificationLinks');
 const logger = require('../utils/logger');
 
-const days = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const SCHEDULER_TIMEZONE = process.env.SCHEDULER_TIMEZONE || 'America/Argentina/Buenos_Aires';
 
 // Ventana de recuperación: si el proceso dormía o se reinició justo en el

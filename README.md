@@ -326,6 +326,11 @@ backend) y también en `localStorage` para cambios instantáneos.
   `backend/i18n/locales/{es,en}.json`. La API `t(language, key, params)` soporta
   interpolación `{var}` y fallback a español.
 - Endpoint `PATCH /api/profile/language` con allowlist (`es`, `en`).
+- Toda la interfaz (pantallas y modales) ya usa `useI18n().t()`, incluidos
+  formateadores de fecha/número locales. En el backend están localizados el
+  middleware de autenticación y las notificaciones; el resto de los mensajes de
+  error puede migrarse a `t(resolveLanguage(req), 'errors.…')` de forma
+  incremental reutilizando la misma infraestructura.
 
 ### Zona horaria
 
