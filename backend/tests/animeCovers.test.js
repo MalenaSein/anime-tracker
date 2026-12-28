@@ -343,25 +343,11 @@ test('refreshCovers procesa por lotes y calcula remaining', async () => {
   }
 });
 
-test('importAnimes completa géneros y portada de los animes importados', async () => {
+test('importAnimes responde sin esperar metadatos externos', async () => {
   const rows = [];
-  const updatedIds = [];
   const originalGetConnection = db.getConnection;
 
-  const restoreDb = mockQuery(async (sql, params) => {
-    if (sql.startsWith('SELECT id, nombre, imagen_url, generos, season, season_year FROM animes')) {
-      return [rows];
-    }
-    if (sql.startsWith('UPDATE animes SET')) {
-      const id = params[params.length - 2];
-      const row = rows.find((item) => item.id === id);
-      row.generos = 'Action, Drama';
-      row.imagen_url = `https://external.test/import-${id}.jpg`;
-      updatedIds.push(id);
-      return [{ affectedRows: 1 }];
-    }
-    throw new Error(`Query no esperada: ${sql}`);
-  });
+  const restoreDb = mockQuery(async () => [[]]);
 
   db.getConnection = async () => ({
     beginTransaction: async () => {},
@@ -407,11 +393,8 @@ test('importAnimes completa géneros y portada de los animes importados', async 
 
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.imported, 1);
-    assert.equal(res.body.metaUpdated, 1);
-    assert.equal(res.body.metaRemaining, 0);
-    assert.deepEqual(updatedIds, [1]);
-    assert.equal(rows[0].generos, 'Action, Drama');
-    assert.match(rows[0].imagen_url, /^https:\/\/external\.test\//);
+    assert.equal(rows[0].generos, null);
+    assert.equal(externalCalls.length, 0);
   } finally {
     restoreDb();
     db.getConnection = originalGetConnection;

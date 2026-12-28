@@ -48,7 +48,7 @@ let bundledCoversCache = null;
 const failedCoverNames = new Map();
 const COVER_FAILURE_TTL_MS = 5 * 60 * 1000;
 const COVER_CONCURRENCY = 5;
-const DEFAULT_ENRICH_LIMIT = 20;
+const DEFAULT_ENRICH_LIMIT = 10;
 const MAX_ENRICH_LIMIT = 50;
 
 function getBundledCovers() {
@@ -611,22 +611,6 @@ exports.importAnimes = async (req, res) => {
     }
 
     await connection.commit();
-
-    // Enriquecer metadatos (géneros, temporada, portadas faltantes) después
-    // del commit: una tanda acotada acá y el resto lo continúa el frontend
-    // llamando a refresh-covers por lotes.
-    let metaUpdated = 0;
-    let metaRemaining = 0;
-    try {
-      const enrichment = await enrichMissingAnimes(userId, {
-        limit: parseEnrichLimit(req)
-      });
-      metaUpdated = enrichment.updated;
-      metaRemaining = enrichment.remaining;
-    } catch (enrichError) {
-      logger.warn('⚠️ No se pudieron completar los metadatos importados:', enrichError.message);
-    }
-
     await syncUserStats(userId);
 
     res.json({
@@ -635,8 +619,6 @@ exports.importAnimes = async (req, res) => {
       deleted,
       skipped: errors.filter((error) => error.skipped).length,
       failed: errors.filter((error) => !error.skipped).length,
-      metaUpdated,
-      metaRemaining,
       animes: imported,
       errors
     });

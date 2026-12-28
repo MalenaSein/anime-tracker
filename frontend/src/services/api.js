@@ -198,7 +198,8 @@ export const animeAPI = {
   importMany: (animes, options = {}) => jsonRequest('/animes/import', {
     method: 'POST',
     headers: JSON_HEADERS,
-    body: JSON.stringify({ animes, ...options })
+    body: JSON.stringify({ animes, ...options }),
+    timeoutMs: 60000
   }),
 
   refreshCovers: (limit = 20) => jsonRequest('/animes/refresh-covers', {

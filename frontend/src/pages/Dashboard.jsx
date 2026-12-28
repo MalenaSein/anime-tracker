@@ -239,36 +239,39 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const importAnimes = async (items, options = {}) => {
     const result = await animeAPI.importMany(items, options);
 
-    // Si se importó una lista sin portadas o sin géneros/temporada,
-    // completamos los metadatos en lotes para no superar el timeout.
-    try {
-      let coversUpdated = 0;
-      let remaining = null;
-      let previousRemaining = null;
-      for (let attempt = 0; attempt < 60; attempt += 1) {
-        const covers = await animeAPI.refreshCovers(20);
-        coversUpdated += covers.updated || 0;
-        remaining = Number.isFinite(covers.remaining) ? covers.remaining : 0;
-        if (remaining <= 0) break;
-        if (previousRemaining !== null && remaining >= previousRemaining && !covers.updated) break;
-        previousRemaining = remaining;
-      }
-      result.coversUpdated = coversUpdated;
-      result.coversRemaining = remaining ?? 0;
-    } catch (coverError) {
-      console.warn('No se pudieron actualizar las portadas:', coverError.message);
-    }
-
     await loadAnimes();
     const summary = [
       t('import.summaryImported', { count: result.imported }),
       result.updated ? t('import.summaryCoversUpdated', { count: result.updated }) : '',
-      result.coversUpdated ? t('import.summaryCoversFixed', { count: result.coversUpdated }) : '',
       result.deleted ? t('import.summaryDeleted', { count: result.deleted }) : '',
       result.skipped ? t('import.summarySkipped', { count: result.skipped }) : '',
       result.failed ? t('import.summaryFailed', { count: result.failed }) : ''
     ].filter(Boolean).join(' · ');
     notify('success', summary);
+
+    // Si la lista importada no traía portadas/géneros/temporada, completamos
+    // los metadatos en segundo plano por lotes sin bloquear el modal.
+    void (async () => {
+      let updated = 0;
+      let previousRemaining = null;
+      try {
+        for (let attempt = 0; attempt < 60; attempt += 1) {
+          const covers = await animeAPI.refreshCovers(10);
+          updated += covers.updated || 0;
+          const remaining = Number.isFinite(covers.remaining) ? covers.remaining : 0;
+          if (remaining <= 0) break;
+          if (previousRemaining !== null && remaining >= previousRemaining && !covers.updated) break;
+          previousRemaining = remaining;
+        }
+      } catch (coverError) {
+        console.warn('No se pudieron actualizar los metadatos:', coverError.message);
+      } finally {
+        if (updated > 0) {
+          await loadAnimes();
+        }
+      }
+    })();
+
     return result;
   };
 
