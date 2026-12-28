@@ -6,8 +6,10 @@ import {
 import { profileAPI } from '../services/api';
 import ProfileEditModal from '../components/ProfileEditModal';
 import ProfileImageEditor from '../components/ProfileImageEditor';
+import { useI18n } from '../i18n';
 
 const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack }) => {
+  const { t } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -28,7 +30,7 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
         const result = await profileAPI.getMe();
         if (!cancelled) setData(result);
       } catch (err) {
-        if (!cancelled) setError(err.message || 'No se pudo cargar el perfil');
+        if (!cancelled) setError(err.message || t('profile.loadError'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -36,7 +38,7 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
 
     load();
     return () => { cancelled = true; };
-  }, [reloadKey]);
+  }, [reloadKey, t]);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -76,7 +78,7 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
     const target = imageTarget;
     setData(updated);
     setImageTarget(null);
-    setNotice(target === 'avatar' ? 'Foto de perfil actualizada' : 'Banner actualizado');
+    setNotice(target === 'avatar' ? t('profile.avatarUpdated') : t('profile.bannerUpdated'));
 
     if (target === 'avatar' && onProfileUpdated) {
       const updatedUser = {
@@ -91,15 +93,15 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
   const handleEditSaved = (updated, updatedUser) => {
     setData(updated);
     setEditOpen(false);
-    setNotice('Perfil actualizado');
+    setNotice(t('profile.updated'));
     if (onProfileUpdated) onProfileUpdated(updatedUser);
   };
 
   const stats = [
-    { label: 'Episodios', value: progress.episodesWatched || 0, Icon: PlayCircle },
-    { label: 'Racha actual', value: progress.currentStreak || 0, Icon: Flame },
-    { label: 'Completados', value: progress.animesCompleted || 0, Icon: CheckCircle2 },
-    { label: 'Racha máxima', value: progress.longestStreak || 0, Icon: TrendingUp }
+    { label: t('profile.statEpisodes'), value: progress.episodesWatched || 0, Icon: PlayCircle },
+    { label: t('profile.statCurrentStreak'), value: progress.currentStreak || 0, Icon: Flame },
+    { label: t('profile.statCompleted'), value: progress.animesCompleted || 0, Icon: CheckCircle2 },
+    { label: t('profile.statLongestStreak'), value: progress.longestStreak || 0, Icon: TrendingUp }
   ];
 
   return (
@@ -111,21 +113,21 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
               type="button"
               className="icon-btn profile-action-btn hide-below-768"
               onClick={onBack}
-              aria-label="Volver"
-              title="Volver al listado de animes"
+              aria-label={t('common.back')}
+              title={t('profile.backTitle')}
             >
               <ArrowLeft size={19} />
             </button>
           )}
-          <h2 className="profile-page-title">Perfil</h2>
+          <h2 className="profile-page-title">{t('profile.pageTitle')}</h2>
         </div>
         <div className="profile-topbar-actions">
           <button
             type="button"
             className="icon-btn profile-action-btn"
             onClick={onOpenSettings}
-            aria-label="Configuración"
-            title="Configuración"
+            aria-label={t('settings.title')}
+            title={t('settings.title')}
           >
             <Settings size={19} />
           </button>
@@ -133,8 +135,8 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
             type="button"
             className="icon-btn profile-action-btn profile-logout-btn"
             onClick={onLogout}
-            aria-label="Cerrar sesión"
-            title="Cerrar sesión"
+            aria-label={t('common.logout')}
+            title={t('common.logout')}
           >
             <LogOut size={19} />
           </button>
@@ -147,31 +149,31 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
 
       {loading && !data ? (
         <div className="profile-state">
-          <Loader2 size={20} className="spin" /> Cargando perfil...
+          <Loader2 size={20} className="spin" /> {t('profile.loading')}
         </div>
       ) : error && !data ? (
         <div role="alert" className="form-error profile-state">
           <span>{error}</span>
           <button type="button" className="btn btn-ghost" onClick={() => setReloadKey((key) => key + 1)}>
-            Reintentar
+            {t('common.retry')}
           </button>
         </div>
       ) : (
         <>
-          <section className="profile-hero" aria-label="Perfil">
+          <section className="profile-hero" aria-label={t('profile.pageTitle')}>
             {showBanner ? (
               <button
                 type="button"
                 className="profile-cover profile-cover-button"
                 onClick={() => setImageTarget('banner')}
-                aria-label="Editar banner"
+                aria-label={t('profile.editBannerLabel')}
               >
                 <img
                   src={bannerUrl}
-                  alt={`Banner de ${username}`}
+                  alt={t('profile.bannerAlt', { username })}
                   onError={() => setBrokenBanner(bannerUrl)}
                 />
-                <span className="profile-image-hint"><Camera size={14} /> Cambiar banner</span>
+                <span className="profile-image-hint"><Camera size={14} /> {t('profile.changeBanner')}</span>
               </button>
             ) : (
               <div className="profile-cover profile-cover-placeholder">
@@ -185,17 +187,17 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
                   type="button"
                   className="profile-avatar profile-avatar-button"
                   onClick={() => setImageTarget('avatar')}
-                  aria-label="Editar foto de perfil"
+                  aria-label={t('profile.editPhotoLabel')}
                 >
                   <img
                     src={avatarUrl}
-                    alt={`Foto de perfil de ${username}`}
+                    alt={t('profile.avatarAlt', { username })}
                     onError={() => setBrokenAvatar(avatarUrl)}
                   />
                   <span className="profile-avatar-hint"><Camera size={17} /></span>
                 </button>
               ) : (
-                <div className="profile-avatar profile-avatar-placeholder" aria-label="Sin foto de perfil">
+                <div className="profile-avatar profile-avatar-placeholder" aria-label={t('profile.noAvatar')}>
                   <User size={40} aria-hidden="true" />
                 </div>
               )}
@@ -207,8 +209,8 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
                     type="button"
                     className="icon-btn profile-edit-btn"
                     onClick={() => setEditOpen(true)}
-                    aria-label="Editar perfil"
-                    title="Editar perfil"
+                    aria-label={t('profile.edit.title')}
+                    title={t('profile.edit.title')}
                   >
                     <Pencil size={17} />
                   </button>
@@ -217,29 +219,29 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
                 {profile.bio ? (
                   <p className="profile-bio">{profile.bio}</p>
                 ) : (
-                  <p className="profile-bio profile-bio-empty">Sin biografía. Tocá el lápiz para agregar una.</p>
+                  <p className="profile-bio profile-bio-empty">{t('profile.bioEmpty')}</p>
                 )}
 
                 {profile.favorite_anime_nombre && (
                   <span className="profile-favorite">
-                    <Star size={14} aria-hidden="true" /> Anime favorito: {profile.favorite_anime_nombre}
+                    <Star size={14} aria-hidden="true" /> {t('profile.favorite', { anime: profile.favorite_anime_nombre })}
                   </span>
                 )}
               </div>
             </div>
           </section>
 
-          <section className="profile-section" aria-label="Poder y estadísticas">
-            <h3 className="profile-section-title"><Zap size={17} /> Poder y estadísticas</h3>
+          <section className="profile-section" aria-label={t('profile.powerAndStats')}>
+            <h3 className="profile-section-title"><Zap size={17} /> {t('profile.powerAndStats')}</h3>
 
             <div className="profile-power-card">
               <div className="profile-power-head">
                 <div>
-                  <span className="profile-stat-label">Poder</span>
+                  <span className="profile-stat-label">{t('profile.power')}</span>
                   <strong className="profile-power-value">{totalXp} XP</strong>
                 </div>
                 <div className="profile-level-box">
-                  <span className="profile-stat-label">Nivel</span>
+                  <span className="profile-stat-label">{t('profile.levelLabel')}</span>
                   <strong className="profile-power-value">{level}</strong>
                 </div>
               </div>
@@ -247,7 +249,7 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
               <div
                 className="profile-progress-track"
                 role="progressbar"
-                aria-label="Progreso de nivel"
+                aria-label={t('profile.levelProgress')}
                 aria-valuemin={0}
                 aria-valuemax={xpForNextLevel}
                 aria-valuenow={xpIntoLevel}
@@ -255,7 +257,7 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
                 <div className="profile-progress-fill" style={{ width: `${xpPercent}%` }} />
               </div>
               <div className="profile-progress-caption">
-                {xpIntoLevel} / {xpForNextLevel} XP para el siguiente nivel
+                {t('profile.xpForNext', { current: xpIntoLevel, next: xpForNextLevel })}
               </div>
             </div>
 
@@ -270,16 +272,16 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
             </div>
           </section>
 
-          <section className="profile-section" aria-label="Logros">
+          <section className="profile-section" aria-label={t('profile.achievementsTitle')}>
             <h3 className="profile-section-title">
-              <Trophy size={17} /> Logros
+              <Trophy size={17} /> {t('profile.achievementsTitle')}
               {achievements.length > 0 && (
                 <span className="profile-section-count">{unlockedCount}/{achievements.length}</span>
               )}
             </h3>
 
             {achievements.length === 0 ? (
-              <p className="profile-empty-text">Todavía no hay logros disponibles.</p>
+              <p className="profile-empty-text">{t('profile.noAchievementsAvailable')}</p>
             ) : (
               <div className="profile-achievements-list">
                 {achievements.map((achievement) => (

@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image as ImageIcon, Loader2, RotateCcw, Trash2, Upload, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { profileAPI } from '../services/api';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
 const TARGET_LABELS = {
-  avatar: { title: 'Editar foto de perfil', upload: 'Subir foto', remove: 'Quitar foto de perfil', maxBytes: 1024 * 1024 },
-  banner: { title: 'Editar banner', upload: 'Subir banner', remove: 'Quitar banner', maxBytes: 2 * 1024 * 1024 }
+  avatar: { titleKey: 'image.avatar.title', uploadKey: 'image.avatar.upload', removeKey: 'image.avatar.remove', maxBytes: 1024 * 1024 },
+  banner: { titleKey: 'image.banner.title', uploadKey: 'image.banner.upload', removeKey: 'image.banner.remove', maxBytes: 2 * 1024 * 1024 }
 };
 
 // Config del encuadre por destino: relación de aspecto y tamaño de salida en píxeles.
@@ -33,7 +34,9 @@ function clampOffset(offset, display, frame) {
 }
 
 const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
+  const { t } = useI18n();
   const labels = TARGET_LABELS[target];
+  const labelsText = { title: t(labels.titleKey), upload: t(labels.uploadKey), remove: t(labels.removeKey) };
   const cropConfig = CROP_CONFIG[target];
   const [file, setFile] = useState(null);
   const [filePreview, setFilePreview] = useState('');
@@ -157,7 +160,7 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
   const loadTargetImage = () => new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('No se pudo procesar la imagen'));
+    image.onerror = () => reject(new Error(t('image.processError')));
     image.src = filePreview;
   });
 
@@ -168,12 +171,12 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
 
     setError('');
     if (!/^image\/(png|jpe?g|webp)$/i.test(nextFile.type)) {
-      setError('Formato no soportado. Usá PNG, JPG o WebP.');
+      setError(t('image.formatError'));
       return;
     }
     if (nextFile.size > labels.maxBytes) {
       const megabytes = labels.maxBytes / (1024 * 1024);
-      setError(`La imagen no puede superar ${megabytes} MB.`);
+      setError(t('image.tooLarge', { mb: megabytes }));
       return;
     }
 
@@ -187,7 +190,7 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
     probe.onload = () => {
       setNaturalSize({ width: probe.naturalWidth || probe.width, height: probe.naturalHeight || probe.height });
     };
-    probe.onerror = () => setError('No se pudo leer la imagen');
+    probe.onerror = () => setError(t('image.readError'));
     probe.src = preview;
   };
 
@@ -228,7 +231,7 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
     setError('');
 
     if (!canSave) {
-      setError(file ? 'Esperá a que la imagen termine de cargar.' : 'Elegí una imagen o pegá una URL https.');
+      setError(file ? t('image.waitLoad') : t('image.chooseOrUrl'));
       return;
     }
 
@@ -242,7 +245,7 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
           : await profileAPI.uploadBanner(dataUrl);
       } else {
         if (!/^https:\/\//i.test(trimmedUrl)) {
-          setError('La URL debe empezar con https://');
+          setError(t('image.urlHttps'));
           return;
         }
         data = await profileAPI.updateMe(
@@ -251,7 +254,7 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
       }
       onSaved(data);
     } catch (err) {
-      setError(err.message || 'No se pudo guardar la imagen');
+      setError(err.message || t('image.saveError'));
     } finally {
       setSaving(false);
     }
@@ -266,7 +269,7 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
         : await profileAPI.removeBanner();
       onSaved(data);
     } catch (err) {
-      setError(err.message || 'No se pudo quitar la imagen');
+      setError(err.message || t('image.removeError'));
     } finally {
       setSaving(false);
     }
@@ -281,12 +284,12 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
         ref={containerRef}
         role="dialog"
         aria-modal="true"
-        aria-label={labels.title}
+        aria-label={labelsText.title}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="profile-sheet-head">
-          <h3>{labels.title}</h3>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
+          <h3>{labelsText.title}</h3>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
             <X size={19} />
           </button>
         </div>
@@ -303,7 +306,7 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
               role="img"
-              aria-label={`Encuadre de ${target === 'avatar' ? 'foto de perfil' : 'banner'}: arrastrá para mover y usá el zoom`}
+              aria-label={t('image.cropAria', { type: target === 'avatar' ? t('image.cropTypeAvatar') : t('image.cropTypeBanner') })}
             >
               {naturalSize && scale > 0 && (
                 <img
@@ -326,7 +329,7 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
                 className="icon-btn profile-crop-zoom-btn"
                 onClick={() => applyZoom(zoom - 0.25)}
                 disabled={saving || zoom <= MIN_ZOOM}
-                aria-label="Alejar"
+                aria-label={t('image.zoomOut')}
               >
                 <ZoomOut size={16} />
               </button>
@@ -339,14 +342,14 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
                 value={zoom}
                 onChange={(event) => applyZoom(Number(event.target.value))}
                 disabled={saving || !naturalSize}
-                aria-label="Nivel de zoom"
+                aria-label={t('image.zoomLevel')}
               />
               <button
                 type="button"
                 className="icon-btn profile-crop-zoom-btn"
                 onClick={() => applyZoom(zoom + 0.25)}
                 disabled={saving || zoom >= MAX_ZOOM}
-                aria-label="Acercar"
+                aria-label={t('image.zoomIn')}
               >
                 <ZoomIn size={16} />
               </button>
@@ -356,24 +359,24 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
                 onClick={resetCrop}
                 disabled={saving || !naturalSize}
               >
-                <RotateCcw size={14} /> Restablecer
+                <RotateCcw size={14} /> {t('image.reset')}
               </button>
             </div>
 
-            <p className="profile-crop-hint">Arrastrá la imagen para elegir qué parte se ve.</p>
+            <p className="profile-crop-hint">{t('image.cropHint')}</p>
           </div>
         ) : (
           <div className={`profile-image-preview profile-image-preview-${target}`}>
             {previewUrl ? (
               <img
                 src={previewUrl}
-                alt={`Vista previa de ${target === 'avatar' ? 'foto de perfil' : 'banner'}`}
+                alt={t('image.previewAlt', { type: target === 'avatar' ? t('image.cropTypeAvatar') : t('image.cropTypeBanner') })}
                 onError={(event) => { event.currentTarget.style.display = 'none'; }}
               />
             ) : (
               <span className="profile-image-preview-empty">
                 <ImageIcon size={target === 'banner' ? 30 : 22} />
-                Sin imagen
+                {t('image.noImage')}
               </span>
             )}
           </div>
@@ -395,7 +398,7 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
               onClick={() => fileInputRef.current?.click()}
               disabled={saving}
             >
-              <Upload size={16} /> {labels.upload}
+              <Upload size={16} /> {labelsText.upload}
             </button>
             {currentUrl && (
               <button
@@ -404,13 +407,13 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
                 onClick={handleRemove}
                 disabled={saving}
               >
-                <Trash2 size={16} /> Quitar
+                <Trash2 size={16} /> {t('image.remove')}
               </button>
             )}
           </div>
 
           <label className="profile-sheet-label" htmlFor={`profile-image-url-${target}`}>
-            O pegá una URL https
+            {t('image.urlLabel')}
           </label>
           <input
             id={`profile-image-url-${target}`}
@@ -424,11 +427,11 @@ const ProfileImageEditor = ({ target, currentUrl, onClose, onSaved }) => {
 
           <div className="profile-sheet-actions">
             <button type="button" className="btn btn-ghost" onClick={onClose} disabled={saving}>
-              Cancelar
+              {t('common.cancel')}
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving || !canSave}>
               {saving && <Loader2 size={16} className="spin" />}
-              {saving ? 'Guardando...' : 'Guardar'}
+              {saving ? t('common.saving') : t('common.save')}
             </button>
           </div>
         </form>

@@ -3,39 +3,37 @@ import { X, Star, Tv, Trash2, ExternalLink, Loader2, Save } from 'lucide-react';
 import { ratingAPI, streamingAPI, animeAPI } from '../services/api';
 import AnimeCover from './AnimeCover';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
-const StarsInput = ({ value, onChange, disabled = false, label }) => (
-  <div className="rating-stars" role="group" aria-label={label}>
-    {[1, 2, 3, 4, 5].map((n) => (
-      <button
-        key={n}
-        type="button"
-        disabled={disabled}
-        onClick={() => onChange(n)}
-        aria-label={`${n} estrella${n === 1 ? '' : 's'}`}
-        className={`rating-star-btn ${n <= value ? 'is-active' : ''}`}
-      >
-        <Star size={22} style={{ fill: n <= value ? 'var(--star)' : 'none' }} />
-      </button>
-    ))}
-  </div>
-);
-
-const STATUS_LABELS = {
-  viendo: 'Viendo',
-  por_ver: 'Por ver',
-  completado: 'Completado',
-  abandonado: 'Abandonado'
+const StarsInput = ({ value, onChange, disabled = false, label }) => {
+  const { t } = useI18n();
+  return (
+    <div className="rating-stars" role="group" aria-label={label}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          disabled={disabled}
+          onClick={() => onChange(n)}
+          aria-label={t('details.stars', { count: n })}
+          className={`rating-star-btn ${n <= value ? 'is-active' : ''}`}
+        >
+          <Star size={22} style={{ fill: n <= value ? 'var(--star)' : 'none' }} />
+        </button>
+      ))}
+    </div>
+  );
 };
 
-const formatDate = (value) => {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
+const STATUS_KEYS = {
+  viendo: 'details.status.viendo',
+  por_ver: 'details.status.por_ver',
+  completado: 'details.status.completado',
+  abandonado: 'details.status.abandonado'
 };
 
 const AnimeDetailsModal = ({ anime, onClose }) => {
+  const { t, formatDate: formatLocaleDate } = useI18n();
   const [services, setServices] = useState([]);
   const [streaming, setStreaming] = useState(null);
   const [serviceId, setServiceId] = useState('');
@@ -53,6 +51,13 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const flashTimerRef = useRef(null);
+
+  const formatDate = (value) => {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return formatLocaleDate(date, { day: '2-digit', month: 'short', year: 'numeric' });
+  };
 
   useEffect(() => () => window.clearTimeout(flashTimerRef.current), []);
 
@@ -75,7 +80,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
           setUrl(currentStreaming.url);
         }
       } catch (err) {
-        if (!cancelled) setError(err.message || 'No se pudo cargar el detalle');
+        if (!cancelled) setError(err.message || t('details.loadError'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -83,7 +88,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
 
     load();
     return () => { cancelled = true; };
-  }, [anime.id]);
+  }, [anime.id, t]);
 
   const containerRef = useModal(onClose);
 
@@ -97,14 +102,14 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
     setError('');
     const selectedService = Number(serviceId);
     if (!selectedService) {
-      setError('Elegí un servicio de streaming');
+      setError(t('details.chooseServiceError'));
       return;
     }
     try {
       const parsed = new URL(url.trim());
       if (parsed.protocol !== 'https:') throw new Error();
     } catch {
-      setError('La URL debe comenzar con https:// y ser válida');
+      setError(t('details.urlError'));
       return;
     }
 
@@ -115,9 +120,9 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
         url: url.trim()
       });
       setStreaming(saved);
-      flashMessage('Streaming guardado');
+      flashMessage(t('details.streamingSaved'));
     } catch (err) {
-      setError(err.message || 'No se pudo guardar el streaming');
+      setError(err.message || t('details.saveStreamingError'));
     } finally {
       setSavingStreaming(false);
     }
@@ -131,9 +136,9 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
       setStreaming(null);
       setServiceId('');
       setUrl('');
-      flashMessage('Streaming eliminado');
+      flashMessage(t('details.streamingRemoved'));
     } catch (err) {
-      setError(err.message || 'No se pudo eliminar el streaming');
+      setError(err.message || t('details.removeStreamingError'));
     } finally {
       setSavingStreaming(false);
     }
@@ -147,11 +152,11 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
     setError('');
     const seasonNumber = Number(temporada);
     if (!Number.isInteger(seasonNumber) || seasonNumber < 1) {
-      setError('Ingresá una temporada válida (1 o más)');
+      setError(t('details.invalidSeason'));
       return;
     }
     if (seasonRating < 1 || seasonRating > 5) {
-      setError('Elegí una calificación de 1 a 5 estrellas');
+      setError(t('details.invalidRating'));
       return;
     }
     setSavingRating(true);
@@ -162,9 +167,9 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
         calificacion: seasonRating
       });
       applyRatings(data);
-      flashMessage('Temporada calificada');
+      flashMessage(t('details.seasonRated'));
     } catch (err) {
-      setError(err.message || 'No se pudo guardar la calificación');
+      setError(err.message || t('details.ratingSavedError'));
     } finally {
       setSavingRating(false);
     }
@@ -175,15 +180,15 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
     const seasonNumber = Number(temporada);
     const episodeNumber = Number(episodio);
     if (!Number.isInteger(seasonNumber) || seasonNumber < 1) {
-      setError('Ingresá una temporada válida (1 o más)');
+      setError(t('details.invalidSeason'));
       return;
     }
     if (!Number.isInteger(episodeNumber) || episodeNumber < 1) {
-      setError('Ingresá un episodio válido (1 o más)');
+      setError(t('details.invalidEpisode'));
       return;
     }
     if (episodeRating < 1 || episodeRating > 5) {
-      setError('Elegí una calificación de 1 a 5 estrellas');
+      setError(t('details.invalidRating'));
       return;
     }
     setSavingRating(true);
@@ -194,9 +199,9 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
         calificacion: episodeRating
       });
       applyRatings(data);
-      flashMessage('Episodio calificado');
+      flashMessage(t('details.episodeRated'));
     } catch (err) {
-      setError(err.message || 'No se pudo guardar la calificación');
+      setError(err.message || t('details.ratingSavedError'));
     } finally {
       setSavingRating(false);
     }
@@ -208,9 +213,9 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
     try {
       const data = await ratingAPI.remove(anime.id, seasonNumber, episodeNumber);
       applyRatings(data);
-      flashMessage('Calificación eliminada');
+      flashMessage(t('details.ratingDeleted'));
     } catch (err) {
-      setError(err.message || 'No se pudo eliminar la calificación');
+      setError(err.message || t('details.ratingDeleteError'));
     } finally {
       setSavingRating(false);
     }
@@ -221,9 +226,9 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
     setSavingNota(true);
     try {
       await animeAPI.update(anime.id, { nota: nota.trim() || null });
-      flashMessage('Nota guardada');
+      flashMessage(t('details.noteSaved'));
     } catch (err) {
-      setError(err.message || 'No se pudo guardar la nota');
+      setError(err.message || t('details.noteSaveError'));
     } finally {
       setSavingNota(false);
     }
@@ -236,29 +241,29 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
         ref={containerRef}
         role="dialog"
         aria-modal="true"
-        aria-label={`Detalles de ${anime.nombre}`}
+        aria-label={t('details.aria', { anime: anime.nombre })}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="anime-details-head">
           <div>
             <h3 className="anime-details-title">{anime.nombre}</h3>
-            <p className="anime-details-subtitle">Ficha, streaming y calificaciones</p>
+            <p className="anime-details-subtitle">{t('details.subtitle')}</p>
           </div>
-          <button type="button" className="anime-details-close" onClick={onClose} aria-label="Cerrar">
+          <button type="button" className="anime-details-close" onClick={onClose} aria-label={t('common.close')}>
             <X size={18} />
           </button>
         </div>
 
         {loading ? (
           <div className="anime-details-loading">
-            <Loader2 size={20} className="spin" /> Cargando...
+            <Loader2 size={20} className="spin" /> {t('common.loading')}
           </div>
         ) : (
           <>
             {error && <div className="anime-details-error" role="alert">{error}</div>}
             {message && <div className="anime-details-message" role="status">{message}</div>}
 
-            <section className="anime-details-info" aria-label="Ficha del anime">
+            <section className="anime-details-info" aria-label={t('details.infoAria')}>
               <AnimeCover
                 src={anime.imagen_url}
                 alt={anime.nombre}
@@ -267,32 +272,32 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
               <div className="anime-details-info-body">
                 <div className="anime-details-info-grid">
                   <div>
-                    <span className="anime-details-info-label">Estado</span>
-                    <strong>{STATUS_LABELS[anime.estado] || anime.estado || '—'}</strong>
+                    <span className="anime-details-info-label">{t('details.statusLabel')}</span>
+                    <strong>{STATUS_KEYS[anime.estado] ? t(STATUS_KEYS[anime.estado]) : (anime.estado || '—')}</strong>
                   </div>
                   <div>
-                    <span className="anime-details-info-label">Capítulos vistos</span>
+                    <span className="anime-details-info-label">{t('details.episodesWatched')}</span>
                     <strong>{anime.capitulos_vistos ?? 0}</strong>
                   </div>
                   <div>
-                    <span className="anime-details-info-label">Calificación general</span>
-                    <strong>{anime.calificacion > 0 ? `${anime.calificacion} / 5 ★` : 'Sin calificar'}</strong>
+                    <span className="anime-details-info-label">{t('details.generalRating')}</span>
+                    <strong>{anime.calificacion > 0 ? `${anime.calificacion} / 5 ★` : t('details.unrated')}</strong>
                   </div>
                 </div>
                 {anime.generos && (
-                  <p className="anime-details-info-text"><strong>Géneros:</strong> {anime.generos}</p>
+                  <p className="anime-details-info-text"><strong>{t('details.genres')}</strong> {anime.generos}</p>
                 )}
                 <p className="anime-details-info-text">
-                  Agregado el {formatDate(anime.created_at)} · Última actualización {formatDate(anime.updated_at)}
+                  {t('details.addedUpdated', { added: formatDate(anime.created_at), updated: formatDate(anime.updated_at) })}
                 </p>
                 {streaming && (
                   <p className="anime-details-info-text">
-                    <strong>Streaming:</strong> {streaming.service_nombre}
+                    <strong>{t('details.streaming')}</strong> {streaming.service_nombre}
                     {streaming.url && (
                       <>
                         {' · '}
                         <a href={streaming.url} target="_blank" rel="noopener noreferrer" className="anime-details-info-link">
-                          Abrir enlace <ExternalLink size={12} />
+                          {t('details.openLink')} <ExternalLink size={12} />
                         </a>
                       </>
                     )}
@@ -302,15 +307,15 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
             </section>
 
             <section className="anime-details-section">
-              <h4><Tv size={16} /> ¿Dónde lo estás viendo?</h4>
+              <h4><Tv size={16} /> {t('details.whereWatching')}</h4>
               <div className="anime-details-row">
                 <select
                   value={serviceId}
                   onChange={(event) => setServiceId(event.target.value)}
                   className="anime-details-select"
-                  aria-label="Servicio de streaming"
+                  aria-label={t('details.serviceAria')}
                 >
-                  <option value="">Elegí un servicio</option>
+                  <option value="">{t('details.chooseService')}</option>
                   {services.map((service) => (
                     <option key={service.id} value={service.id}>{service.nombre}</option>
                   ))}
@@ -321,7 +326,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                   onChange={(event) => setUrl(event.target.value)}
                   className="anime-details-input"
                   placeholder="https://..."
-                  aria-label="URL del anime en el servicio"
+                  aria-label={t('details.urlAria')}
                 />
               </div>
               <div className="anime-details-actions">
@@ -331,7 +336,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                   onClick={handleSaveStreaming}
                   disabled={savingStreaming}
                 >
-                  <Save size={14} /> Guardar
+                  <Save size={14} /> {t('common.save')}
                 </button>
                 {streaming && (
                   <>
@@ -341,7 +346,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                       rel="noopener noreferrer"
                       className="btn-details-secondary"
                     >
-                      <ExternalLink size={14} /> Abrir
+                      <ExternalLink size={14} /> {t('details.open')}
                     </a>
                     <button
                       type="button"
@@ -349,7 +354,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                       onClick={handleRemoveStreaming}
                       disabled={savingStreaming}
                     >
-                      <Trash2 size={14} /> Quitar
+                      <Trash2 size={14} /> {t('details.remove')}
                     </button>
                   </>
                 )}
@@ -357,7 +362,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
             </section>
 
             <section className="anime-details-section">
-              <h4><Star size={16} /> Calificación por temporada</h4>
+              <h4><Star size={16} /> {t('details.seasonRating')}</h4>
               <div className="anime-details-row">
                 <input
                   type="number"
@@ -365,13 +370,13 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                   value={temporada}
                   onChange={(event) => setTemporada(event.target.value)}
                   className="anime-details-number"
-                  aria-label="Número de temporada"
+                  aria-label={t('details.seasonNumberAria')}
                 />
                 <StarsInput
                   value={seasonRating}
                   onChange={setSeasonRating}
                   disabled={savingRating}
-                  label="Calificación de temporada"
+                  label={t('details.seasonRatingAria')}
                 />
                 <button
                   type="button"
@@ -379,13 +384,13 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                   onClick={handleSaveSeasonRating}
                   disabled={savingRating}
                 >
-                  Guardar
+                  {t('common.save')}
                 </button>
               </div>
             </section>
 
             <section className="anime-details-section">
-              <h4><Star size={16} /> Calificación por episodio</h4>
+              <h4><Star size={16} /> {t('details.episodeRating')}</h4>
               <div className="anime-details-row">
                 <input
                   type="number"
@@ -394,13 +399,13 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                   onChange={(event) => setEpisodio(event.target.value)}
                   className="anime-details-number"
                   placeholder="Ep."
-                  aria-label="Número de episodio"
+                  aria-label={t('details.episodeNumberAria')}
                 />
                 <StarsInput
                   value={episodeRating}
                   onChange={setEpisodeRating}
                   disabled={savingRating}
-                  label="Calificación de episodio"
+                  label={t('details.episodeRatingAria')}
                 />
                 <button
                   type="button"
@@ -414,15 +419,15 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
             </section>
 
             <section className="anime-details-section">
-              <h4>Tus calificaciones</h4>
+              <h4>{t('details.yourRatings')}</h4>
               {ratings.length === 0 ? (
-                <p className="anime-details-empty">Todavía no calificaste temporadas ni episodios.</p>
+                <p className="anime-details-empty">{t('details.noRatings')}</p>
               ) : (
                 <ul className="ratings-list">
                   {ratings.map((season) => (
                     <li key={season.temporada} className="ratings-season">
                       <div className="ratings-season-head">
-                        <span>Temporada {season.temporada}</span>
+                        <span>{t('details.season', { number: season.temporada })}</span>
                         {season.calificacion ? (
                           <span className="ratings-season-score">
                             {season.calificacion} ★
@@ -431,26 +436,26 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                               className="rating-delete-btn"
                               onClick={() => handleDeleteRating(season.temporada, 0)}
                               disabled={savingRating}
-                              aria-label={`Quitar calificación de temporada ${season.temporada}`}
+                              aria-label={t('details.removeSeasonRating', { number: season.temporada })}
                             >
                               <X size={12} />
                             </button>
                           </span>
                         ) : (
-                          <span className="ratings-season-score muted">Sin nota de temporada</span>
+                          <span className="ratings-season-score muted">{t('details.noSeasonScore')}</span>
                         )}
                       </div>
                       {season.episodes.length > 0 && (
                         <div className="ratings-episodes">
                           {season.episodes.map((ep) => (
                             <span key={ep.episodio} className="ratings-episode-chip">
-                              Ep. {ep.episodio}: {ep.calificacion} ★
+                              {t('details.episodeChip', { number: ep.episodio, rating: ep.calificacion })}
                               <button
                                 type="button"
                                 className="rating-delete-btn"
                                 onClick={() => handleDeleteRating(season.temporada, ep.episodio)}
                                 disabled={savingRating}
-                                aria-label={`Quitar calificación del episodio ${ep.episodio}`}
+                                aria-label={t('details.removeEpisodeRating', { number: ep.episodio })}
                               >
                                 <X size={12} />
                               </button>
@@ -465,14 +470,14 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
             </section>
 
             <section className="anime-details-section">
-              <h4><Save size={16} /> Tu nota / reseña</h4>
+              <h4><Save size={16} /> {t('details.yourNote')}</h4>
               <div className="anime-details-row">
                 <textarea
                   value={nota}
                   onChange={(event) => setNota(event.target.value)}
                   className="anime-details-textarea"
-                  placeholder="Escribí una nota o reseña sobre este anime..."
-                  aria-label="Nota del anime"
+                  placeholder={t('details.notePlaceholder')}
+                  aria-label={t('details.noteAria')}
                   maxLength={2000}
                 />
                 <button
@@ -481,7 +486,7 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                   onClick={handleSaveNota}
                   disabled={savingNota}
                 >
-                  {savingNota ? 'Guardando…' : 'Guardar nota'}
+                  {savingNota ? t('common.saving') : t('details.saveNote')}
                 </button>
                 {nota.trim().length > 0 && (
                   <button
@@ -489,9 +494,9 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                     className="btn-details-danger"
                     onClick={() => { setNota(''); handleSaveNota(); }}
                     disabled={savingNota}
-                    aria-label="Borrar nota"
+                    aria-label={t('details.deleteNote')}
                   >
-                    <Trash2 size={13} /> Borrar
+                    <Trash2 size={13} /> {t('details.delete')}
                   </button>
                 )}
               </div>

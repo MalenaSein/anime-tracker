@@ -3,10 +3,12 @@ import { X, Plus, Trash2, Loader2, ListChecks, Pencil } from 'lucide-react';
 import { listAPI } from '../services/api';
 import AnimeCover from './AnimeCover';
 import useModal from '../hooks/useModal';
+import { useI18n } from '../i18n';
 
 const MAX_LISTS = 50;
 
 const AnimeListsModal = ({ show, onClose, animes = [] }) => {
+  const { t } = useI18n();
   const [lists, setLists] = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -28,14 +30,14 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
         if (!cancelled) setLists(Array.isArray(data) ? data : []);
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message || 'No se pudieron cargar las listas');
+        if (!cancelled) setError(err.message || t('lists.loadError'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
 
     return () => { cancelled = true; };
-  }, [show]);
+  }, [show, t]);
 
   const containerRef = useModal(onClose, { enabled: show });
 
@@ -56,7 +58,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
       setSelected(data);
       setRenameValue(data.nombre);
     } catch (err) {
-      setError(err.message || 'No se pudo abrir la lista');
+      setError(err.message || t('lists.openError'));
     } finally {
       setBusy(false);
     }
@@ -76,7 +78,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
       setSelected(normalized);
       setRenameValue(normalized.nombre);
     } catch (err) {
-      setError(err.message || 'No se pudo crear la lista');
+      setError(err.message || t('lists.createError'));
     } finally {
       setBusy(false);
     }
@@ -99,7 +101,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
       )));
       setRenaming(false);
     } catch (err) {
-      setError(err.message || 'No se pudo renombrar la lista');
+      setError(err.message || t('lists.renameError'));
     } finally {
       setBusy(false);
     }
@@ -114,7 +116,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
       setLists((previous) => previous.filter((list) => list.id !== selected.id));
       setSelected(null);
     } catch (err) {
-      setError(err.message || 'No se pudo eliminar la lista');
+      setError(err.message || t('lists.deleteError'));
     } finally {
       setBusy(false);
     }
@@ -131,7 +133,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
       syncCounts(updated);
       setAnimeToAdd('');
     } catch (err) {
-      setError(err.message || 'No se pudo agregar el anime');
+      setError(err.message || t('lists.addError'));
     } finally {
       setBusy(false);
     }
@@ -146,7 +148,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
       setSelected(updated);
       syncCounts(updated);
     } catch (err) {
-      setError(err.message || 'No se pudo quitar el anime');
+      setError(err.message || t('lists.removeError'));
     } finally {
       setBusy(false);
     }
@@ -162,14 +164,14 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
         ref={containerRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Listas personalizadas"
+        aria-label={t('lists.aria')}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="social-head">
           <span className="social-head-title">
-            <ListChecks size={18} /> Mis listas
+            <ListChecks size={18} /> {t('lists.title')}
           </span>
-          <button type="button" className="anime-details-close" onClick={onClose} aria-label="Cerrar">
+          <button type="button" className="anime-details-close" onClick={onClose} aria-label={t('common.close')}>
             <X size={18} />
           </button>
         </div>
@@ -182,22 +184,22 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
             value={newName}
             onChange={(event) => setNewName(event.target.value)}
             className="anime-details-input"
-            placeholder="Nueva lista (p. ej. Favoritos)"
-            aria-label="Nombre de la nueva lista"
+            placeholder={t('lists.newPlaceholder')}
+            aria-label={t('lists.newAria')}
             maxLength={60}
           />
           <button type="submit" className="btn-details-primary" disabled={busy || !newName.trim()}>
-            <Plus size={15} /> Crear
+            <Plus size={15} /> {t('lists.create')}
           </button>
         </form>
 
         {loading ? (
           <div className="anime-details-loading">
-            <Loader2 size={18} className="spin" /> Cargando...
+            <Loader2 size={18} className="spin" /> {t('common.loading')}
           </div>
         ) : lists.length === 0 ? (
           <p className="anime-details-empty">
-            Todavía no tenés listas. Creá una para agrupar tus animes (máx. {MAX_LISTS}).
+            {t('lists.empty', { max: MAX_LISTS })}
           </p>
         ) : (
           <div className="anime-lists-body">
@@ -219,7 +221,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
 
             <div className="anime-lists-detail">
               {!selected ? (
-                <p className="anime-details-empty">Elegí una lista para ver su contenido.</p>
+                <p className="anime-details-empty">{t('lists.choose')}</p>
               ) : (
                 <>
                   <div className="anime-lists-detail-head">
@@ -233,12 +235,12 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
                           value={renameValue}
                           onChange={(event) => setRenameValue(event.target.value)}
                           className="anime-details-input"
-                          aria-label="Nuevo nombre de la lista"
+                          aria-label={t('lists.renameAria')}
                           maxLength={60}
                           autoFocus
                         />
-                        <button type="submit" className="btn-details-primary" disabled={busy}>Guardar</button>
-                        <button type="button" className="btn-details-secondary" onClick={() => setRenaming(false)}>Cancelar</button>
+                        <button type="submit" className="btn-details-primary" disabled={busy}>{t('common.save')}</button>
+                        <button type="button" className="btn-details-secondary" onClick={() => setRenaming(false)}>{t('common.cancel')}</button>
                       </form>
                     ) : (
                       <>
@@ -247,18 +249,18 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
                           type="button"
                           className="btn-details-secondary"
                           onClick={() => { setRenameValue(selected.nombre); setRenaming(true); }}
-                          aria-label="Renombrar lista"
+                          aria-label={t('lists.rename')}
                         >
-                          <Pencil size={13} /> Renombrar
+                          <Pencil size={13} /> {t('lists.rename')}
                         </button>
                         <button
                           type="button"
                           className="btn-details-danger"
                           onClick={handleDeleteList}
                           disabled={busy}
-                          aria-label="Eliminar lista"
+                          aria-label={t('lists.delete')}
                         >
-                          <Trash2 size={13} /> Eliminar
+                          <Trash2 size={13} /> {t('lists.delete')}
                         </button>
                       </>
                     )}
@@ -269,23 +271,23 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
                       value={animeToAdd}
                       onChange={(event) => setAnimeToAdd(event.target.value)}
                       className="anime-details-select"
-                      aria-label="Anime para agregar"
+                      aria-label={t('lists.addAria')}
                       disabled={availableAnimes.length === 0}
                     >
                       <option value="">
-                        {availableAnimes.length === 0 ? 'Todos tus animes están en la lista' : 'Agregar un anime...'}
+                        {availableAnimes.length === 0 ? t('lists.allInList') : t('lists.addPlaceholder')}
                       </option>
                       {availableAnimes.map((anime) => (
                         <option key={anime.id} value={anime.id}>{anime.nombre}</option>
                       ))}
                     </select>
                     <button type="submit" className="btn-details-primary" disabled={busy || !animeToAdd}>
-                      <Plus size={14} /> Agregar
+                      <Plus size={14} /> {t('lists.add')}
                     </button>
                   </form>
 
                   {(selected.animes || []).length === 0 ? (
-                    <p className="anime-details-empty">Esta lista está vacía.</p>
+                    <p className="anime-details-empty">{t('lists.emptyList')}</p>
                   ) : (
                     <ul className="anime-lists-items">
                       {(selected.animes || []).map((anime) => (
@@ -303,7 +305,7 @@ const AnimeListsModal = ({ show, onClose, animes = [] }) => {
                             className="btn-details-danger"
                             onClick={() => handleRemoveItem(anime.id)}
                             disabled={busy}
-                            aria-label={`Quitar ${anime.nombre} de la lista`}
+                            aria-label={t('lists.removeAria', { anime: anime.nombre })}
                           >
                             <Trash2 size={13} />
                           </button>
