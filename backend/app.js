@@ -137,7 +137,7 @@ const importLimiter = rateLimit({
 
 const coversLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 80,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Demasiadas actualizaciones de portadas. Esperá unos minutos.' }

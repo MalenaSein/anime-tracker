@@ -49,6 +49,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
   const [filters, setFilters] = useState({ rating: '', sortBy: 'updated', search: '' });
   const [message, setMessage] = useState(null);
   const messageTimer = useRef(null);
+  const metadataRefreshRunning = useRef(false);
 
   const notify = (type, text) => {
     setMessage({ type, text });
@@ -250,27 +251,38 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
     notify('success', summary);
 
     // Si la lista importada no traía portadas/géneros/temporada, completamos
-    // los metadatos en segundo plano por lotes sin bloquear el modal.
-    void (async () => {
-      let updated = 0;
-      let previousRemaining = null;
-      try {
-        for (let attempt = 0; attempt < 60; attempt += 1) {
-          const covers = await animeAPI.refreshCovers(10);
-          updated += covers.updated || 0;
-          const remaining = Number.isFinite(covers.remaining) ? covers.remaining : 0;
-          if (remaining <= 0) break;
-          if (previousRemaining !== null && remaining >= previousRemaining && !covers.updated) break;
-          previousRemaining = remaining;
+    // los metadatos en segundo plano por lotes sin bloquear el modal. Si la
+    // API falla o el límite responde 429, el scheduler del backend sigue solo.
+    if (!metadataRefreshRunning.current) {
+      metadataRefreshRunning.current = true;
+      void (async () => {
+        let updated = 0;
+        let previousRemaining = null;
+        try {
+          for (let attempt = 0; attempt < 60; attempt += 1) {
+            const covers = await animeAPI.refreshCovers(10);
+            const batchUpdated = covers.updated || 0;
+            updated += batchUpdated;
+            const remaining = Number.isFinite(covers.remaining) ? covers.remaining : 0;
+            if (remaining <= 0) break;
+            if (batchUpdated === 0 && (covers.failed || 0) > 0) break;
+            if (previousRemaining !== null && remaining >= previousRemaining && !batchUpdated) break;
+            previousRemaining = remaining;
+          }
+        } catch (coverError) {
+          if (coverError.status === 429) {
+            console.warn('Límite de actualizaciones alcanzado; el servidor continuará en segundo plano.');
+          } else {
+            console.warn('No se pudieron actualizar los metadatos:', coverError.message);
+          }
+        } finally {
+          if (updated > 0) {
+            await loadAnimes();
+          }
+          metadataRefreshRunning.current = false;
         }
-      } catch (coverError) {
-        console.warn('No se pudieron actualizar los metadatos:', coverError.message);
-      } finally {
-        if (updated > 0) {
-          await loadAnimes();
-        }
-      }
-    })();
+      })();
+    }
 
     return result;
   };

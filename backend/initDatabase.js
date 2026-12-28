@@ -157,6 +157,8 @@ async function initDatabase() {
           generos VARCHAR(255),
           season VARCHAR(6),
           season_year INT,
+          metadata_attempts INT NOT NULL DEFAULT 0,
+          metadata_retry_at DATETIME NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -216,6 +218,24 @@ async function initDatabase() {
       if (seasonYearCol.length === 0) {
         await db.query(`ALTER TABLE animes ADD COLUMN season_year INT`);
         logger.info('✅ Columna "season_year" agregada a animes');
+      }
+
+      const [metadataAttemptsCol] = await db.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'animes' AND COLUMN_NAME = 'metadata_attempts'
+      `);
+      if (metadataAttemptsCol.length === 0) {
+        await db.query(`ALTER TABLE animes ADD COLUMN metadata_attempts INT NOT NULL DEFAULT 0`);
+        logger.info('✅ Columna "metadata_attempts" agregada a animes');
+      }
+
+      const [metadataRetryCol] = await db.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'animes' AND COLUMN_NAME = 'metadata_retry_at'
+      `);
+      if (metadataRetryCol.length === 0) {
+        await db.query(`ALTER TABLE animes ADD COLUMN metadata_retry_at DATETIME NULL`);
+        logger.info('✅ Columna "metadata_retry_at" agregada a animes');
       }
 
       logger.info('✅ Tabla "animes" verificada');

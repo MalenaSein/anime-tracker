@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
 const { runScheduledNotifications } = require('../jobs/notificationScheduler');
+const { runMetadataEnrichment } = require('../jobs/metadataScheduler');
 const logger = require('../utils/logger');
 
 // ============================================
@@ -36,11 +37,13 @@ function requireInternalToken(req, res, next) {
 }
 
 // POST /api/internal/run-scheduler
-// Ejecuta una pasada del scheduler de notificaciones. Idempotente: la tabla
-// schedule_notifications evita reenviar aunque lo llamen varias veces.
+// Ejecuta una pasada del scheduler de notificaciones y del enriquecimiento
+// de metadatos. Es idempotente: schedule_notifications evita reenviar
+// notificaciones y los reintentos de metadatos usan metadata_retry_at.
 router.post('/run-scheduler', requireInternalToken, async (req, res) => {
   try {
     await runScheduledNotifications();
+    await runMetadataEnrichment();
     res.json({ ok: true });
   } catch (error) {
     logger.error('❌ Error ejecutando el scheduler vía endpoint interno:', error);

@@ -202,7 +202,7 @@ export const animeAPI = {
     timeoutMs: 60000
   }),
 
-  refreshCovers: (limit = 20) => jsonRequest('/animes/refresh-covers', {
+  refreshCovers: (limit = 10) => jsonRequest('/animes/refresh-covers', {
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify({ limit }),

@@ -18,6 +18,41 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
   }
 }
 
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+const MAX_RETRIES = 2;
+const MAX_RETRY_DELAY_MS = 2000;
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function parseRetryAfterMs(value) {
+  if (!value) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(seconds * 1000, MAX_RETRY_DELAY_MS);
+  }
+  const timestamp = Date.parse(value);
+  if (!Number.isNaN(timestamp)) {
+    return Math.min(Math.max(timestamp - Date.now(), 0), MAX_RETRY_DELAY_MS);
+  }
+  return null;
+}
+
+// Reintenta respuestas transitorias de AniList/Jikan (429, 5xx) con espera
+// corta. Los timeouts de red no se reintentan acá: el scheduler volverá a
+// intentar más tarde sin duplicar el tiempo de espera por anime.
+async function fetchWithRetries(url, options = {}, timeoutMs = 8000) {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetchWithTimeout(url, options, timeoutMs);
+    if (response.ok || !RETRYABLE_STATUSES.has(response.status) || attempt >= MAX_RETRIES) {
+      return response;
+    }
+    const retryAfter = parseRetryAfterMs(response.headers?.get?.('retry-after'));
+    const waitMs = retryAfter ?? Math.min(400 * (2 ** attempt), MAX_RETRY_DELAY_MS);
+    logger.warn(`⚠️ API externa respondió ${response.status}; reintentando en ${waitMs}ms`);
+    await delay(waitMs);
+  }
+}
+
 function joinGenres(genres) {
   if (!Array.isArray(genres)) return null;
   const clean = genres
@@ -53,52 +88,62 @@ async function obtenerDatosAniList(nombreAnime) {
       }
     `;
 
-    const response = await fetchWithTimeout('https://graphql.anilist.co', {
+    const response = await fetchWithRetries('https://graphql.anilist.co', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, variables: { search: nombreAnime } })
     });
 
-    if (!response.ok) return null;
+    if (!response.ok) {
+      return { data: null, transient: RETRYABLE_STATUSES.has(response.status) };
+    }
 
     const data = await response.json();
     const media = data.data?.Media;
-    if (!media) return null;
+    if (!media) return { data: null, transient: false };
 
     return {
-      imagen_url: media.coverImage?.extraLarge || media.coverImage?.large || null,
-      generos: joinGenres(media.genres),
-      season: media.season || null,
-      season_year: Number.isFinite(media.seasonYear) ? media.seasonYear : null
+      data: {
+        imagen_url: media.coverImage?.extraLarge || media.coverImage?.large || null,
+        generos: joinGenres(media.genres),
+        season: media.season || null,
+        season_year: Number.isFinite(media.seasonYear) ? media.seasonYear : null
+      },
+      transient: false
     };
   } catch (error) {
     logger.error('❌ Error obteniendo datos de AniList:', error.message);
-    return null;
+    return { data: null, transient: true };
   }
 }
 
 async function obtenerDatosJikan(nombreAnime) {
   try {
     const searchUrl = `https://api.jikan.moe/v4/anime?q=${encodeURIComponent(nombreAnime)}&limit=1`;
-    const response = await fetchWithTimeout(searchUrl);
+    const response = await fetchWithRetries(searchUrl);
 
-    if (!response.ok) return null;
+    if (!response.ok) {
+      return { data: null, transient: RETRYABLE_STATUSES.has(response.status) };
+    }
 
     const data = await response.json();
     const anime = data.data?.[0];
-    if (!anime) return null;
+    if (!anime) return { data: null, transient: false };
 
     const airedSeason = seasonFromDate(anime.aired?.from);
 
     return {
-      imagen_url: anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url || null,
-      generos: joinGenres((anime.genres || []).map((genre) => genre?.name)),
-      season: airedSeason?.season || null,
-      season_year: Number.isFinite(anime.year) ? anime.year : (airedSeason?.year || null)
+      data: {
+        imagen_url: anime.images?.jpg?.large_image_url || anime.images?.jpg?.image_url || null,
+        generos: joinGenres((anime.genres || []).map((genre) => genre?.name)),
+        season: airedSeason?.season || null,
+        season_year: Number.isFinite(anime.year) ? anime.year : (airedSeason?.year || null)
+      },
+      transient: false
     };
   } catch (error) {
     logger.error('❌ Error obteniendo datos de Jikan:', error.message);
-    return null;
+    return { data: null, transient: true };
   }
 }
 
@@ -110,20 +155,29 @@ async function obtenerDatosJikan(nombreAnime) {
 async function obtenerDatosAnime(nombreAnime) {
   logger.debug(`Buscando datos para: ${nombreAnime}`);
 
-  const aniListData = await obtenerDatosAniList(nombreAnime);
-  if (aniListData && (aniListData.imagen_url || aniListData.generos)) {
-    logger.debug("Datos encontrados (AniList)");
-    return aniListData;
-  }
+  let transient = false;
 
-  const jikanData = await obtenerDatosJikan(nombreAnime);
-  if (jikanData && (jikanData.imagen_url || jikanData.generos)) {
+  const aniListResult = await obtenerDatosAniList(nombreAnime);
+  if (aniListResult.data && (aniListResult.data.imagen_url || aniListResult.data.generos)) {
+    logger.debug('Datos encontrados (AniList)');
+    return aniListResult.data;
+  }
+  transient = transient || aniListResult.transient;
+
+  const jikanResult = await obtenerDatosJikan(nombreAnime);
+  if (jikanResult.data && (jikanResult.data.imagen_url || jikanResult.data.generos)) {
     logger.debug('Datos encontrados (Jikan)');
-    return jikanData;
+    return jikanResult.data;
+  }
+  transient = transient || jikanResult.transient;
+
+  if (transient) {
+    logger.warn(`⚠️ No se pudieron consultar las APIs para "${nombreAnime}"; se reintentará`);
+    return null;
   }
 
   logger.debug('No se encontraron datos para este anime');
-  return null;
+  return { imagen_url: null, generos: null, season: null, season_year: null, notFound: true };
 }
 
 /**

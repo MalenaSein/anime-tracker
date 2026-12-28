@@ -290,16 +290,19 @@ test('createAnime rechaza un anime duplicado del mismo usuario', async () => {
 test('refreshCovers procesa por lotes y calcula remaining', async () => {
   const rows = [1, 2, 3].map((id) => ({
     id,
+    user_id: 1,
     nombre: `Externa Lote ${id}`,
     imagen_url: PLACEHOLDER,
     generos: null,
     season: null,
-    season_year: null
+    season_year: null,
+    metadata_attempts: 0,
+    metadata_retry_at: null
   }));
   const updatedIds = [];
 
   const restoreDb = mockQuery(async (sql, params) => {
-    if (sql.startsWith('SELECT id, nombre, imagen_url, generos, season, season_year FROM animes')) {
+    if (sql.includes('FROM animes') && sql.includes('WHERE user_id = ?')) {
       return [rows];
     }
     if (sql.startsWith('UPDATE animes SET')) {
@@ -309,6 +312,8 @@ test('refreshCovers procesa por lotes y calcula remaining', async () => {
       row.generos = 'Action, Drama';
       row.season = 'WINTER';
       row.season_year = 2024;
+      row.metadata_attempts = 0;
+      row.metadata_retry_at = null;
       updatedIds.push(id);
       return [{ affectedRows: 1 }];
     }
@@ -341,6 +346,116 @@ test('refreshCovers procesa por lotes y calcula remaining', async () => {
   } finally {
     restoreDb();
   }
+});
+
+test('refreshCovers programa un reintento futuro cuando no encuentra datos', async () => {
+  const rows = [{
+    id: 51,
+    user_id: 1,
+    nombre: 'Sin Datos Reintento',
+    imagen_url: PLACEHOLDER,
+    generos: null,
+    season: null,
+    season_year: null,
+    metadata_attempts: 0,
+    metadata_retry_at: null
+  }];
+  const retryUpdates = [];
+
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('FROM animes') && sql.includes('WHERE user_id = ?')) {
+      return [rows];
+    }
+    if (sql.startsWith('UPDATE animes')) {
+      retryUpdates.push({ sql, params });
+      rows[0].metadata_attempts = params[0];
+      rows[0].metadata_retry_at = new Date(Date.now() + params[1] * 60 * 1000);
+      return [{ affectedRows: 1 }];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await animeController.refreshCovers(
+      { user: { id: 1 }, body: { limit: 10 }, query: {} },
+      res
+    );
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.processed, 1);
+    assert.equal(res.body.updated, 0);
+    assert.equal(res.body.failed, 1);
+    assert.equal(res.body.remaining, 0);
+    assert.equal(res.body.scheduledRetries, 1);
+    assert.deepEqual(res.body.notFound, ['Sin Datos Reintento']);
+    assert.equal(retryUpdates.length, 1);
+    assert.match(retryUpdates[0].sql, /metadata_attempts = \?/);
+    assert.match(retryUpdates[0].sql, /metadata_retry_at = DATE_ADD/);
+    assert.deepEqual(retryUpdates[0].params, [1, 5, 51, 1]);
+    assert.ok(rows[0].metadata_retry_at instanceof Date);
+
+    // Una consulta inmediata no vuelve a golpear la API: sigue en backoff.
+    const secondRes = createRes();
+    await animeController.refreshCovers(
+      { user: { id: 1 }, body: { limit: 10 }, query: {} },
+      secondRes
+    );
+    assert.equal(secondRes.body.processed, 0);
+    assert.equal(secondRes.body.scheduledRetries, 1);
+    assert.equal(retryUpdates.length, 1);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('el scheduler procesa animes pendientes de todos los usuarios', async () => {
+  const rows = [{
+    id: 61,
+    user_id: 9,
+    nombre: 'Externa Scheduler',
+    imagen_url: PLACEHOLDER,
+    generos: null,
+    season: null,
+    season_year: null,
+    metadata_attempts: 0,
+    metadata_retry_at: null
+  }];
+
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('FROM animes') && sql.includes('metadata_retry_at <= NOW()')) {
+      return [rows];
+    }
+    if (sql.startsWith('UPDATE animes SET')) {
+      assert.match(sql, /metadata_attempts = 0/);
+      assert.equal(params[params.length - 1], 9);
+      rows[0].imagen_url = 'https://external.test/scheduler.jpg';
+      rows[0].generos = 'Action, Drama';
+      return [{ affectedRows: 1 }];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const { runMetadataEnrichment } = require('../jobs/metadataScheduler');
+    const result = await runMetadataEnrichment({ limit: 10 });
+    assert.equal(result.processed, 1);
+    assert.equal(result.updated, 1);
+    assert.equal(result.completed, 1);
+    assert.equal(result.failed, 0);
+    assert.equal(result.remaining, 0);
+    assert.equal(rows[0].imagen_url, 'https://external.test/Externa%20Scheduler.jpg');
+  } finally {
+    restoreDb();
+  }
+});
+
+test('calculateMetadataRetryDelay aplica backoff creciente', () => {
+  const { retryDelayMinutes } = require('../services/animeMetadataService');
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 99].map((attempt) => retryDelayMinutes(attempt)),
+    [5, 30, 120, 360, 1440, 1440]
+  );
 });
 
 test('importAnimes responde sin esperar metadatos externos', async () => {

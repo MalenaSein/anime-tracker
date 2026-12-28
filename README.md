@@ -89,8 +89,12 @@ Límites: hasta 500 animes por importación y cuerpo JSON de hasta 2 MB.
 Los animes que ya existen en la cuenta se omiten automáticamente. Si el JSON trae
 `imagen_url`, la importación también actualiza la portada de los animes existentes.
 Al importar o crear/editar animes, las portadas faltantes se resuelven automáticamente
-(primero el catálogo incluido y luego AniList/Jikan). El botón manual de portadas
-fue eliminado.
+(primero el catálogo incluido y luego AniList/Jikan). La importación responde sin esperar
+a las APIs externas: el frontend refresca los primeros lotes y el scheduler del backend
+sigue completando el resto en segundo plano, aunque cierres la app. Los fallos de
+AniList/Jikan se reintentan con backoff creciente (`metadata_attempts`/`metadata_retry_at`)
+y los 429/5xx tienen reintentos cortos antes de pasar al fallback. El botón manual de
+portadas fue eliminado.
 La opción **Reemplazar mi lista actual** borra todos los animes y horarios antes de
 importar (se ejecuta en una transacción: si algo falla, no borra nada).
 Los errores de importación se muestran en el modal.
@@ -243,7 +247,8 @@ duerme**. Para garantizarlo hay un endpoint interno que dispara una pasada:
 
 - `POST /api/internal/run-scheduler` con header `x-internal-token: <INTERNAL_CRON_SECRET>`.
   Devuelve `503` si `INTERNAL_CRON_SECRET` no está configurada y `401` si el token no coincide.
-  Es idempotente: la tabla `schedule_notifications` evita reenvíos.
+  Es idempotente: la tabla `schedule_notifications` evita reenvíos. También ejecuta una
+  pasada del enriquecimiento de metadatos pendientes (portadas/géneros/temporada).
 - El workflow `.github/workflows/keep-alive.yml` lo llama cada 5 minutos (requiere los secrets
   `INTERNAL_CRON_SECRET` y, opcionalmente, `BACKEND_URL`). Además de disparar el scheduler,
   mantiene despierto al servicio.
