@@ -11,6 +11,7 @@ import WatchPartyModal from '../components/WatchPartyModal';
 import ClubDetailModal from '../components/ClubDetailModal';
 import ClubEditModal from '../components/ClubEditModal';
 import ClubInviteModal from '../components/ClubInviteModal';
+import { useI18n } from '../i18n';
 
 const EMPTY_FRIENDS = { friends: [], incoming: [], outgoing: [], friendsCount: 0 };
 
@@ -37,11 +38,12 @@ const ClubAvatar = ({ name, url, size = 44 }) => (
 const readImageAsDataUrl = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader();
   reader.onload = () => resolve(reader.result);
-  reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+  reader.onerror = () => reject(new Error('read-image'));
   reader.readAsDataURL(file);
 });
 
 const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initialClubId = null, initialChatFriendId = null }) => {
+  const { t, formatDateTime } = useI18n();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -196,7 +198,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       }
       setClubsHasMore(data.hasMore);
     } catch (err) {
-      if (!append) setError(err.message || 'No se pudo cargar los clubes');
+      if (!append) setError(err.message || t('friends.loadClubsError'));
     }
   };
 
@@ -210,7 +212,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       const data = await clubAPI.getMessages(club.id);
       setClubChatMessages(data.messages || []);
     } catch (err) {
-      setError(err.message || 'No se pudo cargar el chat grupal');
+      setError(err.message || t('friends.loadChatError'));
     } finally {
       setClubChatLoading(false);
     }
@@ -224,7 +226,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       const data = await clubAPI.getPosts(club.id);
       setClubPosts(data.posts || []);
     } catch (err) {
-      setError(err.message || 'No se pudo cargar los posts');
+      setError(err.message || t('friends.loadPostsError'));
     } finally {
       setClubPostsLoading(false);
     }
@@ -248,7 +250,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       const dataUrl = await readImageAsDataUrl(file);
       setPostImage(dataUrl);
     } catch (err) {
-      setError(err.message || 'No se pudo leer la imagen');
+      setError(t('friends.readImageError'));
     }
   };
 
@@ -265,7 +267,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       setPostImage('');
       await openClubPosts(clubForPosts);
     } catch (err) {
-      setError(err.message || 'No se pudo crear el post');
+      setError(err.message || t('friends.createPostError'));
     } finally {
       setPosting(false);
     }
@@ -281,7 +283,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       const data = await clubAPI.getMessages(clubChatId);
       setClubChatMessages(data.messages || []);
     } catch (err) {
-      setError(err.message || 'No se pudo enviar el mensaje');
+      setError(err.message || t('friends.sendMessageError'));
     } finally {
       setClubChatLoading(false);
     }
@@ -316,7 +318,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
           await loadClubs();
         }
       } catch (err) {
-        if (!cancelled) setError(err.message || 'No se pudo cargar la comunidad');
+        if (!cancelled) setError(err.message || t('friends.loadCommunityError'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -360,7 +362,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     setError('');
     const query = userQuery.trim();
     if (query.length < 2) {
-      setError('Ingresá al menos 2 caracteres para buscar usuarios');
+      setError(t('friends.searchMinUsers'));
       return;
     }
     setSearchingUsers(true);
@@ -368,7 +370,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       const data = await socialAPI.searchUsers(query);
       setUserResults(data.users || []);
     } catch (err) {
-      setError(err.message || 'No se pudo buscar usuarios');
+      setError(err.message || t('friends.searchUsersError'));
     } finally {
       setSearchingUsers(false);
     }
@@ -379,7 +381,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     setError('');
     const query = clubQuery.trim();
     if (query.length < 2) {
-      setError('Ingresá al menos 2 caracteres para buscar clubes');
+      setError(t('friends.searchMinClubs'));
       return;
     }
     setSearchingClubs(true);
@@ -389,7 +391,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       setClubsOffset(data.nextOffset);
       setClubsHasMore(data.hasMore);
     } catch (err) {
-      setError(err.message || 'No se pudo buscar clubes');
+      setError(err.message || t('friends.searchClubsError'));
     } finally {
       setSearchingClubs(false);
     }
@@ -400,7 +402,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     setBusyKey(`user-${target.id}`);
     try {
       const result = await socialAPI.sendFriendRequest(target.username);
-      flash(result.message || 'Solicitud enviada');
+      flash(result.message || t('friends.requestSent'));
       setUserResults((previous) => previous.map((item) => (
         item.id === target.id
           ? { ...item, friendship: result.status === 'accepted' ? 'friends' : 'outgoing' }
@@ -408,7 +410,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       )));
       await refreshFriends();
     } catch (err) {
-      setError(err.message || 'No se pudo enviar la solicitud');
+      setError(err.message || t('friends.sendRequestError'));
     } finally {
       setBusyKey('');
     }
@@ -419,25 +421,25 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     setBusyKey(`req-${request.request_id}`);
     try {
       await socialAPI.respondFriendRequest(request.request_id, accept);
-      flash(accept ? `Ahora sos amigo de ${request.username}` : 'Solicitud rechazada');
+      flash(accept ? t('friends.nowFriends', { name: request.username }) : t('friends.requestRejected'));
       await refreshFriends();
     } catch (err) {
-      setError(err.message || 'No se pudo responder la solicitud');
+      setError(err.message || t('friends.respondError'));
     } finally {
       setBusyKey('');
     }
   };
 
   const handleRemoveFriend = async (friend) => {
-    if (!window.confirm(`¿Eliminar la amistad con ${friend.username}?`)) return;
+    if (!window.confirm(t('friends.removeConfirm', { name: friend.username }))) return;
     setError('');
     setBusyKey(`friend-${friend.user_id}`);
     try {
       await socialAPI.removeFriend(friend.user_id);
-      flash('Amigo eliminado');
+      flash(t('friends.friendRemoved'));
       await refreshFriends();
     } catch (err) {
-      setError(err.message || 'No se pudo eliminar');
+      setError(err.message || t('friends.removeError'));
     } finally {
       setBusyKey('');
     }
@@ -447,24 +449,24 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     setBusyKey(`club-${club.id}`);
     try {
       await clubAPI.join(club.id);
-      flash(`Te uniste a ${club.name}`);
+      flash(t('friends.joinedClub', { name: club.name }));
       setClubs((previous) => previous.map((c) => c.id === club.id ? { ...c, joined: true } : c));
     } catch (err) {
-      setError(err.message || 'No se pudo unir al club');
+      setError(err.message || t('friends.joinClubError'));
     } finally {
       setBusyKey('');
     }
   };
 
   const handleLeaveClub = async (club) => {
-    if (!window.confirm(`¿Salir del club ${club.name}?`)) return;
+    if (!window.confirm(t('friends.leaveClubConfirm', { name: club.name }))) return;
     setBusyKey(`club-${club.id}`);
     try {
       await clubAPI.leave(club.id);
-      flash(`Saliste de ${club.name}`);
+      flash(t('friends.leftClub', { name: club.name }));
       setClubs((previous) => previous.map((c) => c.id === club.id ? { ...c, joined: false } : c));
     } catch (err) {
-      setError(err.message || 'No se pudo salir del club');
+      setError(err.message || t('friends.leaveClubError'));
     } finally {
       setBusyKey('');
     }
@@ -485,7 +487,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     setClubs((previous) => previous.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
     setClubDetail((current) => (current && current.id === updated.id ? { ...current, ...updated } : current));
     setEditingClub(null);
-    flash('Club actualizado');
+    flash(t('friends.clubUpdated'));
   };
 
   const handleCreateImage = async (kind, file) => {
@@ -500,7 +502,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
         setNewClubAvatarUrl('');
       }
     } catch (err) {
-      setError(err.message || 'No se pudo leer la imagen');
+      setError(t('friends.readImageError'));
     }
   };
 
@@ -510,7 +512,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     const name = newClubName.trim();
     const desc = newClubDesc.trim();
     if (name.length < 3) {
-      setError('El nombre debe tener al menos 3 caracteres');
+      setError(t('friends.nameMin'));
       return;
     }
     setBusyKey('create-club');
@@ -522,7 +524,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
         avatar_url: newClubAvatar || newClubAvatarUrl.trim() || undefined,
         cover_url: newClubCover || newClubCoverUrl.trim() || undefined
       });
-      flash('Club creado');
+      flash(t('friends.clubCreated'));
       setCreatingClub(false);
       setNewClubName('');
       setNewClubDesc('');
@@ -533,7 +535,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       setNewClubCoverUrl('');
       setClubs((previous) => [{ ...data, joined: true }, ...previous]);
     } catch (err) {
-      setError(err.message || 'No se pudo crear el club');
+      setError(err.message || t('friends.createClubError'));
     } finally {
       setBusyKey('');
     }
@@ -556,9 +558,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
           return [{ ...result.club, joined: true }, ...previous];
         });
       }
-      flash(accept ? `Te uniste a ${invitation.club_name}` : `Rechazaste la invitación a ${invitation.club_name}`);
+      flash(accept ? t('friends.inviteAccepted', { name: invitation.club_name }) : t('friends.inviteRejected', { name: invitation.club_name }));
     } catch (err) {
-      setError(err.message || 'No se pudo responder la invitación');
+      setError(err.message || t('friends.respondInviteError'));
     } finally {
       setBusyKey('');
     }
@@ -607,7 +609,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
   const formatClubTime = (iso) => {
     if (!iso) return '';
     const d = new Date(iso);
-    return d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return formatDateTime(d);
   };
 
   const myClubs = clubs.filter((club) => club.joined);
@@ -627,8 +629,8 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
             {club.name}
           </div>
           <div className="wa-club-preview">
-            {club.is_private ? 'Privado · ' : ''}
-            {club.description ? club.description : `${club.member_count || 0} miembros`}
+            {club.is_private ? t('friends.privatePreview') : ''}
+            {club.description ? club.description : t('friends.memberCount', { count: club.member_count || 0 })}
           </div>
         </div>
       </div>
@@ -638,8 +640,8 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
             <button
               type="button"
               className="wa-action-btn wa-club-chat-btn"
-              title="Chat grupal"
-              aria-label="Abrir chat grupal"
+              title={t('friends.chatBtn')}
+              aria-label={t('friends.openGroupChat')}
               onClick={(e) => { e.stopPropagation(); openClubChat(club); }}
             >
               <MessageCircle size={16} />
@@ -647,18 +649,18 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
             <button
               type="button"
               className="btn-details-secondary wa-club-leave-btn"
-              title={`Salir de ${club.name}`}
-              aria-label={`Salir de ${club.name}`}
+              title={t('friends.leaveClub', { name: club.name })}
+              aria-label={t('friends.leaveClub', { name: club.name })}
               onClick={(e) => { e.stopPropagation(); handleLeaveClub(club); }}
               disabled={busyKey === `club-${club.id}`}
             >
               <LogOut size={16} className="wa-club-leave-icon" aria-hidden="true" />
-              <span className="wa-club-leave-label">Salir</span>
+              <span className="wa-club-leave-label">{t('club.leave')}</span>
             </button>
           </>
         ) : club.is_private ? (
-          <span className="wa-club-locked-badge" title="Club privado">
-            <Lock size={14} /> Privado
+          <span className="wa-club-locked-badge" title={t('friends.privateTitle')}>
+            <Lock size={14} /> {t('club.private')}
           </span>
         ) : (
           <button
@@ -667,7 +669,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
             onClick={(e) => { e.stopPropagation(); handleJoinClub(club); }}
             disabled={busyKey === `club-${club.id}`}
           >
-            Unirme
+            {t('club.join')}
           </button>
         )}
       </div>
@@ -684,7 +686,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
             aria-pressed={activeTab === 'amigos'}
             onClick={() => setActiveTab('amigos')}
           >
-            Amigos
+            {t('friends.tabsFriends')}
           </button>
           <button
             type="button"
@@ -692,29 +694,29 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
             aria-pressed={activeTab === 'clubes'}
             onClick={() => setActiveTab('clubes')}
           >
-            Clubes
+            {t('friends.tabsClubs')}
           </button>
         </div>
       </div>
 
       {creatingClub && (
         <div className="wa-create-club-card">
-          <h3>Crear club</h3>
+          <h3>{t('friends.createClub')}</h3>
           <form onSubmit={handleCreateClub} className="wa-create-club-form">
             <input
               type="text"
               value={newClubName}
               onChange={(event) => setNewClubName(event.target.value)}
-              placeholder="Nombre del club"
-              aria-label="Nombre del club"
+              placeholder={t('friends.clubName')}
+              aria-label={t('friends.clubName')}
               className="wa-create-input"
               maxLength={80}
             />
             <textarea
               value={newClubDesc}
               onChange={(event) => setNewClubDesc(event.target.value)}
-              placeholder="Descripción (opcional)"
-              aria-label="Descripción del club (opcional)"
+              placeholder={t('friends.clubDesc')}
+              aria-label={t('friends.clubDescAria')}
               className="wa-create-textarea"
               maxLength={300}
             />
@@ -723,14 +725,14 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
               <div className="wa-create-image-field">
                 <span className="wa-create-image-preview">
                   {(newClubCover || newClubCoverUrl.trim()) ? (
-                    <img src={newClubCover || newClubCoverUrl.trim()} alt="Portada" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                    <img src={newClubCover || newClubCoverUrl.trim()} alt={t('friends.cover')} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
                   ) : (
-                    <span><ImageIcon size={18} /> Sin portada</span>
+                    <span><ImageIcon size={18} /> {t('friends.noCover')}</span>
                   )}
                 </span>
                 <div className="wa-create-image-buttons">
                   <label className="btn-details-secondary wa-file-btn">
-                    <Upload size={13} /> Portada
+                    <Upload size={13} /> {t('friends.cover')}
                     <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => handleCreateImage('cover', event.target.files?.[0])} />
                   </label>
                 </div>
@@ -738,23 +740,23 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                   type="text"
                   value={newClubCoverUrl}
                   onChange={(event) => { setNewClubCoverUrl(event.target.value); setNewClubCover(null); }}
-                  placeholder="o URL https de portada"
+                  placeholder={t('friends.coverUrlPlaceholder')}
                   className="wa-create-input"
-                  aria-label="URL de portada"
+                  aria-label={t('friends.coverUrlAria')}
                 />
               </div>
 
               <div className="wa-create-image-field">
                 <span className="wa-create-image-preview wa-create-image-preview-avatar">
                   {(newClubAvatar || newClubAvatarUrl.trim()) ? (
-                    <img src={newClubAvatar || newClubAvatarUrl.trim()} alt="Foto" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                    <img src={newClubAvatar || newClubAvatarUrl.trim()} alt={t('friends.photo')} onError={(event) => { event.currentTarget.style.display = 'none'; }} />
                   ) : (
                     <span>{newClubName.trim().charAt(0).toUpperCase() || '?'}</span>
                   )}
                 </span>
                 <div className="wa-create-image-buttons">
                   <label className="btn-details-secondary wa-file-btn">
-                    <Upload size={13} /> Foto
+                    <Upload size={13} /> {t('friends.photo')}
                     <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => handleCreateImage('avatar', event.target.files?.[0])} />
                   </label>
                 </div>
@@ -762,9 +764,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                   type="text"
                   value={newClubAvatarUrl}
                   onChange={(event) => { setNewClubAvatarUrl(event.target.value); setNewClubAvatar(null); }}
-                  placeholder="o URL https de foto"
+                  placeholder={t('friends.photoUrlPlaceholder')}
                   className="wa-create-input"
-                  aria-label="URL de foto"
+                  aria-label={t('friends.photoUrlAria')}
                 />
               </div>
             </div>
@@ -775,14 +777,14 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                 checked={newClubPrivate}
                 onChange={(event) => setNewClubPrivate(event.target.checked)}
               />
-              <span><Lock size={12} /> Club privado (solo por invitación)</span>
+              <span><Lock size={12} /> {t('friends.private')}</span>
             </label>
             <div className="wa-create-actions">
               <button type="button" className="wa-create-cancel" onClick={() => setCreatingClub(false)}>
-                Cancelar
+                {t('common.cancel')}
               </button>
               <button type="submit" className="wa-create-save" disabled={busyKey === 'create-club'}>
-                {busyKey === 'create-club' ? 'Creando...' : 'Crear club'}
+                {busyKey === 'create-club' ? t('friends.creating') : t('friends.createClub')}
               </button>
             </div>
           </form>
@@ -795,7 +797,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
 
         {loading ? (
           <div className="anime-details-loading">
-            <Loader2 size={20} className="spin" /> Cargando...
+            <Loader2 size={20} className="spin" /> {t('common.loading')}
           </div>
         ) : (
           <>
@@ -808,15 +810,15 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                     if (activeTab === 'amigos') setUserQuery(event.target.value);
                     else setClubQuery(event.target.value);
                   }}
-                  placeholder={activeTab === 'amigos' ? 'Buscar usuarios' : 'Buscar clubes'}
+                  placeholder={activeTab === 'amigos' ? t('friends.searchUsersPlaceholder') : t('friends.searchClubsPlaceholder')}
                   className="anime-details-input"
-                  aria-label="Buscar"
+                  aria-label={t('friends.searchAria')}
                 />
                 <button type="submit" className="btn-details-primary wa-search-btn" disabled={activeTab === 'amigos' ? searchingUsers : searchingClubs}>
                   <Search size={14} />
                 </button>
                 {activeTab === 'clubes' && (
-                  <button type="button" className="wa-new-club-btn" aria-label="Crear club" onClick={() => setCreatingClub(!creatingClub)}>
+                  <button type="button" className="wa-new-club-btn" aria-label={t('friends.createClubAria')} onClick={() => setCreatingClub(!creatingClub)}>
                     <Plus size={14} />
                   </button>
                 )}
@@ -837,12 +839,12 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                             onClick={() => handleAddFriend(result)}
                             disabled={busyKey === `user-${result.id}`}
                           >
-                            <UserPlus size={14} /> Agregar
+                            <UserPlus size={14} /> {t('friends.add')}
                           </button>
                         )}
-                        {result.friendship === 'outgoing' && <span className="social-note">Enviada</span>}
-                        {result.friendship === 'incoming' && <span className="social-note">Solicitud</span>}
-                        {result.friendship === 'friends' && <span className="social-note">Amigos</span>}
+                        {result.friendship === 'outgoing' && <span className="social-note">{t('friends.sent')}</span>}
+                        {result.friendship === 'incoming' && <span className="social-note">{t('friends.request')}</span>}
+                        {result.friendship === 'friends' && <span className="social-note">{t('friends.friends')}</span>}
                       </div>
                     </li>
                   ))}
@@ -853,7 +855,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
               <>
                 {friendsData.incoming.length > 0 && (
                   <section className="wa-section">
-                    <h4><UserPlus size={16} /> Solicitudes recibidas</h4>
+                    <h4><UserPlus size={16} /> {t('friends.incomingRequests')}</h4>
                     <ul className="social-list wa-requests-list">
                       {friendsData.incoming.map((request) => (
                         <li key={request.request_id} className="social-item wa-request-item">
@@ -868,7 +870,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                               onClick={() => handleRespond(request, true)}
                               disabled={busyKey === `req-${request.request_id}`}
                             >
-                              <Check size={14} /> Aceptar
+                              <Check size={14} /> {t('friends.accept')}
                             </button>
                             <button
                               type="button"
@@ -876,7 +878,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                               onClick={() => handleRespond(request, false)}
                               disabled={busyKey === `req-${request.request_id}`}
                             >
-                              <X size={14} /> Rechazar
+                              <X size={14} /> {t('friends.reject')}
                             </button>
                           </div>
                         </li>
@@ -886,9 +888,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                 )}
 
                 <section className="wa-section">
-                  <h4><Users size={16} /> Tus amigos ({friendsData.friendsCount})</h4>
+                  <h4><Users size={16} /> {t('friends.yourFriends', { count: friendsData.friendsCount })}</h4>
                   {friendsWithUnread.length === 0 ? (
-                    <p className="anime-details-empty">Todavía no tenés amigos. Buscá a alguien por su nombre de usuario.</p>
+                    <p className="anime-details-empty">{t('friends.noFriends')}</p>
                   ) : (
                     <ul className="social-list wa-friends-list">
                       {friendsWithUnread.map((friend) => {
@@ -911,8 +913,8 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                             <button
                               type="button"
                               className="wa-action-btn"
-                              title="Menú"
-                              aria-label="Opciones del amigo"
+                              title={t('friends.menu')}
+                              aria-label={t('friends.friendOptions')}
                               ref={menuOpenFriendId === friend.friendship_id ? menuButtonRef : undefined}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -934,7 +936,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                                   setMenuStyle(null);
                                   setProfileUsername(friend.username);
                                 }}>
-                                  <User size={14} /> Ver perfil
+                                  <User size={14} /> {t('profile.viewProfile')}
                                 </button>
                                 <button type="button" className="wa-menu-item" onClick={(e) => {
                                   e.stopPropagation();
@@ -942,7 +944,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                                   setMenuStyle(null);
                                   setInviteFriend(friend);
                                 }}>
-                                  <Clapperboard size={14} /> Ver anime juntos
+                                  <Clapperboard size={14} /> {t('friends.watchTogether')}
                                 </button>
                                 <button type="button" className="wa-menu-item wa-menu-item-danger" onClick={(e) => {
                                   e.stopPropagation();
@@ -950,7 +952,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                                   setMenuStyle(null);
                                   handleRemoveFriend(friend);
                                 }}>
-                                  <Trash2 size={14} /> Eliminar amigo
+                                  <Trash2 size={14} /> {t('friends.removeFriend')}
                                 </button>
                               </div>
                             )}
@@ -965,7 +967,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
 
                 {parties.length > 0 && (
                   <section className="wa-section">
-                    <h4><Clapperboard size={16} /> Sesiones activas</h4>
+                    <h4><Clapperboard size={16} /> {t('friends.activeSessions')}</h4>
                     <ul className="social-list">
                       {parties.map((party) => (
                         <li key={party.id} className="social-item">
@@ -975,7 +977,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                           </div>
                           <div className="social-actions">
                             <button type="button" className="btn-details-primary" onClick={() => setOpenPartyId(party.id)}>
-                              Entrar
+                              {t('friends.enter')}
                             </button>
                           </div>
                         </li>
@@ -988,7 +990,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
               <section className="wa-section">
                 {clubInvites.length > 0 && (
                   <div className="wa-club-invites">
-                    <h4><Mail size={16} /> Invitaciones ({clubInvites.length})</h4>
+                    <h4><Mail size={16} /> {t('friends.invitations', { count: clubInvites.length })}</h4>
                     <ul className="social-list">
                       {clubInvites.map((invitation) => (
                         <li key={invitation.id} className="social-item wa-club-item">
@@ -999,7 +1001,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                                 {invitation.is_private && <Lock size={12} className="wa-club-lock" />}
                                 {invitation.club_name}
                               </div>
-                              <div className="wa-club-preview">@{invitation.inviter_username} te invitó</div>
+                              <div className="wa-club-preview">{t('friends.invitedYou', { name: invitation.inviter_username })}</div>
                             </div>
                           </div>
                           <div className="wa-club-actions">
@@ -1009,7 +1011,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                               onClick={() => handleRespondClubInvitation(invitation, true)}
                               disabled={busyKey === `invite-${invitation.id}`}
                             >
-                              Aceptar
+                              {t('friends.accept')}
                             </button>
                             <button
                               type="button"
@@ -1017,7 +1019,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                               onClick={() => handleRespondClubInvitation(invitation, false)}
                               disabled={busyKey === `invite-${invitation.id}`}
                             >
-                              Rechazar
+                              {t('friends.reject')}
                             </button>
                           </div>
                         </li>
@@ -1026,18 +1028,18 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                   </div>
                 )}
 
-                <h4><Users size={16} /> Mis clubes ({myClubs.length})</h4>
+                <h4><Users size={16} /> {t('friends.myClubs', { count: myClubs.length })}</h4>
                 {myClubs.length === 0 ? (
-                  <p className="anime-details-empty">Todavía no pertenecés a ningún club.</p>
+                  <p className="anime-details-empty">{t('friends.noClubsMember')}</p>
                 ) : (
                   <ul className="social-list wa-clubs-list">
                     {myClubs.map(renderClubItem)}
                   </ul>
                 )}
 
-                <h4><Users size={16} /> Clubes públicos ({publicClubs.length})</h4>
+                <h4><Users size={16} /> {t('friends.publicClubs', { count: publicClubs.length })}</h4>
                 {publicClubs.length === 0 ? (
-                  <p className="anime-details-empty">No hay clubes públicos. Creá uno o buscá uno por su nombre.</p>
+                  <p className="anime-details-empty">{t('friends.noPublicClubs')}</p>
                 ) : (
                   <ul className="social-list wa-clubs-list">
                     {publicClubs.map(renderClubItem)}
@@ -1053,7 +1055,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                       loadClubs(true).finally(() => setClubsLoadingMore(false));
                     }}
                   >
-                    Cargar más clubes
+                    {t('friends.loadMoreClubs')}
                   </button>
                 )}
               </section>
@@ -1063,15 +1065,15 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       </div>
 
       {clubForPosts && (
-        <div className="wa-club-feed-modal" role="dialog" aria-modal="true" aria-label={`Publicaciones de ${clubForPosts.name}`}>
+        <div className="wa-club-feed-modal" role="dialog" aria-modal="true" aria-label={t('friends.postsOf', { name: clubForPosts.name })}>
           <div className="wa-club-feed-header">
-            <button type="button" className="wa-action-btn" aria-label="Cerrar" onClick={() => setClubForPosts(null)}>
+            <button type="button" className="wa-action-btn" aria-label={t('common.close')} onClick={() => setClubForPosts(null)}>
               <X size={18} />
             </button>
             <button
               type="button"
               className="wa-club-feed-title wa-club-group-title"
-              title="Ver perfil del club"
+              title={t('friends.viewClubProfile')}
               onClick={() => openClubDetail(clubForPosts)}
             >
               <ClubAvatar name={clubForPosts.name} url={clubForPosts.avatar_url} size={32} />
@@ -1080,17 +1082,17 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
           </div>
           <div className="wa-club-feed-body">
             {clubPostsLoading ? (
-              <div className="anime-details-loading"><Loader2 size={20} className="spin" /> Cargando...</div>
+              <div className="anime-details-loading"><Loader2 size={20} className="spin" /> {t('common.loading')}</div>
             ) : clubPosts.length === 0 ? (
-              <p className="anime-details-empty">No hay posts aún. Sé el primero en publicar.</p>
+              <p className="anime-details-empty">{t('friends.noPosts')}</p>
             ) : (
               <ul className="wa-club-feed-list">
                 {clubPosts.map((post) => (
                   <li key={post.id} className="wa-club-feed-item">
                     <div className="wa-club-feed-user">
-                      <Avatar url={post.avatar_url} alt={post.username || 'Usuario'} size={32} />
+                      <Avatar url={post.avatar_url} alt={post.username || t('friends.user')} size={32} />
                       <div className="wa-club-feed-user-info">
-                        <div className="wa-club-feed-user-name">{post.username || 'Usuario'}</div>
+                        <div className="wa-club-feed-user-name">{post.username || t('friends.user')}</div>
                         <div className="wa-club-feed-time">{formatClubTime(post.created_at)}</div>
                       </div>
                     </div>
@@ -1099,7 +1101,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                       <img
                         className="wa-club-feed-image"
                         src={post.image_url}
-                        alt="Imagen de la publicación"
+                        alt={t('friends.postImageAlt')}
                         onError={(event) => { event.currentTarget.style.display = 'none'; }}
                       />
                     )}
@@ -1111,11 +1113,11 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
           <form className="wa-club-post-form" onSubmit={submitClubPost}>
             {postImage && (
               <div className="wa-club-post-preview">
-                <img src={postImage} alt="Adjunto" />
+                <img src={postImage} alt={t('friends.attachmentAlt')} />
                 <button
                   type="button"
                   className="wa-club-post-remove"
-                  aria-label="Quitar imagen"
+                  aria-label={t('friends.removeImage')}
                   onClick={() => setPostImage('')}
                 >
                   <X size={14} />
@@ -1123,7 +1125,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
               </div>
             )}
             <div className="wa-club-post-row">
-              <label className="wa-club-post-attach" title="Adjuntar foto" aria-label="Adjuntar foto">
+              <label className="wa-club-post-attach" title={t('friends.attachPhoto')} aria-label={t('friends.attachPhoto')}>
                 <Plus size={18} />
                 <input
                   type="file"
@@ -1136,9 +1138,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                 type="text"
                 value={postContent}
                 onChange={(event) => setPostContent(event.target.value)}
-                placeholder="Escribí un post..."
+                placeholder={t('friends.postPlaceholder')}
                 className="wa-club-post-input"
-                aria-label="Escribí un post"
+                aria-label={t('friends.postAria')}
                 maxLength={1000}
               />
               <button
@@ -1147,7 +1149,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                 disabled={posting || (!postContent.trim() && !postImage)}
               >
                 {posting ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
-                Enviar
+                {t('friends.send')}
               </button>
             </div>
           </form>
@@ -1155,27 +1157,27 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       )}
 
       {clubForChat && (
-        <div className="wa-club-chat-modal" role="dialog" aria-modal="true" aria-label={`Chat de ${clubForChat.name}`}>
+        <div className="wa-club-chat-modal" role="dialog" aria-modal="true" aria-label={t('friends.chatOf', { name: clubForChat.name })}>
           <div className="wa-club-chat-header">
-            <button type="button" className="wa-action-btn" aria-label="Cerrar" onClick={() => setClubForChat(null)}>
+            <button type="button" className="wa-action-btn" aria-label={t('common.close')} onClick={() => setClubForChat(null)}>
               <X size={18} />
             </button>
             <button
               type="button"
               className="wa-club-chat-title wa-club-group-title"
-              title="Ver perfil del club"
+              title={t('friends.viewClubProfile')}
               onClick={() => openClubDetail(clubForChat)}
             >
               <ClubAvatar name={clubForChat.name} url={clubForChat.avatar_url} size={32} />
               <span className="wa-club-chat-name">{clubForChat.name}</span>
-              <span className="wa-club-chat-subtitle">Chat grupal</span>
+              <span className="wa-club-chat-subtitle">{t('friends.groupChat')}</span>
             </button>
           </div>
           <div className="wa-club-chat-body">
             {clubChatLoading ? (
-              <div className="anime-details-loading"><Loader2 size={20} className="spin" /> Cargando...</div>
+              <div className="anime-details-loading"><Loader2 size={20} className="spin" /> {t('common.loading')}</div>
             ) : clubChatMessages.length === 0 ? (
-              <p className="anime-details-empty">Sin mensajes aún. Escribí el primero.</p>
+              <p className="anime-details-empty">{t('friends.noMessages')}</p>
             ) : (
               <ul className="wa-club-chat-list">
                 {clubChatMessages.map((msg) => (
@@ -1192,11 +1194,11 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
               type="text"
               value={clubChatContent}
               onChange={(event) => setClubChatContent(event.target.value)}
-              placeholder="Escribí un mensaje..."
+              placeholder={t('friends.chatPlaceholder')}
               className="wa-club-chat-input"
               disabled={clubChatLoading}
             />
-            <button type="submit" className="wa-club-chat-send" aria-label="Enviar mensaje" disabled={clubChatLoading || !clubChatContent.trim()}>
+            <button type="submit" className="wa-club-chat-send" aria-label={t('chat.sendLabel')} disabled={clubChatLoading || !clubChatContent.trim()}>
               <Send size={18} />
             </button>
           </form>
