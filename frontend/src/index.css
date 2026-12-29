@@ -40,6 +40,16 @@
   --shadow-lg: 0 20px 48px rgba(60, 45, 35, 0.18);
   --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif;
+  --sakura-branch: #704650;
+  --sakura-blossom: #e4acb8;
+  --sakura-blossom-soft: #efc8cc;
+  --sakura-blossom-warm: #f2ded3;
+  --sakura-blossom-heart: #8e3a4b;
+  --sakura-petal: #e6b0bb;
+  --sakura-petal-soft: #f1d4d2;
+  --sakura-petal-warm: #f2dfd3;
+  --sakura-petal-deep: #d693a2;
+  --sakura-tree-opacity: 0.64;
   color-scheme: light;
 }
 
@@ -76,6 +86,16 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55);
+  --sakura-branch: #7c525d;
+  --sakura-blossom: #c98492;
+  --sakura-blossom-soft: #b87585;
+  --sakura-blossom-warm: #c7a69b;
+  --sakura-blossom-heart: #dfa0ac;
+  --sakura-petal: #d595a1;
+  --sakura-petal-soft: #c78695;
+  --sakura-petal-warm: #d6b5a9;
+  --sakura-petal-deep: #bd7383;
+  --sakura-tree-opacity: 0.46;
   color-scheme: dark;
 }
 
@@ -89,6 +109,24 @@
 html {
   scroll-behavior: smooth;
   background: var(--bg);
+}
+
+#root {
+  min-height: 100vh;
+  background: var(--bg);
+  isolation: isolate;
+}
+
+.app-content {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+}
+
+.app-content .page-root,
+.app-content .auth-shell,
+.app-content .page-loading {
+  background: transparent;
 }
 
 body {
@@ -7390,4 +7428,228 @@ button, a {
 
 .public-profile-private span {
   font-size: 0.85rem;
+}
+
+/* ==========================================
+   FONDO SAKURA GLOBAL
+   ========================================== */
+
+.sakura-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  contain: layout paint style;
+}
+
+.sakura-bg *,
+.sakura-bg *::before,
+.sakura-bg *::after {
+  pointer-events: none;
+}
+
+.sakura-scene {
+  position: absolute;
+  top: -1.5rem;
+  right: -1.75rem;
+  width: clamp(22rem, 44vw, 42rem);
+  aspect-ratio: 5 / 4;
+}
+
+.sakura-tree {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  opacity: var(--sakura-tree-opacity);
+}
+
+.sakura-branch {
+  stroke: var(--sakura-branch);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sakura-branch--trunk {
+  stroke-width: 17;
+}
+
+.sakura-branch--main {
+  stroke-width: 8.5;
+}
+
+.sakura-branch--medium {
+  stroke-width: 5;
+}
+
+.sakura-branch--twig {
+  stroke-width: 2.5;
+}
+
+.sakura-blossom ellipse {
+  fill: var(--sakura-blossom-soft);
+}
+
+.sakura-blossom--rose ellipse {
+  fill: var(--sakura-blossom);
+}
+
+.sakura-blossom--warm ellipse {
+  fill: var(--sakura-blossom-warm);
+}
+
+.sakura-blossom-heart {
+  fill: var(--sakura-blossom-heart);
+  opacity: 0.65;
+}
+
+.sakura-bud--soft {
+  fill: var(--sakura-blossom-soft);
+}
+
+.sakura-bud--warm {
+  fill: var(--sakura-blossom-warm);
+}
+
+.sakura-static-petals {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.sakura-petal--rose path,
+.sakura-petal-tone--rose path {
+  fill: var(--sakura-petal);
+}
+
+.sakura-petal--soft path,
+.sakura-petal-tone--soft path {
+  fill: var(--sakura-petal-soft);
+}
+
+.sakura-petal--warm path,
+.sakura-petal-tone--warm path {
+  fill: var(--sakura-petal-warm);
+}
+
+.sakura-petal--deep path,
+.sakura-petal-tone--deep path {
+  fill: var(--sakura-petal-deep);
+}
+
+.sakura-petals {
+  position: absolute;
+  inset: 0;
+}
+
+.sakura-petal-track {
+  position: absolute;
+  left: var(--sakura-x);
+  top: var(--sakura-y);
+  width: var(--sakura-size);
+  height: calc(var(--sakura-size) * 1.4);
+  opacity: 0;
+  animation: sakura-fall var(--sakura-duration) var(--sakura-delay) infinite;
+}
+
+.sakura-petal-sway {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: sakura-sway var(--sakura-sway-duration) var(--sakura-sway-delay) infinite ease-in-out alternate;
+}
+
+.sakura-petal {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: 50% 50%;
+  animation: sakura-spin var(--sakura-spin-duration) var(--sakura-spin-delay) infinite linear;
+}
+
+@keyframes sakura-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  5% {
+    opacity: var(--sakura-opacity);
+  }
+  10% {
+    transform: translate3d(calc(var(--sakura-drift) * 0.07), calc(var(--sakura-fall) * 0.06), 0);
+    animation-timing-function: ease-in-out;
+  }
+  50% {
+    transform: translate3d(calc(var(--sakura-drift) * 0.45), calc(var(--sakura-fall) * 0.5), 0);
+    animation-timing-function: ease-in-out;
+  }
+  86% {
+    opacity: var(--sakura-opacity);
+    transform: translate3d(calc(var(--sakura-drift) * 0.86), calc(var(--sakura-fall) * 0.89), 0);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sakura-drift), var(--sakura-fall), 0);
+  }
+}
+
+@keyframes sakura-sway {
+  from {
+    transform: translate3d(calc(var(--sakura-sway) * -1), 0, 0);
+  }
+  to {
+    transform: translate3d(var(--sakura-sway), 0, 0);
+  }
+}
+
+@keyframes sakura-spin {
+  from {
+    transform: rotate(var(--sakura-spin-from));
+  }
+  to {
+    transform: rotate(var(--sakura-spin-to));
+  }
+}
+
+@media (max-width: 640px) {
+  .sakura-scene {
+    top: -1.25rem;
+    right: -4.5rem;
+    width: clamp(17rem, 82vw, 22rem);
+  }
+
+  .sakura-tree {
+    opacity: calc(var(--sakura-tree-opacity) * 0.86);
+  }
+
+  .sakura-petal-track {
+    width: calc(var(--sakura-size) * 0.82);
+    height: calc(var(--sakura-size) * 1.15);
+  }
+
+  .sakura-petal-track--optional {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sakura-bg .sakura-petals {
+    display: none;
+  }
+
+  .sakura-bg .sakura-petal-track,
+  .sakura-bg .sakura-petal-sway,
+  .sakura-bg .sakura-petal {
+    animation: none !important;
+  }
+
+  .sakura-bg .sakura-static-petals {
+    opacity: 1;
+    visibility: visible;
+  }
 }

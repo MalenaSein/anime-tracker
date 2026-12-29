@@ -10,6 +10,7 @@ import Dashboard from './pages/Dashboard';
 import ForgotPassword from './pages/ForgotPassword';
 import VerifyEmail from './pages/VerifyEmail';
 import InAppNotification from './components/InAppNotification';
+import SakuraBackground from './components/SakuraBackground';
 import { clearNavStorage, clearNavUrl } from './utils/navigation';
 import { usernameFromEmail } from './utils/user';
 
@@ -274,7 +275,10 @@ const App = () => {
       initialLanguage={currentUser?.language || undefined}
       persistLanguage={profileAPI.updateLanguage}
     >
-      {content}
+      <SakuraBackground />
+      <div className="app-content">
+        {content}
+      </div>
       <AppOverlays
         updateAvailable={updateAvailable}
         inAppNotification={inAppNotification}
