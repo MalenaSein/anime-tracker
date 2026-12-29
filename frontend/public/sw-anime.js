@@ -182,14 +182,20 @@ self.addEventListener('push', (event) => {
   }
 
   const defaultAppUrl = safeHttpUrl(`${BASE_PATH}/`, `${self.location.origin}/`);
+  const defaultIconUrl = safeHttpUrl(
+    `${BASE_PATH}/icons/icon-192x192.png`,
+    `${self.location.origin}/icons/icon-192x192.png`
+  );
   const rawData = data.data || {};
   const fallbackUrl = safeHttpUrl(rawData.fallbackUrl, defaultAppUrl);
   const targetUrl = safeHttpUrl(rawData.targetUrl, fallbackUrl);
+  const iconUrl = data.icon ? safeHttpUrl(data.icon, defaultIconUrl) : defaultIconUrl;
+  const badgeUrl = data.badge ? safeHttpUrl(data.badge, defaultIconUrl) : defaultIconUrl;
 
   const options = {
     body: data.body,
-    icon: data.icon,
-    badge: data.badge,
+    icon: iconUrl,
+    badge: badgeUrl,
     tag: data.tag || 'anime-notification',
     data: {
       ...rawData,
@@ -219,7 +225,8 @@ self.addEventListener('push', (event) => {
         notification: {
           title: data.title,
           body: data.body,
-          url: targetUrl
+          url: targetUrl,
+          icon: iconUrl
         }
       });
     }

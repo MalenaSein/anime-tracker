@@ -232,7 +232,10 @@ Las preferencias se guardan en `notification_settings`; si no hay fila para el u
 categorías están activas por defecto.
 El calendario también respeta su preferencia (`calendar_enabled`). Al tocar una notificación de amigo
 se abre **Amigos**; al tocar una de club se abre la página de **Clubes** en ese club. Las notificaciones
-push siguen dependiendo además de activar Web Push desde el menú de usuario.
+push siguen dependiendo además de activar Web Push desde el menú de usuario. En mensajes privados la
+notificación muestra el avatar de quien escribe; en notificaciones de club muestra el avatar del club
+(o el del remitente si el club no tiene foto). Para que las fotos subidas (`/uploads/...`) se vean en
+el push del sistema, definir `PUBLIC_API_URL` con la URL pública del backend.
 
 Endpoints: `/api/social/users`, `/api/social/friends` (y `/request`, `/respond`, `/:friendId`),
 `/api/clubs` (`/:id/join`, `/:id/leave`, `/:id`, `/:id/posts`, `/:id/posts/:postId`, `/:id/messages`, `/:id/messages/:messageId`) y

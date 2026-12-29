@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const db = require('../config/database');
 const notificationController = require('../controllers/notificationController');
 const notificationService = require('../services/notificationService');
+const pushNotificationService = require('../services/pushNotificationService');
 
 function createRes() {
   return {
@@ -301,5 +302,104 @@ test('notifyUser agrupa mensajes privados del mismo remitente', async () => {
     assert.equal(updatedParams[2], 3);
   } finally {
     restoreDb();
+  }
+});
+
+
+test('resolvePushIcon usa la foto del club y cae al remitente si el club no tiene', async () => {
+  const previousApiUrl = process.env.PUBLIC_API_URL;
+  process.env.PUBLIC_API_URL = 'https://api.example.com/api';
+  let clubAvatar = '/uploads/club-avatars/5-abc.png';
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.startsWith('SELECT avatar_url FROM clubs')) {
+      return [[{ avatar_url: clubAvatar }]];
+    }
+    if (sql.startsWith('SELECT avatar_url FROM user_profiles')) {
+      return [[{ avatar_url: '/uploads/avatars/2-def.png' }]];
+    }
+    return [[]];
+  });
+
+  try {
+    assert.equal(
+      await notificationService.resolvePushIcon({ type: 'club_chat', clubId: 5, actorId: 2 }),
+      'https://api.example.com/uploads/club-avatars/5-abc.png'
+    );
+    clubAvatar = null;
+    assert.equal(
+      await notificationService.resolvePushIcon({ type: 'club_chat', clubId: 5, actorId: 2 }),
+      'https://api.example.com/uploads/avatars/2-def.png'
+    );
+    assert.equal(
+      await notificationService.resolvePushIcon({ type: 'direct_message', actorId: 2 }),
+      'https://api.example.com/uploads/avatars/2-def.png'
+    );
+  } finally {
+    restoreDb();
+    if (previousApiUrl === undefined) delete process.env.PUBLIC_API_URL;
+    else process.env.PUBLIC_API_URL = previousApiUrl;
+  }
+});
+
+test('resolvePushIcon no envía rutas relativas si no hay URL pública del backend', async () => {
+  const previousApiUrl = process.env.PUBLIC_API_URL;
+  const previousRenderUrl = process.env.RENDER_EXTERNAL_URL;
+  delete process.env.PUBLIC_API_URL;
+  delete process.env.RENDER_EXTERNAL_URL;
+  const restoreDb = mockQuery(async () => [[{ avatar_url: '/uploads/avatars/2-def.png' }]]);
+
+  try {
+    assert.equal(
+      await notificationService.resolvePushIcon({ type: 'direct_message', actorId: 2 }),
+      null
+    );
+  } finally {
+    restoreDb();
+    if (previousApiUrl === undefined) delete process.env.PUBLIC_API_URL;
+    else process.env.PUBLIC_API_URL = previousApiUrl;
+    if (previousRenderUrl === undefined) delete process.env.RENDER_EXTERNAL_URL;
+    else process.env.RENDER_EXTERNAL_URL = previousRenderUrl;
+  }
+});
+
+test('notifyUser adjunta el ícono absoluto del club al push', async () => {
+  const previousApiUrl = process.env.PUBLIC_API_URL;
+  process.env.PUBLIC_API_URL = 'https://api.example.com';
+  let sent = null;
+  const originalSend = pushNotificationService.sendPushToUser;
+  pushNotificationService.sendPushToUser = async (userId, payload) => {
+    sent = { userId, payload };
+    return true;
+  };
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM notification_settings')) return [[{ enabled: 1 }]];
+    if (sql.startsWith('INSERT INTO notifications')) return [{ insertId: 91 }];
+    if (sql.startsWith('SELECT avatar_url FROM clubs')) {
+      return [[{ avatar_url: '/uploads/club-avatars/5-abc.png' }]];
+    }
+    return [[]];
+  });
+
+  try {
+    const result = await notificationService.notifyUser({
+      userId: 1,
+      actorId: 2,
+      clubId: 5,
+      type: 'club_chat',
+      title: 'Nuevo mensaje en Club',
+      body: 'ana escribió: Hola',
+      link: '?view=clubs&club=5'
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(result.id, 91);
+    assert.equal(sent.userId, 1);
+    assert.equal(sent.payload.icon, 'https://api.example.com/uploads/club-avatars/5-abc.png');
+    assert.equal(sent.payload.data.clubId, 5);
+  } finally {
+    restoreDb();
+    pushNotificationService.sendPushToUser = originalSend;
+    if (previousApiUrl === undefined) delete process.env.PUBLIC_API_URL;
+    else process.env.PUBLIC_API_URL = previousApiUrl;
   }
 });

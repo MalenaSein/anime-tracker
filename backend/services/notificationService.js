@@ -1,5 +1,5 @@
 const db = require('../config/database');
-const { sendPushToUser } = require('./pushNotificationService');
+const pushNotificationService = require('./pushNotificationService');
 const { getAppBaseUrl } = require('../utils/notificationLinks');
 const { t, normalizeLanguage } = require('../i18n');
 const logger = require('../utils/logger');
@@ -35,6 +35,8 @@ const SETTING_COLUMN_BY_CATEGORY = {
   direct_messages: 'direct_messages_enabled',
   watch_parties: 'watch_parties_enabled'
 };
+
+const CLUB_NOTIFICATION_TYPES = new Set(['club_post', 'club_chat', 'club_invite']);
 
 function mapSettings(row) {
   if (!row) return { ...NOTIFICATION_SETTINGS_DEFAULTS };
@@ -174,6 +176,69 @@ async function fetchActorAvatar(actorId) {
   }
 }
 
+async function fetchClubAvatar(clubId) {
+  if (!clubId) return null;
+  try {
+    const [rows] = await db.query(
+      'SELECT avatar_url FROM clubs WHERE id = ? LIMIT 1',
+      [clubId]
+    );
+    return rows[0]?.avatar_url || null;
+  } catch (error) {
+    logger.warn('⚠️ No se pudo obtener el avatar del club para el push:', error.message);
+    return null;
+  }
+}
+
+function getPublicMediaOrigin() {
+  const raw = (process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL || '').trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+// Las fotos subidas se guardan como rutas relativas (/uploads/...). Para que
+// el sistema operativo pueda mostrarlas en el push hay que enviarlas absolutas
+// apuntando al backend, no al frontend.
+function resolvePushIconUrl(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('/')) {
+    const origin = getPublicMediaOrigin();
+    if (!origin) return null;
+    return `${origin}${trimmed}`;
+  }
+  return null;
+}
+
+async function resolvePushIcon(input) {
+  if (input.icon) {
+    const resolved = resolvePushIconUrl(input.icon);
+    if (resolved) return resolved;
+  }
+
+  if (CLUB_NOTIFICATION_TYPES.has(input.type) && input.clubId) {
+    const clubAvatar = await fetchClubAvatar(input.clubId);
+    const resolved = resolvePushIconUrl(clubAvatar);
+    if (resolved) return resolved;
+  }
+
+  if (input.actorId) {
+    const actorAvatar = await fetchActorAvatar(input.actorId);
+    const resolved = resolvePushIconUrl(actorAvatar);
+    if (resolved) return resolved;
+  }
+
+  return null;
+}
+
 async function createNotification(input) {
   const {
     userId,
@@ -294,15 +359,11 @@ async function notifyUser(input) {
     }
   };
 
-  if (input.icon) payload.icon = input.icon;
-
   // El push se intenta sin bloquear ni hacer fallar la acción principal.
   (async () => {
-    if (!payload.icon && input.actorId) {
-      const avatar = await fetchActorAvatar(input.actorId);
-      if (avatar) payload.icon = avatar;
-    }
-    await sendPushToUser(input.userId, payload);
+    const icon = await resolvePushIcon(input);
+    if (icon) payload.icon = icon;
+    await pushNotificationService.sendPushToUser(input.userId, payload);
   })().catch((error) => {
     logger.warn('⚠️ No se pudo enviar push de notificación:', error.message);
   });
@@ -324,5 +385,7 @@ module.exports = {
   notifyUser,
   getUserLanguage,
   clearLanguageCache,
-  resolveNotificationUrl
+  resolveNotificationUrl,
+  resolvePushIconUrl,
+  resolvePushIcon
 };

@@ -1901,6 +1901,37 @@ button, a {
   color: var(--text);
 }
 
+.in-app-notification-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin-bottom: 0.55rem;
+}
+
+.in-app-notification-avatar {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+}
+
+.in-app-notification-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.in-app-notification-text {
+  min-width: 0;
+  flex: 1;
+}
+
 .in-app-notification-title {
   font-weight: 700;
   font-size: 0.88rem;
@@ -1911,7 +1942,6 @@ button, a {
 .in-app-notification-body {
   font-size: 0.82rem;
   color: var(--text-muted);
-  margin-bottom: 0.55rem;
   overflow-wrap: anywhere;
 }
 

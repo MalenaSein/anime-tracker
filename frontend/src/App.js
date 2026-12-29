@@ -9,6 +9,7 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import ForgotPassword from './pages/ForgotPassword';
 import VerifyEmail from './pages/VerifyEmail';
+import InAppNotification from './components/InAppNotification';
 import { clearNavStorage, clearNavUrl } from './utils/navigation';
 import { usernameFromEmail } from './utils/user';
 
@@ -40,18 +41,11 @@ const AppOverlays = ({
         </div>
       )}
       {inAppNotification && (
-        <div className="in-app-notification" role="status">
-          <div className="in-app-notification-title">{inAppNotification.title}</div>
-          <div className="in-app-notification-body">{inAppNotification.body}</div>
-          <div className="in-app-notification-actions">
-            <button type="button" className="btn-details-secondary" onClick={onDismissNotification}>
-              {t('common.close')}
-            </button>
-            <button type="button" className="btn-details-primary" onClick={onOpenNotification}>
-              {t('common.view')}
-            </button>
-          </div>
-        </div>
+        <InAppNotification
+          notification={inAppNotification}
+          onDismiss={onDismissNotification}
+          onOpen={onOpenNotification}
+        />
       )}
     </>
   );
