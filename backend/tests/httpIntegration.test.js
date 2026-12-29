@@ -60,6 +60,24 @@ test('CORS bloquea orígenes no permitidos y acepta los permitidos', async () =>
   assert.equal(allowed.headers.get('access-control-allow-origin'), 'http://localhost:3000');
 });
 
+test('sirve imágenes de publicaciones almacenadas en media', async () => {
+  const restore = mockDb([
+    ['FROM media WHERE path', [[{
+      mime: 'image/png',
+      bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    }]]]
+  ]);
+  try {
+    const res = await request(server, 'GET', '/uploads/club-posts/5-abc.png');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'image/png');
+    assert.match(res.headers.get('cache-control'), /immutable/);
+    assert.ok(res.body.length > 0);
+  } finally {
+    restore();
+  }
+});
+
 test('responde 404 en rutas desconocidas y 400 con JSON inválido', async () => {
   const notFound = await request(server, 'GET', '/api/inexistente');
   assert.equal(notFound.status, 404);

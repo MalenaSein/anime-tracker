@@ -13,6 +13,8 @@ router.post('/invitations/:invitationId/respond', authMiddleware, socialControll
 
 router.get('/:id/posts', authMiddleware, socialController.getClubPosts);
 router.post('/:id/posts', authMiddleware, socialController.createClubPost);
+router.put('/:id/posts/:postId/reaction', authMiddleware, socialController.setClubPostReaction);
+router.delete('/:id/posts/:postId/reaction', authMiddleware, socialController.deleteClubPostReaction);
 router.delete('/:id/posts/:postId', authMiddleware, socialController.deleteClubPost);
 router.get('/:id/messages', authMiddleware, socialController.getClubMessages);
 router.post('/:id/messages', authMiddleware, socialController.createClubMessage);

@@ -26,6 +26,8 @@ jest.mock('../services/api', () => ({
     respondInvitation: jest.fn(),
     getPosts: jest.fn(),
     createPost: jest.fn(),
+    setPostReaction: jest.fn(),
+    removePostReaction: jest.fn(),
     getMessages: jest.fn(),
     createMessage: jest.fn()
   },
@@ -334,6 +336,123 @@ test('FriendsPage abre el perfil al tocar el nombre en la cabecera del chat priv
 
   expect(profileAPI.getPublic).toHaveBeenCalledWith('beto');
   expect(container.textContent).toContain('Perfil de @beto');
+});
+
+test('FriendsPage muestra la imagen y una sola barra de reacciones por post, y abre el visor', async () => {
+  const imageUrl = 'https://api.example.com/uploads/club-posts/5-abc.png';
+  clubAPI.getPosts.mockResolvedValue({
+    posts: [
+      {
+        id: 21, club_id: 10, user_id: 2, username: 'beto', content: 'Con imagen',
+        image_url: imageUrl, created_at: '2026-12-25T10:00:00.000Z',
+        reactions: { like: 2, love: 1 }, my_reaction: 'love'
+      },
+      {
+        id: 22, club_id: 10, user_id: 2, username: 'beto', content: 'Solo texto',
+        image_url: null, created_at: '2026-12-25T09:00:00.000Z',
+        reactions: {}, my_reaction: null
+      }
+    ]
+  });
+
+  mount(<FriendsPage user={{ id: 1, username: 'ana' }} onBack={jest.fn()} />);
+  await flush();
+  act(() => {
+    findButton('Clubes').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+  await act(async () => {
+    container.querySelector('.wa-club-item').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  const items = container.querySelectorAll('.wa-club-feed-item');
+  expect(items).toHaveLength(2);
+  expect(items[0].querySelectorAll('.wa-club-post-reactions')).toHaveLength(1);
+  expect(items[1].querySelectorAll('.wa-club-post-reactions')).toHaveLength(1);
+  expect(items[0].querySelector('.wa-club-feed-image').getAttribute('src')).toBe(imageUrl);
+  expect(items[1].querySelector('.wa-club-post-media')).toBeNull();
+
+  const openImage = items[0].querySelector('.wa-club-post-image-btn');
+  await act(async () => {
+    openImage.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  const viewer = container.querySelector('.wa-image-viewer');
+  expect(viewer).not.toBeNull();
+  expect(viewer.querySelector('img').getAttribute('src')).toBe(imageUrl);
+  expect(viewer.querySelectorAll('.wa-club-post-reactions')).toHaveLength(1);
+  expect(viewer.querySelectorAll('.wa-reaction-chip')).toHaveLength(2);
+
+  act(() => {
+    viewer.querySelector('.wa-image-viewer-close').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  expect(container.querySelector('.wa-image-viewer')).toBeNull();
+});
+
+test('FriendsPage agrega una reacción y permite quitarla sin recargar el feed', async () => {
+  clubAPI.getPosts.mockResolvedValue({
+    posts: [{
+      id: 21, club_id: 10, user_id: 2, username: 'beto', content: 'Reaccionable',
+      image_url: null, created_at: '2026-12-25T10:00:00.000Z',
+      reactions: { like: 2 }, my_reaction: null
+    }]
+  });
+  clubAPI.setPostReaction.mockResolvedValue({
+    post_id: 21,
+    reactions: { like: 2, love: 1 },
+    my_reaction: 'love'
+  });
+  clubAPI.removePostReaction.mockResolvedValue({
+    post_id: 21,
+    reactions: { love: 1 },
+    my_reaction: null
+  });
+
+  mount(<FriendsPage user={{ id: 1, username: 'ana' }} onBack={jest.fn()} />);
+  await flush();
+  act(() => {
+    findButton('Clubes').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+  await act(async () => {
+    container.querySelector('.wa-club-item').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(container.querySelectorAll('.wa-reaction-chip')).toHaveLength(1);
+
+  act(() => {
+    container.querySelector('.wa-reaction-picker-trigger').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  const loveOption = document.querySelector('button[aria-label="Reaccionar con Me encanta"]');
+  expect(loveOption).not.toBeNull();
+  await act(async () => {
+    loveOption.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(clubAPI.setPostReaction).toHaveBeenCalledWith(10, 21, 'love');
+  expect(container.querySelectorAll('.wa-reaction-chip')).toHaveLength(2);
+  const mine = container.querySelector('.wa-reaction-chip.is-mine');
+  expect(mine.textContent).toContain('❤️');
+  expect(mine.textContent).toContain('1');
+
+  await act(async () => {
+    mine.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(clubAPI.removePostReaction).toHaveBeenCalledWith(10, 21);
+  expect(container.querySelectorAll('.wa-reaction-chip')).toHaveLength(1);
+  expect(container.querySelector('.wa-reaction-chip.is-mine')).toBeNull();
+  expect(container.querySelector('.wa-reaction-chip').textContent).toContain('1');
 });
 
 test('FriendsPage permite escribir y enviar un post desde el composer del club', async () => {

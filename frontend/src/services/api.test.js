@@ -1,6 +1,6 @@
 jest.mock('../config/firebase', () => ({ auth: { currentUser: null } }));
 
-const { apiFetch } = require('./api');
+const { apiFetch, rewriteMediaUrls, API_ORIGIN } = require('./api');
 
 function okResponse() {
   return { status: 200, ok: true, json: async () => ({}) };
@@ -21,6 +21,25 @@ function abortableFetch(onSignal) {
     });
   });
 }
+
+describe('rewriteMediaUrls', () => {
+  test('resuelve image_url de publicaciones y conserva URLs absolutas', () => {
+    const result = rewriteMediaUrls({
+      posts: [
+        {
+          id: 1,
+          image_url: '/uploads/club-posts/5-abc.png',
+          avatar_url: 'https://cdn.example.com/avatar.png'
+        }
+      ],
+      image_url: ''
+    });
+
+    expect(result.posts[0].image_url).toBe(`${API_ORIGIN}/uploads/club-posts/5-abc.png`);
+    expect(result.posts[0].avatar_url).toBe('https://cdn.example.com/avatar.png');
+    expect(result.image_url).toBe('');
+  });
+});
 
 describe('apiFetch timeout y cancelación', () => {
   beforeEach(() => {

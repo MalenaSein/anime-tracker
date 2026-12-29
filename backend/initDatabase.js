@@ -48,7 +48,7 @@ async function initDatabase() {
           'user_profiles', 'user_stats', 'xp_events', 'achievements', 'user_achievements',
           'plans', 'subscriptions', 'billing_events',
           'friendships', 'clubs', 'club_members', 'notifications',
-          'club_posts', 'club_messages', 'club_invitations', 'notification_settings',
+          'club_posts', 'club_post_reactions', 'club_messages', 'club_invitations', 'notification_settings',
           'schedule_notifications', 'ad_campaigns', 'ad_impressions',
           'direct_messages', 'watch_parties', 'watch_party_messages',
           'anime_lists', 'anime_list_items', 'media'
@@ -69,6 +69,7 @@ async function initDatabase() {
     const notificationsExists = existingTables.includes('notifications');
     const notificationSettingsExists = existingTables.includes('notification_settings');
     const clubPostsExists = existingTables.includes('club_posts');
+    const clubPostReactionsExists = existingTables.includes('club_post_reactions');
     const clubMessagesExists = existingTables.includes('club_messages');
     const clubInvitationsExists = existingTables.includes('club_invitations');
     const scheduleNotificationsExists = existingTables.includes('schedule_notifications');
@@ -841,6 +842,26 @@ async function initDatabase() {
         logger.info('✅ Columna image_url agregada a club_posts');
       }
       logger.info('✅ Tabla "club_posts" verificada');
+    }
+
+    if (!clubPostReactionsExists) {
+      await db.query(`
+        CREATE TABLE club_post_reactions (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          post_id INT NOT NULL,
+          user_id INT NOT NULL,
+          reaction_type VARCHAR(20) NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          FOREIGN KEY (post_id) REFERENCES club_posts(id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+          UNIQUE KEY unique_club_post_user_reaction (post_id, user_id),
+          INDEX idx_club_post_reactions_post_type (post_id, reaction_type)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      logger.info('✅ Tabla "club_post_reactions" creada');
+    } else {
+      logger.info('✅ Tabla "club_post_reactions" verificada');
     }
 
     if (!clubMessagesExists) {

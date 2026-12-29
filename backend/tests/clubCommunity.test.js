@@ -26,6 +26,25 @@ function mockQuery(handler) {
   };
 }
 
+function mockConnection(handler) {
+  const original = db.getConnection;
+  const state = { committed: false, rolledBack: false, released: false };
+  const connection = {
+    beginTransaction: async () => {},
+    commit: async () => { state.committed = true; },
+    rollback: async () => { state.rolledBack = true; },
+    release: () => { state.released = true; },
+    query: handler
+  };
+  db.getConnection = async () => connection;
+  return {
+    state,
+    restore: () => {
+      db.getConnection = original;
+    }
+  };
+}
+
 function accessRow(overrides = {}) {
   return { id: 5, owner_id: 2, role: 'member', ...overrides };
 }
@@ -59,6 +78,13 @@ test('getClubPosts lista publicaciones y marca cuáles puede eliminar el usuario
         { id: 8, club_id: 5, user_id: 3, content: 'De otro', created_at: '2026-12-25T09:00:00.000Z', username: 'caro', avatar_url: null }
       ]];
     }
+    if (sql.includes('FROM club_post_reactions')) {
+      return [[
+        { post_id: 9, reaction_type: 'love', count: 2, reacted: 1 },
+        { post_id: 9, reaction_type: 'like', count: 3, reacted: 0 },
+        { post_id: 8, reaction_type: 'fire', count: 1, reacted: 0 }
+      ]];
+    }
     throw new Error(`Query no esperada: ${sql}`);
   });
 
@@ -69,6 +95,10 @@ test('getClubPosts lista publicaciones y marca cuáles puede eliminar el usuario
     assert.equal(res.body.posts.length, 2);
     assert.equal(res.body.posts[0].can_delete, true);
     assert.equal(res.body.posts[1].can_delete, false);
+    assert.deepEqual(res.body.posts[0].reactions, { love: 2, like: 3 });
+    assert.equal(res.body.posts[0].my_reaction, 'love');
+    assert.deepEqual(res.body.posts[1].reactions, { fire: 1 });
+    assert.equal(res.body.posts[1].my_reaction, null);
   } finally {
     restoreDb();
   }
@@ -101,10 +131,14 @@ test('createClubPost valida contenido vacío o demasiado largo antes de consulta
 
 test('createClubPost inserta la publicación de un miembro y la devuelve', async () => {
   let inserted;
-  const restoreDb = mockQuery(async (sql, params) => {
+  const restoreDb = mockQuery(async (sql) => {
     if (sql.includes('FROM clubs c') && sql.includes('LEFT JOIN club_members')) {
       return [[accessRow()]];
     }
+    if (sql.includes('FROM club_members WHERE club_id')) return [[]];
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+  const connection = mockConnection(async (sql, params) => {
     if (sql.startsWith('INSERT INTO club_posts')) {
       inserted = params;
       return [{ insertId: 9 }];
@@ -115,6 +149,7 @@ test('createClubPost inserta la publicación de un miembro y la devuelve', async
         created_at: '2026-12-25T10:00:00.000Z', username: 'ana', avatar_url: 'https://img/a.png'
       }]];
     }
+    if (sql.includes('FROM club_post_reactions')) return [[]];
     throw new Error(`Query no esperada: ${sql}`);
   });
 
@@ -129,7 +164,12 @@ test('createClubPost inserta la publicación de un miembro y la devuelve', async
     assert.equal(res.body.id, 9);
     assert.equal(res.body.content, 'Hola club');
     assert.equal(res.body.can_delete, true);
+    assert.deepEqual(res.body.reactions, {});
+    assert.equal(res.body.my_reaction, null);
+    assert.equal(connection.state.committed, true);
+    assert.equal(connection.state.released, true);
   } finally {
+    connection.restore();
     restoreDb();
   }
 });
@@ -140,10 +180,14 @@ test('createClubPost guarda una imagen y permite publicar solo con imagen', asyn
   const dataUrl = `data:image/png;base64,${pngBytes.toString('base64')}`;
   const mediaInserts = [];
 
-  const restoreDb = mockQuery(async (sql, params) => {
+  const restoreDb = mockQuery(async (sql) => {
     if (sql.includes('FROM clubs c') && sql.includes('LEFT JOIN club_members')) {
       return [[accessRow()]];
     }
+    if (sql.includes('FROM club_members WHERE club_id')) return [[]];
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+  const connection = mockConnection(async (sql, params) => {
     if (sql.startsWith('INSERT INTO media')) {
       mediaInserts.push(params);
       return [{ insertId: 1 }];
@@ -159,6 +203,7 @@ test('createClubPost guarda una imagen y permite publicar solo con imagen', asyn
         created_at: '2026-12-25T10:00:00.000Z', username: 'ana', avatar_url: null
       }]];
     }
+    if (sql.includes('FROM club_post_reactions')) return [[]];
     throw new Error(`Query no esperada: ${sql}`);
   });
 
@@ -173,7 +218,9 @@ test('createClubPost guarda una imagen y permite publicar solo con imagen', asyn
     assert.equal(mediaInserts.length, 1);
     assert.match(inserted[3], /^\/uploads\/club-posts\/5-[a-f0-9]+\.png$/);
     assert.equal(res.body.image_url, '/uploads/club-posts/5-abc.png');
+    assert.equal(connection.state.committed, true);
   } finally {
+    connection.restore();
     restoreDb();
   }
 });
@@ -194,6 +241,146 @@ test('createClubPost rechaza una imagen inválida', async () => {
     );
     assert.equal(res.statusCode, 400);
     assert.match(res.body.error, /Imagen inválida/);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('setClubPostReaction rechaza reacciones fuera de la lista permitida', async () => {
+  const restoreDb = mockQuery(async () => {
+    throw new Error('No debería consultar la DB');
+  });
+
+  try {
+    const res = createRes();
+    await socialController.setClubPostReaction(
+      { user: { id: 1 }, params: { id: '5', postId: '9' }, body: { reaction: 'angry' } },
+      res
+    );
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body.error, /Reacción inválida/);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('setClubPostReaction requiere membresía en el club', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM clubs c') && sql.includes('LEFT JOIN club_members')) {
+      return [[accessRow({ role: null })]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.setClubPostReaction(
+      { user: { id: 1 }, params: { id: '5', postId: '9' }, body: { reaction: 'love' } },
+      res
+    );
+    assert.equal(res.statusCode, 403);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('setClubPostReaction reemplaza la reacción del usuario y devuelve el resumen', async () => {
+  let reactionParams;
+  let upsertSql;
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('FROM clubs c') && sql.includes('LEFT JOIN club_members')) {
+      return [[accessRow()]];
+    }
+    if (sql.startsWith('SELECT id FROM club_posts')) {
+      return [[{ id: 9 }]];
+    }
+    if (sql.startsWith('INSERT INTO club_post_reactions')) {
+      upsertSql = sql;
+      reactionParams = params;
+      return [{}];
+    }
+    if (sql.includes('SELECT reaction_type, COUNT(DISTINCT user_id)')) {
+      return [[
+        { reaction_type: 'love', count: 3, reacted: 1 },
+        { reaction_type: 'like', count: 1, reacted: 0 }
+      ]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.setClubPostReaction(
+      { user: { id: 1 }, params: { id: '5', postId: '9' }, body: { reaction: 'love' } },
+      res
+    );
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(reactionParams, [9, 1, 'love']);
+    assert.match(upsertSql, /ON DUPLICATE KEY UPDATE/);
+    assert.deepEqual(res.body, {
+      post_id: 9,
+      reactions: { love: 3, like: 1 },
+      my_reaction: 'love'
+    });
+  } finally {
+    restoreDb();
+  }
+});
+
+test('deleteClubPostReaction elimina solo la reacción del usuario', async () => {
+  let deleteParams;
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('FROM clubs c') && sql.includes('LEFT JOIN club_members')) {
+      return [[accessRow()]];
+    }
+    if (sql.startsWith('SELECT id FROM club_posts')) {
+      return [[{ id: 9 }]];
+    }
+    if (sql.startsWith('DELETE FROM club_post_reactions')) {
+      deleteParams = params;
+      return [{}];
+    }
+    if (sql.includes('SELECT reaction_type, COUNT(DISTINCT user_id)')) {
+      return [[{ reaction_type: 'love', count: 2, reacted: 0 }]];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.deleteClubPostReaction(
+      { user: { id: 1 }, params: { id: '5', postId: '9' } },
+      res
+    );
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(deleteParams, [9, 1]);
+    assert.deepEqual(res.body, {
+      post_id: 9,
+      reactions: { love: 2 },
+      my_reaction: null
+    });
+  } finally {
+    restoreDb();
+  }
+});
+
+test('setClubPostReaction devuelve 404 si la publicación no es del club', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM clubs c') && sql.includes('LEFT JOIN club_members')) {
+      return [[accessRow()]];
+    }
+    if (sql.startsWith('SELECT id FROM club_posts')) return [[]];
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await socialController.setClubPostReaction(
+      { user: { id: 1 }, params: { id: '5', postId: '99' }, body: { reaction: 'wow' } },
+      res
+    );
+    assert.equal(res.statusCode, 404);
+    assert.match(res.body.error, /Publicación no encontrada/);
   } finally {
     restoreDb();
   }

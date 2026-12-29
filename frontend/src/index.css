@@ -5216,6 +5216,7 @@ button, a {
   background: var(--surface-2);
   border-radius: 10px;
   padding: 0.85rem;
+  min-width: 0;
 }
 
 .wa-club-feed-user {
@@ -5249,16 +5250,271 @@ button, a {
   color: var(--text);
   line-height: 1.4;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wa-club-post-media {
+  margin-top: 0.6rem;
+  max-width: 100%;
+}
+
+.wa-club-post-image-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--sunken);
+  cursor: zoom-in;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.wa-club-post-image-btn:hover {
+  border-color: var(--primary);
+}
+
+.wa-club-post-image-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .wa-club-feed-image {
   display: block;
   width: 100%;
-  margin-top: 0.6rem;
-  border-radius: 8px;
+  height: auto;
+  max-height: min(70vh, 32rem);
+  background: var(--sunken);
+  object-fit: contain;
+}
+
+.wa-club-post-image-error {
+  padding: 0.85rem;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.wa-club-post-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+  min-width: 0;
+}
+
+.wa-reaction-chip,
+.wa-reaction-picker-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 36px;
+  padding: 0.3rem 0.6rem;
   border: 1px solid var(--border);
-  object-fit: cover;
-  max-height: 20rem;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.wa-reaction-chip:hover:not(:disabled),
+.wa-reaction-picker-trigger:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+}
+
+.wa-reaction-chip:focus-visible,
+.wa-reaction-picker-trigger:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.wa-reaction-chip:disabled,
+.wa-reaction-picker-trigger:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.wa-reaction-chip.is-mine {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+}
+
+.wa-reaction-emoji {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.wa-reaction-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.wa-reaction-picker {
+  position: fixed;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.wa-reaction-picker-option {
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.wa-reaction-picker-option:hover,
+.wa-reaction-picker-option:focus-visible {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  outline: none;
+}
+
+.wa-reaction-picker-option.is-mine {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.wa-image-viewer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.88);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.wa-image-viewer {
+  width: 100%;
+  max-width: 80rem;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+}
+
+.wa-image-viewer-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+.wa-image-viewer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.wa-image-viewer-user {
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-image-viewer-time {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.wa-image-viewer-close {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  cursor: pointer;
+}
+
+.wa-image-viewer-close:hover,
+.wa-image-viewer-close:focus-visible {
+  background: rgba(255, 255, 255, 0.2);
+  outline: 2px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 2px;
+}
+
+.wa-image-viewer-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 1rem;
+  overflow: hidden;
+}
+
+.wa-image-viewer-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.wa-image-viewer-footer {
+  flex-shrink: 0;
+  padding: 0.65rem 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.wa-image-viewer-footer .wa-club-post-reactions {
+  margin-top: 0;
+}
+
+.wa-image-viewer .wa-reaction-chip,
+.wa-image-viewer .wa-reaction-picker-trigger {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.wa-image-viewer .wa-reaction-chip:hover:not(:disabled),
+.wa-image-viewer .wa-reaction-picker-trigger:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: rgba(197, 106, 122, 0.35);
+  color: #fff;
+}
+
+.wa-image-viewer .wa-reaction-chip.is-mine {
+  border-color: var(--primary);
+  background: rgba(197, 106, 122, 0.4);
+  color: #fff;
 }
 
 /* Composer de publicación de club */
@@ -5363,6 +5619,53 @@ button, a {
 .wa-club-post-send:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .wa-club-feed-image {
+    max-height: 60vh;
+  }
+
+  .wa-club-feed-item {
+    padding: 0.75rem;
+  }
+
+  .wa-reaction-chip,
+  .wa-reaction-picker-trigger {
+    min-height: 40px;
+    padding: 0.4rem 0.65rem;
+  }
+
+  .wa-reaction-picker {
+    left: 0.75rem !important;
+    right: 0.75rem !important;
+    top: auto !important;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom)) !important;
+    justify-content: space-between;
+    padding: 0.55rem;
+  }
+
+  .wa-reaction-picker-option {
+    width: 44px;
+    height: 44px;
+    font-size: 1.4rem;
+  }
+
+  .wa-image-viewer {
+    max-width: none;
+  }
+
+  .wa-image-viewer-header {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .wa-image-viewer-stage {
+    padding: 0.25rem 0.5rem;
+  }
+
+  .wa-image-viewer-footer {
+    padding: 0.6rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* Cabecera clickeable del chat privado */

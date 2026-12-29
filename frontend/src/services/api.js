@@ -37,7 +37,8 @@ const MEDIA_URL_KEYS = new Set([
   'guest_avatar',
   'actor_avatar',
   'club_avatar',
-  'club_cover'
+  'club_cover',
+  'image_url'
 ]);
 
 export const resolveMediaUrl = (value) => {
@@ -501,6 +502,16 @@ export const clubAPI = {
   }),
 
   deletePost: (id, postId) => jsonRequest(`/clubs/${id}/posts/${postId}`, { method: 'DELETE' }),
+
+  setPostReaction: (id, postId, reaction) => jsonRequest(`/clubs/${id}/posts/${postId}/reaction`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ reaction })
+  }),
+
+  removePostReaction: (id, postId) => jsonRequest(`/clubs/${id}/posts/${postId}/reaction`, {
+    method: 'DELETE'
+  }),
 
   getMessages: (id, { limit, before } = {}) => {
     const params = new URLSearchParams();

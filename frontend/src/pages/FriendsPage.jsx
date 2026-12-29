@@ -11,6 +11,8 @@ import WatchPartyModal from '../components/WatchPartyModal';
 import ClubDetailModal from '../components/ClubDetailModal';
 import ClubEditModal from '../components/ClubEditModal';
 import ClubInviteModal from '../components/ClubInviteModal';
+import ClubPostCard from '../components/ClubPostCard';
+import ImageViewer from '../components/ImageViewer';
 import { useI18n } from '../i18n';
 import { isDesktop } from '../hooks/useAutoFocusDesktop';
 
@@ -89,6 +91,9 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
   const [postContent, setPostContent] = useState('');
   const [postImage, setPostImage] = useState('');
   const [posting, setPosting] = useState(false);
+  const [imagePostId, setImagePostId] = useState(null);
+  const [pendingReactionIds, setPendingReactionIds] = useState({});
+  const pendingReactionIdsRef = useRef(new Set());
   const [clubForChat, setClubForChat] = useState(null);
   const [menuOpenFriendId, setMenuOpenFriendId] = useState(null);
   const [menuStyle, setMenuStyle] = useState(null);
@@ -223,6 +228,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
   const openClubPosts = async (club) => {
     setClubForPosts(club);
     setClubPosts([]);
+    setImagePostId(null);
     setClubPostsLoading(true);
     try {
       const data = await clubAPI.getPosts(club.id);
@@ -272,6 +278,32 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       setError(err.message || t('friends.createPostError'));
     } finally {
       setPosting(false);
+    }
+  };
+
+  const reactToPost = async (post, reaction) => {
+    if (!post || pendingReactionIdsRef.current.has(post.id)) return;
+    pendingReactionIdsRef.current.add(post.id);
+    setPendingReactionIds((current) => ({ ...current, [post.id]: true }));
+    setError('');
+    try {
+      const data = reaction
+        ? await clubAPI.setPostReaction(post.club_id, post.id, reaction)
+        : await clubAPI.removePostReaction(post.club_id, post.id);
+      setClubPosts((current) => current.map((item) => (
+        item.id === post.id
+          ? { ...item, reactions: data.reactions || {}, my_reaction: data.my_reaction || null }
+          : item
+      )));
+    } catch (err) {
+      setError(err.message || t('friends.reactionError'));
+    } finally {
+      pendingReactionIdsRef.current.delete(post.id);
+      setPendingReactionIds((current) => {
+        const next = { ...current };
+        delete next[post.id];
+        return next;
+      });
     }
   };
 
@@ -683,6 +715,10 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       </div>
     </li>
   );
+
+  const imagePost = imagePostId === null
+    ? null
+    : clubPosts.find((post) => post.id === imagePostId) || null;
 
   return (
     <div className="friends-page">
@@ -1096,24 +1132,14 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
             ) : (
               <ul className="wa-club-feed-list">
                 {clubPosts.map((post) => (
-                  <li key={post.id} className="wa-club-feed-item">
-                    <div className="wa-club-feed-user">
-                      <Avatar url={post.avatar_url} alt={post.username || t('friends.user')} size={32} />
-                      <div className="wa-club-feed-user-info">
-                        <div className="wa-club-feed-user-name">{post.username || t('friends.user')}</div>
-                        <div className="wa-club-feed-time">{formatClubTime(post.created_at)}</div>
-                      </div>
-                    </div>
-                    {post.content && <div className="wa-club-feed-content">{post.content}</div>}
-                    {post.image_url && (
-                      <img
-                        className="wa-club-feed-image"
-                        src={post.image_url}
-                        alt={t('friends.postImageAlt')}
-                        onError={(event) => { event.currentTarget.style.display = 'none'; }}
-                      />
-                    )}
-                  </li>
+                  <ClubPostCard
+                    key={post.id}
+                    post={post}
+                    timeLabel={formatClubTime(post.created_at)}
+                    reacting={Boolean(pendingReactionIds[post.id])}
+                    onReact={(reaction) => reactToPost(post, reaction)}
+                    onOpenImage={setImagePostId}
+                  />
                 ))}
               </ul>
             )}
@@ -1162,6 +1188,15 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
             </div>
           </form>
         </div>
+      )}
+
+      {imagePost && (
+        <ImageViewer
+          post={imagePost}
+          onClose={() => setImagePostId(null)}
+          reacting={Boolean(pendingReactionIds[imagePost.id])}
+          onReact={(reaction) => reactToPost(imagePost, reaction)}
+        />
       )}
 
       {clubForChat && (

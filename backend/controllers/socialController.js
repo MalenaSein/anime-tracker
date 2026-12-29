@@ -12,6 +12,7 @@ const {
   MAX_AVATAR_BYTES,
   MAX_BANNER_BYTES
 } = require('../utils/avatarStorage');
+const { normalizeReaction } = require('../utils/reactions');
 const notificationService = require('../services/notificationService');
 const logger = require('../utils/logger');
 
@@ -169,8 +170,88 @@ function mapClubContent(row, userId, access) {
   };
 }
 
-async function fetchClubPostRow(postId, clubId) {
+function summarizeReactionRows(rows) {
+  const reactions = {};
+  let myReaction = null;
+  for (const row of rows) {
+    const count = Number(row.count) || 0;
+    if (count > 0) reactions[row.reaction_type] = count;
+    if (Number(row.reacted)) myReaction = row.reaction_type;
+  }
+  return { reactions, my_reaction: myReaction };
+}
+
+async function attachPostReactions(posts, userId, executor = db) {
+  if (posts.length === 0) return posts;
+  const ids = [...new Set(posts.map((post) => Number(post.id)).filter(Number.isFinite))];
+  if (ids.length === 0) {
+    return posts.map((post) => ({ ...post, reactions: {}, my_reaction: null }));
+  }
+  const placeholders = ids.map(() => '?').join(', ');
+  const [rows] = await executor.query(
+    `SELECT post_id, reaction_type, COUNT(DISTINCT user_id) AS count,
+            MAX(user_id = ?) AS reacted
+     FROM club_post_reactions
+     WHERE post_id IN (${placeholders})
+     GROUP BY post_id, reaction_type`,
+    [userId, ...ids]
+  );
+  const byPost = new Map();
+  for (const row of rows) {
+    const postId = Number(row.post_id);
+    if (!byPost.has(postId)) byPost.set(postId, []);
+    byPost.get(postId).push(row);
+  }
+  return posts.map((post) => {
+    const summary = summarizeReactionRows(byPost.get(Number(post.id)) || []);
+    return { ...post, reactions: summary.reactions, my_reaction: summary.my_reaction };
+  });
+}
+
+async function fetchPostReactions(postId, userId, executor = db) {
+  const [rows] = await executor.query(
+    `SELECT reaction_type, COUNT(DISTINCT user_id) AS count,
+            MAX(user_id = ?) AS reacted
+     FROM club_post_reactions
+     WHERE post_id = ?
+     GROUP BY reaction_type`,
+    [userId, postId]
+  );
+  return summarizeReactionRows(rows);
+}
+
+async function resolveClubPostForReaction(req, res) {
+  const clubId = parseId(req.params.id);
+  const postId = parseId(req.params.postId);
+  if (clubId === null || postId === null) {
+    res.status(400).json({ error: 'Publicación inválida' });
+    return null;
+  }
+
+  const access = await fetchClubAccess(clubId, req.user.id);
+  if (!access) {
+    res.status(404).json({ error: 'Club no encontrado' });
+    return null;
+  }
+  if (!access.isMember) {
+    res.status(403).json({ error: 'Tenés que ser miembro del club para reaccionar' });
+    return null;
+  }
+
   const [rows] = await db.query(
+    'SELECT id FROM club_posts WHERE id = ? AND club_id = ? LIMIT 1',
+    [postId, clubId]
+  );
+  if (rows.length === 0) {
+    res.status(404).json({ error: 'Publicación no encontrada' });
+    return null;
+  }
+
+  return { clubId, postId };
+}
+
+async function fetchClubPostRow(postId, clubId, executor = db) {
+  const [rows] = await executor.query(
     `SELECT p.id, p.club_id, p.user_id, p.content, p.image_url, p.created_at,
             u.username, pr.avatar_url
      FROM club_posts p
@@ -1010,9 +1091,11 @@ exports.getClubPosts = async (req, res) => {
 
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
+    const mappedPosts = page.map((row) => mapClubContent(row, req.user.id, access));
+    const posts = await attachPostReactions(mappedPosts, req.user.id);
 
     res.json({
-      posts: page.map((row) => mapClubContent(row, req.user.id, access)),
+      posts,
       hasMore,
       nextCursor: hasMore ? page[page.length - 1].id : null
     });
@@ -1023,6 +1106,7 @@ exports.getClubPosts = async (req, res) => {
 };
 
 exports.createClubPost = async (req, res) => {
+  let connection;
   try {
     const clubId = parseId(req.params.id);
     if (clubId === null) {
@@ -1046,36 +1130,46 @@ exports.createClubPost = async (req, res) => {
       return res.status(403).json({ error: 'Tenés que unirte al club para publicar' });
     }
 
-    let imageUrl = null;
+    let imagePayload = null;
+    let externalImageUrl = null;
     if (hasImage) {
       if (rawImage.startsWith('data:')) {
         const parsed = parseImageDataUrl(rawImage, MAX_BANNER_BYTES);
         if (!parsed) {
           return res.status(400).json({ error: 'Imagen inválida. Usá PNG, JPG o WebP de hasta 2 MB' });
         }
-        imageUrl = await saveClubPost(clubId, parsed.buffer, parsed.ext);
+        imagePayload = parsed;
       } else if (isValidHttpsUrl(rawImage)) {
-        imageUrl = rawImage.trim();
+        externalImageUrl = rawImage.trim();
       } else {
         return res.status(400).json({ error: 'La imagen debe ser un archivo válido o una URL https' });
       }
     }
 
-    let result;
-    try {
-      [result] = await db.query(
-        'INSERT INTO club_posts (club_id, user_id, content, image_url) VALUES (?, ?, ?, ?)',
-        [clubId, req.user.id, rawContent, imageUrl]
-      );
-    } catch (insertError) {
-      if (imageUrl) deleteLocalClubPostImageUrl(imageUrl);
-      throw insertError;
-    }
+    connection = await db.getConnection();
+    await connection.beginTransaction();
 
-    const created = await fetchClubPostRow(result.insertId, clubId);
+    const imageUrl = imagePayload
+      ? await saveClubPost(clubId, imagePayload.buffer, imagePayload.ext, connection)
+      : externalImageUrl;
+
+    const [result] = await connection.query(
+      'INSERT INTO club_posts (club_id, user_id, content, image_url) VALUES (?, ?, ?, ?)',
+      [clubId, req.user.id, rawContent, imageUrl]
+    );
+
+    const created = await fetchClubPostRow(result.insertId, clubId, connection);
     if (!created) {
+      await connection.rollback();
       return res.status(500).json({ error: 'No se pudo obtener la publicación creada' });
     }
+    const [postWithReactions] = await attachPostReactions(
+      [mapClubContent(created, req.user.id, access)],
+      req.user.id,
+      connection
+    );
+    await connection.commit();
+
     const clubName = access.club_name || 'tu club';
     await notifyClubMembers({
       clubId,
@@ -1087,10 +1181,13 @@ exports.createClubPost = async (req, res) => {
       params: { actor: actorUsername(req), club: clubName, preview: (rawContent || 'Imagen').slice(0, 180) },
       link: `?view=clubs&club=${clubId}`
     });
-    res.status(201).json(mapClubContent(created, req.user.id, access));
+    res.status(201).json(postWithReactions);
   } catch (error) {
+    if (connection) await connection.rollback().catch(() => {});
     logger.error('❌ Error creando publicación del club:', error);
     return sendDbErrorOr500(res, error);
+  } finally {
+    if (connection) connection.release();
   }
 };
 
@@ -1124,6 +1221,49 @@ exports.deleteClubPost = async (req, res) => {
     res.json({ message: 'Publicación eliminada' });
   } catch (error) {
     logger.error('❌ Error eliminando publicación del club:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.setClubPostReaction = async (req, res) => {
+  try {
+    const reaction = normalizeReaction(req.body?.reaction);
+    if (!reaction) {
+      return res.status(400).json({ error: 'Reacción inválida' });
+    }
+
+    const target = await resolveClubPostForReaction(req, res);
+    if (!target) return;
+
+    await db.query(
+      `INSERT INTO club_post_reactions (post_id, user_id, reaction_type)
+       VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         reaction_type = VALUES(reaction_type),
+         updated_at = CURRENT_TIMESTAMP`,
+      [target.postId, req.user.id, reaction]
+    );
+    const summary = await fetchPostReactions(target.postId, req.user.id);
+    res.json({ post_id: target.postId, ...summary });
+  } catch (error) {
+    logger.error('❌ Error guardando reacción de publicación:', error);
+    return sendDbErrorOr500(res, error);
+  }
+};
+
+exports.deleteClubPostReaction = async (req, res) => {
+  try {
+    const target = await resolveClubPostForReaction(req, res);
+    if (!target) return;
+
+    await db.query(
+      'DELETE FROM club_post_reactions WHERE post_id = ? AND user_id = ?',
+      [target.postId, req.user.id]
+    );
+    const summary = await fetchPostReactions(target.postId, req.user.id);
+    res.json({ post_id: target.postId, ...summary });
+  } catch (error) {
+    logger.error('❌ Error eliminando reacción de publicación:', error);
     return sendDbErrorOr500(res, error);
   }
 };
