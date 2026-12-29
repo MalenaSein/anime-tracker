@@ -9,7 +9,7 @@ const {
 } = require('../services/animeMetadataService');
 const { normalizeAnimeImport } = require('../utils/animeImport');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
-const { awardXp, refreshDerivedStats, evaluateStatAchievements } = require('../services/xpService');
+const { awardXp, refreshDerivedStats, evaluateStatAchievements, recordActivity } = require('../services/xpService');
 const logger = require('../utils/logger');
 const {
   ESTADOS_ANIME,
@@ -154,6 +154,7 @@ exports.createAnime = async (req, res) => {
     );
 
     await syncUserStats(userId);
+    await recordActivity(userId);
     logger.info('✅ Anime creado con ID:', result.insertId);
     res.status(201).json(newAnime[0]);
   } catch (error) {
@@ -287,6 +288,12 @@ exports.updateAnime = async (req, res) => {
       && Number(normalizedCalificacion) !== Number(current.calificacion);
     if (ratingChanged) {
       await awardXp(userId, 'anime_rated', animeId);
+    }
+    const capsChanged = Number(updatedCaps) !== Number(current.capitulos_vistos ?? 0);
+    const estadoChanged = updatedEstado !== current.estado;
+    const calificacionChanged = Number(updatedCalificacion ?? 0) !== Number(current.calificacion ?? 0);
+    if (capsChanged || estadoChanged || calificacionChanged) {
+      await recordActivity(userId);
     }
     await syncUserStats(userId);
 
@@ -439,6 +446,9 @@ exports.importAnimes = async (req, res) => {
 
     await connection.commit();
     await syncUserStats(userId);
+    if (imported.length > 0) {
+      await recordActivity(userId);
+    }
 
     res.json({
       imported: imported.length,

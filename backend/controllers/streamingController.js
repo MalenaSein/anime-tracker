@@ -1,7 +1,7 @@
 const db = require('../config/database');
 const { toInteger, isValidHttpsUrl } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
-const { awardXp } = require('../services/xpService');
+const { awardXp, recordActivity } = require('../services/xpService');
 const logger = require('../utils/logger');
 
 async function animeBelongsToUser(animeId, userId) {
@@ -90,6 +90,7 @@ exports.setStreaming = async (req, res) => {
       [animeId, serviceId, rawUrl]
     );
     await awardXp(req.user.id, 'streaming_set', animeId);
+    await recordActivity(req.user.id);
 
     res.json(await fetchStreaming(animeId));
   } catch (error) {

@@ -166,7 +166,7 @@ const PublicProfileModal = ({ username, onClose }) => {
                 }}>
                   <span>{t('profile.episodes')} <strong style={{ color: 'var(--text-strong)' }}>{progress?.episodesWatched || 0}</strong></span>
                   <span>{t('profile.completed')} <strong style={{ color: 'var(--text-strong)' }}>{progress?.animesCompleted || 0}</strong></span>
-                  <span>{t('profile.currentStreak')} <strong style={{ color: 'var(--text-strong)' }}>{progress?.currentStreak || 0}</strong></span>
+                  <span>{t('profile.topGenre')} <strong style={{ color: 'var(--text-strong)' }}>{progress?.topGenre || t('profile.noGenre')}</strong></span>
                   <span>{t('profile.longestStreak')} <strong style={{ color: 'var(--text-strong)' }}>{progress?.longestStreak || 0}</strong></span>
                 </div>
               </section>

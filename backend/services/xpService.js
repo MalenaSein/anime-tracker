@@ -5,6 +5,68 @@ const XP_PER_LEVEL = 100;
 
 const SEASONS = ['WINTER', 'SPRING', 'SUMMER', 'FALL'];
 
+const APP_TIMEZONE = process.env.SCHEDULER_TIMEZONE || 'America/Argentina/Buenos_Aires';
+
+function getLocalDateKey(date = new Date(), timeZone = APP_TIMEZONE) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(date);
+  const value = (type) => parts.find((part) => part.type === type)?.value;
+  return `${value('year')}-${value('month')}-${value('day')}`;
+}
+
+function shiftDateKey(dateKey, days) {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
+}
+
+function normalizeDateKey(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    return value.toISOString().slice(0, 10);
+  }
+  if (typeof value === 'string') {
+    const match = value.match(/^(\d{4}-\d{2}-\d{2})/);
+    return match ? match[1] : null;
+  }
+  return null;
+}
+
+function calculateStreakUpdate(row, todayKey) {
+  const last = normalizeDateKey(row?.last_activity_date);
+  const current = Math.max(0, Number(row?.current_streak) || 0);
+  const longest = Math.max(0, Number(row?.longest_streak) || 0);
+  const yesterday = shiftDateKey(todayKey, -1);
+
+  let nextCurrent;
+  if (last === todayKey) {
+    nextCurrent = Math.max(1, current);
+  } else if (last === yesterday) {
+    nextCurrent = current + 1;
+  } else {
+    nextCurrent = 1;
+  }
+
+  return {
+    currentStreak: nextCurrent,
+    longestStreak: Math.max(longest, nextCurrent),
+    lastActivityDate: todayKey
+  };
+}
+
+function calculateEffectiveStreak(row, todayKey) {
+  const last = normalizeDateKey(row?.last_activity_date);
+  const yesterday = shiftDateKey(todayKey, -1);
+  if (last !== todayKey && last !== yesterday) return 0;
+  return Math.max(0, Number(row?.current_streak) || 0);
+}
+
 // Temporada de anime actual (trimestre) y su año. AniList usa WINTER/SPRING/
 // SUMMER/FALL; el trimestre se calcula por mes en UTC para no depender del TZ.
 function currentSeason(date = new Date()) {
@@ -137,24 +199,31 @@ async function evaluateAchievements(userId, type) {
   return unlocked;
 }
 
-async function touchStreak(userId) {
-  await db.query(
-    `UPDATE user_stats
-     SET current_streak = CASE
-           WHEN last_activity_date = CURDATE() THEN current_streak
-           WHEN last_activity_date = CURDATE() - INTERVAL 1 DAY THEN current_streak + 1
-           ELSE 1
-         END,
-         longest_streak = GREATEST(longest_streak, CASE
-           WHEN last_activity_date = CURDATE() THEN current_streak
-           WHEN last_activity_date = CURDATE() - INTERVAL 1 DAY THEN current_streak + 1
-           ELSE 1
-         END),
-         last_activity_date = CURDATE(),
-         updated_at = CURRENT_TIMESTAMP
-     WHERE user_id = ?`,
+async function touchStreak(userId, now = new Date()) {
+  await ensureUserStats(userId);
+  const todayKey = getLocalDateKey(now);
+  const [rows] = await db.query(
+    `SELECT current_streak, longest_streak, last_activity_date
+     FROM user_stats WHERE user_id = ?`,
     [userId]
   );
+  const next = calculateStreakUpdate(rows[0], todayKey);
+  await db.query(
+    `UPDATE user_stats
+     SET current_streak = ?, longest_streak = ?, last_activity_date = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE user_id = ?`,
+    [next.currentStreak, next.longestStreak, next.lastActivityDate, userId]
+  );
+  return next;
+}
+
+async function recordActivity(userId, now = new Date()) {
+  try {
+    return await touchStreak(userId, now);
+  } catch (error) {
+    logger.warn('⚠️ Error registrando actividad diaria:', error.message);
+    return null;
+  }
 }
 
 // Recalcula los contadores derivados de la lista de animes del usuario.
@@ -255,11 +324,6 @@ async function awardXp(userId, type, refId) {
     }
     if (result.awarded > 0) {
       try {
-        await touchStreak(userId);
-      } catch (error) {
-        logger.warn('⚠️ Error actualizando la racha:', error.message);
-      }
-      try {
         await refreshDerivedStats(userId);
       } catch (error) {
         logger.warn('⚠️ Error recalculando estadísticas:', error.message);
@@ -277,18 +341,20 @@ async function awardXp(userId, type, refId) {
   }
 }
 
-async function getProgress(userId) {
+async function getProgress(userId, now = new Date()) {
   const [rows] = await db.query(
-    `SELECT total_xp, episodes_watched, animes_completed, current_streak, longest_streak
+    `SELECT total_xp, episodes_watched, animes_completed, current_streak,
+            longest_streak, last_activity_date
      FROM user_stats WHERE user_id = ?`,
     [userId]
   );
   const row = rows[0] || {};
+  const todayKey = getLocalDateKey(now);
   return {
     ...calculateProgress(row.total_xp || 0),
     episodesWatched: Number(row.episodes_watched || 0),
     animesCompleted: Number(row.animes_completed || 0),
-    currentStreak: Number(row.current_streak || 0),
+    currentStreak: calculateEffectiveStreak(row, todayKey),
     longestStreak: Number(row.longest_streak || 0)
   };
 }
@@ -301,8 +367,12 @@ module.exports = {
   ensureUserStats,
   getProgress,
   touchStreak,
+  recordActivity,
   refreshDerivedStats,
   currentSeason,
   evaluateStatAchievements,
-  evaluateSeasonAchievements
+  evaluateSeasonAchievements,
+  getLocalDateKey,
+  calculateStreakUpdate,
+  calculateEffectiveStreak
 };

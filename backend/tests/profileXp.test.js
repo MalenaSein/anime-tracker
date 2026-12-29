@@ -64,6 +64,7 @@ function mockProfileQueries(state) {
     if (sql.includes('FROM user_stats')) {
       return [[{ total_xp: 0, episodes_watched: 0, animes_completed: 0, current_streak: 0, longest_streak: 0 }]];
     }
+    if (sql.includes('SELECT generos FROM animes')) return [[{ generos: 'Shonen, Acción' }, { generos: 'Shonen' }]];
     if (sql.includes('FROM achievements ac')) return [[]];
     if (sql.includes('SELECT id, xp_reward FROM achievements')) return [[]];
     if (sql.startsWith('INSERT INTO media')) return [{ insertId: 1 }];
@@ -189,6 +190,9 @@ test('getMyProfile devuelve perfil, nivel y logros', async () => {
         longest_streak: 5
       }]];
     }
+    if (sql.includes('SELECT generos FROM animes')) {
+      return [[{ generos: 'Shonen, Acción' }, { generos: 'Shonen' }]];
+    }
     if (sql.includes('FROM achievements ac')) {
       return [[{
         code: 'first_completed',
@@ -208,7 +212,40 @@ test('getMyProfile devuelve perfil, nivel y logros', async () => {
     assert.equal(res.body.profile.favorite_anime_nombre, 'Naruto');
     assert.equal(res.body.profile.is_public, true);
     assert.equal(res.body.progress.level, 2);
+    assert.equal(res.body.progress.topGenre, 'Shonen');
     assert.equal(res.body.achievements[0].unlocked, true);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('getMyProfile calcula el género más visto sin duplicar géneros del mismo anime', async () => {
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.startsWith('INSERT IGNORE INTO user_profiles')) return [{}];
+    if (sql.startsWith('INSERT IGNORE INTO user_stats')) return [{}];
+    if (sql.includes('FROM user_profiles p')) {
+      return [[{ user_id: 1, is_public: 1, favorite_anime_nombre: null }]];
+    }
+    if (sql.includes('FROM user_stats')) {
+      return [[{ total_xp: 0, episodes_watched: 0, animes_completed: 0, current_streak: 0, longest_streak: 0 }]];
+    }
+    if (sql.includes('SELECT generos FROM animes')) {
+      return [[
+        { generos: 'Shonen, Acción' },
+        { generos: 'shonen, Acción, Shonen' },
+        { generos: 'Shonen' },
+        { generos: null }
+      ]];
+    }
+    if (sql.includes('FROM achievements ac')) return [[]];
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await profileController.getMyProfile({ user: { id: 1 } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.progress.topGenre, 'Shonen');
   } finally {
     restoreDb();
   }
@@ -323,6 +360,83 @@ test('evaluateStatAchievements desbloquea logros por estadísticas y perfil', as
   try {
     const unlocked = await xpService.evaluateStatAchievements(7);
     assert.deepEqual(unlocked.sort(), ['episodes_100', 'profile_complete', 'streak_30']);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('calculateStreakUpdate avanza por día consecutivo, no duplica el mismo día y reinicia tras un hueco', () => {
+  const today = '2026-12-29';
+  assert.deepEqual(
+    xpService.calculateStreakUpdate({ current_streak: 0, longest_streak: 0, last_activity_date: null }, today),
+    { currentStreak: 1, longestStreak: 1, lastActivityDate: today }
+  );
+  assert.deepEqual(
+    xpService.calculateStreakUpdate({ current_streak: 3, longest_streak: 3, last_activity_date: today }, today),
+    { currentStreak: 3, longestStreak: 3, lastActivityDate: today }
+  );
+  assert.deepEqual(
+    xpService.calculateStreakUpdate({ current_streak: 3, longest_streak: 3, last_activity_date: '2026-12-28' }, today),
+    { currentStreak: 4, longestStreak: 4, lastActivityDate: today }
+  );
+  assert.deepEqual(
+    xpService.calculateStreakUpdate({ current_streak: 3, longest_streak: 7, last_activity_date: '2026-12-20' }, today),
+    { currentStreak: 1, longestStreak: 7, lastActivityDate: today }
+  );
+});
+
+test('getLocalDateKey usa la zona horaria configurada y no UTC', () => {
+  assert.equal(
+    xpService.getLocalDateKey(new Date('2026-01-02T01:00:00Z'), 'America/Argentina/Buenos_Aires'),
+    '2026-01-01'
+  );
+});
+
+test('touchStreak actualiza la racha según la fecha local', async () => {
+  let updateParams;
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.startsWith('INSERT IGNORE INTO user_stats')) return [{}];
+    if (sql.includes('SELECT current_streak, longest_streak, last_activity_date')) {
+      return [[{ current_streak: 2, longest_streak: 4, last_activity_date: '2026-12-28' }]];
+    }
+    if (sql.includes('SET current_streak = ?')) {
+      updateParams = params;
+      return [{}];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const result = await xpService.touchStreak(7, new Date('2026-12-29T15:00:00Z'));
+    assert.deepEqual(updateParams, [3, 4, '2026-12-29', 7]);
+    assert.equal(result.currentStreak, 3);
+  } finally {
+    restoreDb();
+  }
+});
+
+test('getProgress muestra racha 0 si la última actividad fue anterior a ayer', async () => {
+  const row = {
+    total_xp: 120,
+    episodes_watched: 42,
+    animes_completed: 3,
+    current_streak: 5,
+    longest_streak: 9,
+    last_activity_date: '2026-12-26'
+  };
+  const restoreDb = mockQuery(async (sql) => {
+    if (sql.includes('FROM user_stats WHERE user_id = ?')) return [[row]];
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const stale = await xpService.getProgress(1, new Date('2026-12-29T15:00:00Z'));
+    assert.equal(stale.currentStreak, 0);
+    assert.equal(stale.longestStreak, 9);
+
+    row.last_activity_date = '2026-12-28';
+    const active = await xpService.getProgress(1, new Date('2026-12-29T15:00:00Z'));
+    assert.equal(active.currentStreak, 5);
   } finally {
     restoreDb();
   }

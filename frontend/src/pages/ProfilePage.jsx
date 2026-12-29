@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowLeft, Camera, CheckCircle2, Flame, Image as ImageIcon, Loader2, LogOut, Pencil,
+  ArrowLeft, BarChart3, Camera, CheckCircle2, Image as ImageIcon, Loader2, LogOut, Pencil,
   PlayCircle, Settings, Star, TrendingUp, Trophy, User, Zap
 } from 'lucide-react';
 import { profileAPI } from '../services/api';
@@ -99,7 +99,7 @@ const ProfilePage = ({ user, onOpenSettings, onLogout, onProfileUpdated, onBack 
 
   const stats = [
     { label: t('profile.statEpisodes'), value: progress.episodesWatched || 0, Icon: PlayCircle },
-    { label: t('profile.statCurrentStreak'), value: progress.currentStreak || 0, Icon: Flame },
+    { label: t('profile.statTopGenre'), value: progress.topGenre || t('profile.noGenre'), Icon: BarChart3 },
     { label: t('profile.statCompleted'), value: progress.animesCompleted || 0, Icon: CheckCircle2 },
     { label: t('profile.statLongestStreak'), value: progress.longestStreak || 0, Icon: TrendingUp }
   ];

@@ -59,11 +59,44 @@ async function fetchProfile(userId) {
   return row ? { ...row, is_public: Boolean(row.is_public) } : null;
 }
 
+async function fetchTopGenre(userId) {
+  const [rows] = await db.query(
+    `SELECT generos FROM animes
+     WHERE user_id = ? AND generos IS NOT NULL AND TRIM(generos) <> ''`,
+    [userId]
+  );
+
+  const genreCounts = new Map();
+  for (const row of rows) {
+    const seen = new Set();
+    String(row.generos || '').split(',').forEach((rawGenre) => {
+      const name = rawGenre.trim();
+      if (!name) return;
+      const key = name.toLocaleLowerCase('es');
+      if (seen.has(key)) return;
+      seen.add(key);
+      const existing = genreCounts.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        genreCounts.set(key, { name, count: 1 });
+      }
+    });
+  }
+
+  const top = [...genreCounts.values()]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'es'))[0];
+  return top ? top.name : null;
+}
+
 async function buildFullProfile(userId) {
-  const profile = await fetchProfile(userId);
-  const progress = await getProgress(userId);
-  const achievements = await fetchAchievements(userId);
-  return { profile, progress, achievements };
+  const [profile, progress, achievements, topGenre] = await Promise.all([
+    fetchProfile(userId),
+    getProgress(userId),
+    fetchAchievements(userId),
+    fetchTopGenre(userId)
+  ]);
+  return { profile, progress: { ...progress, topGenre }, achievements };
 }
 
 exports.getMyProfile = async (req, res) => {
@@ -223,7 +256,10 @@ exports.getPublicProfile = async (req, res) => {
       favorite_anime_nombre: row.favorite_anime_nombre,
       is_public: Boolean(row.is_public)
     };
-    const progress = await getProgress(row.id);
+    const [progress, topGenre] = await Promise.all([
+      getProgress(row.id),
+      fetchTopGenre(row.id)
+    ]);
     const achievements = (await fetchAchievements(row.id)).filter((item) => item.unlocked);
 
     const [reviews] = await db.query(
@@ -235,7 +271,7 @@ exports.getPublicProfile = async (req, res) => {
       [row.id]
     );
 
-    res.json({ profile, progress, achievements, reviews: reviews || [] });
+    res.json({ profile, progress: { ...progress, topGenre }, achievements, reviews: reviews || [] });
   } catch (error) {
     logger.error('❌ Error obteniendo perfil público:', error);
     return sendDbErrorOr500(res, error);

@@ -60,6 +60,7 @@ function baseData(overrides = {}) {
       xpForNextLevel: 100,
       episodesWatched: 42,
       animesCompleted: 3,
+      topGenre: 'Shonen',
       currentStreak: 2,
       longestStreak: 5,
       ...(overrides.progress || {})
@@ -116,7 +117,9 @@ test('ProfilePage muestra usuario, bio vacía, estadísticas y logros con placeh
   expect(container.textContent).toContain('120 XP');
   expect(container.textContent).toContain('Episodios');
   expect(container.textContent).toContain('42');
-  expect(container.textContent).toContain('Racha actual');
+  expect(container.textContent).toContain('Género más visto');
+  expect(container.textContent).toContain('Shonen');
+  expect(container.textContent).not.toContain('Racha actual');
   expect(container.textContent).toContain('Primer final');
   expect(container.textContent).toContain('Racha de 30');
 

@@ -260,6 +260,51 @@ test('updateAnime conserva la portada si no cambia el nombre', async () => {
 });
 
 
+test('updateAnime registra actividad diaria al cambiar capítulos aunque no otorgue XP', async () => {
+  let streakParams;
+  const restoreDb = mockQuery(async (sql, params) => {
+    if (sql.includes('SELECT * FROM animes WHERE id = ? AND user_id = ?')) {
+      return [[{
+        id: 9,
+        nombre: 'One Piece',
+        tipo: 'TV',
+        capitulos_vistos: 2,
+        estado: 'viendo',
+        calificacion: 4,
+        imagen_url: 'https://cdn.test/ok.jpg'
+      }]];
+    }
+    if (sql.startsWith('UPDATE animes')) return [{ affectedRows: 1 }];
+    if (sql.includes('SELECT * FROM animes WHERE id = ?')) {
+      return [[{ id: 9, nombre: 'One Piece', capitulos_vistos: 3 }]];
+    }
+    if (sql.startsWith('INSERT IGNORE INTO user_stats')) return [{}];
+    if (sql.includes('SELECT current_streak, longest_streak, last_activity_date')) {
+      return [[{ current_streak: 0, longest_streak: 0, last_activity_date: null }]];
+    }
+    if (sql.includes('SET current_streak = ?')) {
+      streakParams = params;
+      return [{}];
+    }
+    throw new Error(`Query no esperada: ${sql}`);
+  });
+
+  try {
+    const res = createRes();
+    await animeController.updateAnime(
+      { user: { id: 1 }, params: { id: '9' }, body: { capitulos_vistos: 3 } },
+      res
+    );
+    assert.equal(res.statusCode, 200);
+    assert.equal(streakParams?.[0], 1);
+    assert.equal(streakParams?.[1], 1);
+    assert.match(streakParams?.[2] || '', /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(streakParams?.[3], 1);
+  } finally {
+    restoreDb();
+  }
+});
+
 test('createAnime rechaza un anime duplicado del mismo usuario', async () => {
   let inserted = false;
   const restoreDb = mockQuery(async (sql) => {

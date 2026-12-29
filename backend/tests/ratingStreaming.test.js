@@ -53,12 +53,21 @@ test('setRating valida la escala 1-5 antes de consultar la DB', async () => {
 
 test('setRating guarda temporada/episodio y devuelve el resumen agrupado', async () => {
   let insertedParams;
+  let streakTouched = false;
   const restoreDb = mockQuery(async (sql, params) => {
     if (sql.includes('SELECT id FROM animes WHERE id = ? AND user_id = ?')) {
       return [[{ id: 3 }]];
     }
     if (sql.startsWith('INSERT INTO anime_ratings')) {
       insertedParams = params;
+      return [{}];
+    }
+    if (sql.startsWith('INSERT IGNORE INTO user_stats')) return [{}];
+    if (sql.includes('SELECT current_streak, longest_streak, last_activity_date')) {
+      return [[{ current_streak: 0, longest_streak: 0, last_activity_date: null }]];
+    }
+    if (sql.includes('SET current_streak = ?')) {
+      streakTouched = true;
       return [{}];
     }
     if (sql.includes('FROM anime_ratings')) {
@@ -83,6 +92,7 @@ test('setRating guarda temporada/episodio y devuelve el resumen agrupado', async
 
     assert.equal(res.statusCode, 200);
     assert.deepEqual(insertedParams, [2, 3, 1, 2, 4]);
+    assert.equal(streakTouched, true);
     assert.equal(res.body.ratings.length, 1);
     assert.equal(res.body.ratings[0].calificacion, 5);
     assert.equal(res.body.ratings[0].episodes.length, 1);

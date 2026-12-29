@@ -1,7 +1,7 @@
 const db = require('../config/database');
 const { toInteger } = require('../utils/validation');
 const { sendDbErrorOr500 } = require('../utils/dbErrors');
-const { awardXp } = require('../services/xpService');
+const { awardXp, recordActivity } = require('../services/xpService');
 const logger = require('../utils/logger');
 
 function parseTemporada(value) {
@@ -112,6 +112,7 @@ exports.setRating = async (req, res) => {
       [req.user.id, animeId, temporada, episodio, calificacion]
     );
     await awardXp(req.user.id, 'episode_rated', `${animeId}:${temporada}:${episodio}`);
+    await recordActivity(req.user.id);
 
     const ratings = await fetchRatings(req.user.id, animeId);
     res.json({ ratings });

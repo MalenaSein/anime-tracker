@@ -47,6 +47,7 @@ beforeEach(() => {
       xpForNextLevel: 100,
       episodesWatched: 120,
       animesCompleted: 4,
+      topGenre: 'Acción',
       currentStreak: 2,
       longestStreak: 7
     },
@@ -75,6 +76,8 @@ test('PublicProfileModal muestra el perfil público y sus estadísticas', async 
   expect(container.textContent).toContain('Nivel 3');
   expect(container.textContent).toContain('Primer final');
   expect(container.textContent).toContain('Episodios: 120');
+  expect(container.textContent).toContain('Género más visto: Acción');
+  expect(container.textContent).not.toContain('Racha actual');
   const banner = container.querySelector('img[alt="Banner de beto"]');
   expect(banner).not.toBeNull();
   expect(banner.getAttribute('src')).toBe('https://cdn.example/banner.jpg');
