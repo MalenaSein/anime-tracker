@@ -9,6 +9,17 @@ import { useI18n } from '../i18n';
 const CLUB_TYPES = ['club_post', 'club_chat', 'club_invite'];
 const FRIEND_TYPES = ['friend_request', 'friend_accepted', 'watch_party_invite', 'watch_party_message'];
 
+function isExternalHttpUrl(value) {
+  if (!value) return false;
+  try {
+    const url = new URL(value, window.location.origin);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    return url.origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
 function formatRelativeTime(value, t, formatDate) {
   if (!value) return '';
   const date = new Date(value);
@@ -224,7 +235,13 @@ const NotificationBell = ({ onOpenSocial, onOpenClubs, onOpenChat, onOpenCalenda
 
     if (notification.type === 'calendar') {
       setOpen(false);
-      if (onOpenCalendar) onOpenCalendar();
+      if (isExternalHttpUrl(notification.link)) {
+        window.open(notification.link, '_blank', 'noopener,noreferrer');
+      } else if (onOpenCalendar) {
+        onOpenCalendar();
+      } else if (notification.link) {
+        window.location.assign(notification.link);
+      }
       return;
     }
 

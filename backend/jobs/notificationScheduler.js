@@ -84,7 +84,7 @@ const runScheduledNotifications = async () => {
 
   const [candidateSchedules] = await db.query(
     `SELECT s.*, a.nombre as anime_nombre, a.imagen_url as anime_imagen,
-            ast.url as streaming_url, ss.nombre as streaming_service
+            ast.url as streaming_url, ss.url_home as streaming_home, ss.nombre as streaming_service
      FROM schedules s
      JOIN animes a ON s.anime_id = a.id
      LEFT JOIN anime_streaming ast ON ast.anime_id = a.id
@@ -122,11 +122,12 @@ const runScheduledNotifications = async () => {
     notifiedThisRun.add(dedupeKey);
 
     const episodeTime = `${schedule.hour.toString().padStart(2, '0')}:${schedule.minute.toString().padStart(2, '0')}`;
-    const links = buildNotificationLinks(schedule.anime_id, schedule.streaming_url);
+    const streamingTarget = schedule.streaming_url || schedule.streaming_home || null;
+    const links = buildNotificationLinks(streamingTarget);
     const body = `${schedule.anime_nombre} - ${episodeTime}`;
 
-    // Un único camino (in-app + push) con ícono de la portada y enlace in-app
-    // al calendario; el push usa el servicio de streaming si está disponible.
+    // Un único camino (in-app + push) con ícono de la portada y destino de
+    // streaming (URL del anime o home del servicio); si no hay, abre el calendario.
     try {
       await notifyUser({
         userId: schedule.user_id,
@@ -134,8 +135,7 @@ const runScheduledNotifications = async () => {
         titleKey: 'notifications.newEpisode.title',
         params: { anime: schedule.anime_nombre },
         body,
-        link: '?view=calendar',
-        pushUrl: links.targetUrl,
+        link: links.targetUrl,
         icon: schedule.anime_imagen || null,
         animeId: schedule.anime_id,
         tag: `calendar-${schedule.anime_id}`,

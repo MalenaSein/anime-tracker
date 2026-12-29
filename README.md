@@ -127,15 +127,16 @@ Desde el menú de cada anime, **Ver detalle del anime** abre una ficha con porta
 capítulos vistos, calificación general, géneros, fechas y streaming guardado, además de:
 
 - Elegir el servicio (Crunchyroll, Netflix, Prime Video, Disney+, Max, Apple TV+ u Otro)
-  y pegar la URL `https://` donde se ve el anime. Es una fuente preferida por anime.
+  y, opcionalmente, pegar la URL `https://` exacta donde se ve el anime. El servicio
+  alcanza para guardar la fuente preferida por anime.
 - Calificar temporadas y episodios con 1 a 5 estrellas, editar la nota y quitarla.
    La calificación general del anime (`calificacion`) se mantiene aparte.
 
-Las notificaciones push y las notificaciones in-app usan la URL de streaming guardada
-si existe; si no, caen a `PUBLIC_APP_URL/?anime=<id>` (por defecto
-`https://malenasein.github.io/anime-tracker/`). El Service Worker solo acepta URLs
-`http(s)` y descarta cualquier otro esquema. El scheduler incluye el nombre del
-servicio en el botón de la notificación (`Ver en <servicio>`).
+Las notificaciones de calendario (campanita, toast in-app y push) abren la URL de
+streaming guardada si existe; si solo se eligió el servicio, abren su URL principal
+(`streaming_services.url_home`, por ejemplo `https://www.crunchyroll.com`). Si no hay
+servicio configurado, caen al calendario de la app (`?view=calendar`). El Service
+Worker solo acepta URLs `http(s)` y descarta cualquier otro esquema.
 
 ## Perfil, XP y logros
 
@@ -231,8 +232,9 @@ activar o desactivar por categoría en **Configuración → Notificaciones** (de
 Las preferencias se guardan en `notification_settings`; si no hay fila para el usuario, todas las
 categorías están activas por defecto.
 El calendario también respeta su preferencia (`calendar_enabled`). Al tocar una notificación de amigo
-se abre **Amigos**; al tocar una de club se abre la página de **Clubes** en ese club. Las notificaciones
-push siguen dependiendo además de activar Web Push desde el menú de usuario. En mensajes privados la
+se abre **Amigos**; al tocar una de club se abre la página de **Clubes** en ese club; al tocar una de
+calendario se abre el servicio de streaming configurado para ese anime o su home (o el calendario si
+no hay ninguno). Las notificaciones push siguen dependiendo además de activar Web Push desde el menú de usuario. En mensajes privados la
 notificación muestra el avatar de quien escribe; en notificaciones de club muestra el avatar del club
 (o el del remitente si el club no tiene foto). Para que las fotos subidas (`/uploads/...`) se vean en
 el push del sistema, definir `PUBLIC_API_URL` con la URL pública del backend.

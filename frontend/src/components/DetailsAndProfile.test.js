@@ -161,6 +161,41 @@ test('AnimeDetailsModal muestra streaming y guarda una calificación de temporad
   expect(container.textContent).toContain('Temporada 1');
 });
 
+test('AnimeDetailsModal guarda streaming solo con el servicio y abre la home del servicio', async () => {
+  streamingAPI.set.mockResolvedValue({
+    service_id: 2,
+    url: '',
+    url_home: 'https://www.crunchyroll.com',
+    service_nombre: 'Crunchyroll'
+  });
+
+  mount(<AnimeDetailsModal anime={{ id: 7, nombre: 'Naruto' }} onClose={jest.fn()} />);
+  await flush();
+
+  const select = container.querySelector('[aria-label="Servicio de streaming"]');
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+  act(() => {
+    setter.call(select, '2');
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  const streamingSection = Array.from(container.querySelectorAll('section'))
+    .find((section) => section.textContent.includes('¿Dónde lo estás viendo?'));
+  const saveButton = Array.from(streamingSection.querySelectorAll('button'))
+    .find((button) => button.textContent.includes('Guardar'));
+
+  await act(async () => {
+    saveButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(streamingAPI.set).toHaveBeenCalledWith(7, { service_id: 2, url: '' });
+  const openLink = Array.from(container.querySelectorAll('a'))
+    .find((link) => link.getAttribute('href') === 'https://www.crunchyroll.com');
+  expect(openLink).toBeTruthy();
+});
+
 test('AnimeDetailsModal valida que falte elegir servicio de streaming', async () => {
   mount(<AnimeDetailsModal anime={{ id: 7, nombre: 'Naruto' }} onClose={jest.fn()} />);
   await flush();

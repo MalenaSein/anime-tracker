@@ -42,6 +42,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   jest.clearAllMocks();
+  jest.restoreAllMocks();
 });
 
 test('NotificationBell muestra no leídas y al abrirlas lleva a amigos', async () => {
@@ -189,6 +190,97 @@ test('NotificationBell carga más notificaciones con el cursor', async () => {
 
   expect(notificationAPI.getAll).toHaveBeenCalledWith({ before: 2, limit: 30 });
   expect(container.textContent).toContain('Notificación vieja');
+});
+
+test('NotificationBell abre el link de streaming en notificaciones de calendario', async () => {
+  notificationAPI.getAll.mockResolvedValue({
+    notifications: [{
+      id: 7,
+      type: 'calendar',
+      title: 'Nuevo episodio',
+      body: 'One Piece - 10:00',
+      link: 'https://www.crunchyroll.com/one-piece',
+      created_at: new Date().toISOString(),
+      read: false
+    }],
+    unreadCount: 1
+  });
+
+  const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+  const onOpenCalendar = jest.fn();
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+
+  act(() => {
+    root.render(<NotificationBell onOpenCalendar={onOpenCalendar} />);
+  });
+  await flush();
+
+  const bell = container.querySelector('button[aria-label^="Notificaciones"]');
+  act(() => {
+    bell.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  const item = Array.from(container.querySelectorAll('button'))
+    .find((button) => button.textContent.includes('One Piece - 10:00'));
+  await act(async () => {
+    item.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(notificationAPI.markRead).toHaveBeenCalledWith(7);
+  expect(openSpy).toHaveBeenCalledWith(
+    'https://www.crunchyroll.com/one-piece',
+    '_blank',
+    'noopener,noreferrer'
+  );
+  expect(onOpenCalendar).not.toHaveBeenCalled();
+});
+
+test('NotificationBell abre el calendario si la notificación no tiene link externo', async () => {
+  notificationAPI.getAll.mockResolvedValue({
+    notifications: [{
+      id: 8,
+      type: 'calendar',
+      title: 'Nuevo episodio',
+      body: 'One Piece - 10:00',
+      link: '?view=calendar',
+      created_at: new Date().toISOString(),
+      read: false
+    }],
+    unreadCount: 1
+  });
+
+  const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+  const onOpenCalendar = jest.fn();
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+
+  act(() => {
+    root.render(<NotificationBell onOpenCalendar={onOpenCalendar} />);
+  });
+  await flush();
+
+  const bell = container.querySelector('button[aria-label^="Notificaciones"]');
+  act(() => {
+    bell.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+
+  const item = Array.from(container.querySelectorAll('button'))
+    .find((button) => button.textContent.includes('One Piece - 10:00'));
+  await act(async () => {
+    item.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(onOpenCalendar).toHaveBeenCalled();
+  expect(openSpy).not.toHaveBeenCalled();
 });
 
 test('NotificationBell abre la conversación privada del remitente', async () => {

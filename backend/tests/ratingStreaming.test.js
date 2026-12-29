@@ -268,24 +268,27 @@ test('setStreaming permite guardar solo el servicio sin URL', async () => {
   }
 });
 
-test('buildNotificationLinks usa la URL de streaming o cae al deep link de la app', () => {
+test('buildNotificationLinks usa la URL de streaming o cae al calendario de la app', () => {
   const previousAppUrl = process.env.PUBLIC_APP_URL;
   try {
     delete process.env.PUBLIC_APP_URL;
     assert.equal(getAppBaseUrl(), 'https://malenasein.github.io/anime-tracker/');
 
-    const fallback = buildNotificationLinks(12, 'http://insegura.example/anime');
-    assert.equal(fallback.targetUrl, 'https://malenasein.github.io/anime-tracker/?anime=12');
-    assert.equal(fallback.fallbackUrl, fallback.targetUrl);
+    const fallback = buildNotificationLinks('http://insegura.example/anime');
+    assert.equal(fallback.targetUrl, '?view=calendar');
+    assert.equal(fallback.fallbackUrl, 'https://malenasein.github.io/anime-tracker/?view=calendar');
 
-    const valid = buildNotificationLinks(12, 'https://www.crunchyroll.com/watch/123');
+    const valid = buildNotificationLinks('https://www.crunchyroll.com/watch/123');
     assert.equal(valid.targetUrl, 'https://www.crunchyroll.com/watch/123');
-    assert.equal(valid.fallbackUrl, 'https://malenasein.github.io/anime-tracker/?anime=12');
+    assert.equal(valid.fallbackUrl, 'https://malenasein.github.io/anime-tracker/?view=calendar');
+
+    const home = buildNotificationLinks('https://www.crunchyroll.com');
+    assert.equal(home.targetUrl, 'https://www.crunchyroll.com');
 
     process.env.PUBLIC_APP_URL = 'https://example.com/app';
     assert.equal(
-      buildNotificationLinks(7, null).fallbackUrl,
-      'https://example.com/app/?anime=7'
+      buildNotificationLinks(null).fallbackUrl,
+      'https://example.com/app/?view=calendar'
     );
   } finally {
     if (previousAppUrl === undefined) delete process.env.PUBLIC_APP_URL;

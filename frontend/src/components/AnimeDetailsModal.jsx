@@ -105,19 +105,22 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
       setError(t('details.chooseServiceError'));
       return;
     }
-    try {
-      const parsed = new URL(url.trim());
-      if (parsed.protocol !== 'https:') throw new Error();
-    } catch {
-      setError(t('details.urlError'));
-      return;
+    const trimmedUrl = url.trim();
+    if (trimmedUrl) {
+      try {
+        const parsed = new URL(trimmedUrl);
+        if (parsed.protocol !== 'https:') throw new Error();
+      } catch {
+        setError(t('details.urlError'));
+        return;
+      }
     }
 
     setSavingStreaming(true);
     try {
       const saved = await streamingAPI.set(anime.id, {
         service_id: selectedService,
-        url: url.trim()
+        url: trimmedUrl
       });
       setStreaming(saved);
       flashMessage(t('details.streamingSaved'));
@@ -234,6 +237,8 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
     }
   };
 
+  const streamingOpenUrl = streaming ? (streaming.url || streaming.url_home || '') : '';
+
   return (
     <div className="anime-details-overlay" onClick={onClose}>
       <div
@@ -293,10 +298,10 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                 {streaming && (
                   <p className="anime-details-info-text">
                     <strong>{t('details.streaming')}</strong> {streaming.service_nombre}
-                    {streaming.url && (
+                    {streamingOpenUrl && (
                       <>
                         {' · '}
-                        <a href={streaming.url} target="_blank" rel="noopener noreferrer" className="anime-details-info-link">
+                        <a href={streamingOpenUrl} target="_blank" rel="noopener noreferrer" className="anime-details-info-link">
                           {t('details.openLink')} <ExternalLink size={12} />
                         </a>
                       </>
@@ -340,14 +345,16 @@ const AnimeDetailsModal = ({ anime, onClose }) => {
                 </button>
                 {streaming && (
                   <>
-                    <a
-                      href={streaming.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-details-secondary"
-                    >
-                      <ExternalLink size={14} /> {t('details.open')}
-                    </a>
+                    {streamingOpenUrl && (
+                      <a
+                        href={streamingOpenUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-details-secondary"
+                      >
+                        <ExternalLink size={14} /> {t('details.open')}
+                      </a>
+                    )}
                     <button
                       type="button"
                       className="btn-details-danger"

@@ -140,7 +140,44 @@ test('runScheduledNotifications registra la notificación in-app del episodio', 
     assert.equal(inApp[0][0], 7, 'Debe asociarla al usuario del horario');
     assert.equal(inApp[0][2], 'calendar', 'Debe usar el tipo calendar');
     assert.equal(inApp[0][6], 3, 'Debe guardar el anime_id');
+    assert.equal(inApp[0][5], '?view=calendar', 'Sin streaming debe caer al calendario de la app');
     assert.match(inApp[0][4], /Bleach/);
+  } finally {
+    restored();
+  }
+});
+
+test('runScheduledNotifications usa la home del servicio si no hay URL específica', async () => {
+  sent.length = 0;
+  const inApp = [];
+  const restored = mockQuery(baseQueryMock({
+    handler: async (sql, params) => {
+      if (sql.includes('FROM schedules s')) {
+        return [[currentScheduleRow({
+          id: 51,
+          user_id: 8,
+          anime_id: 4,
+          anime_nombre: 'One Piece',
+          streaming_url: '',
+          streaming_home: 'https://www.crunchyroll.com',
+          streaming_service: 'Crunchyroll'
+        })]];
+      }
+      if (sql.startsWith('INSERT INTO schedule_notifications')) return [{}];
+      if (sql.startsWith('INSERT INTO notifications')) {
+        inApp.push(params);
+        return [{ insertId: 100 }];
+      }
+      return undefined;
+    }
+  }));
+
+  try {
+    await runScheduledNotifications();
+    assert.equal(inApp.length, 1, 'Debe insertar una notificación in-app');
+    assert.equal(inApp[0][5], 'https://www.crunchyroll.com', 'Debe guardar la home del servicio');
+    assert.equal(sent.length, 1, 'Debe enviar un push');
+    assert.equal(sent[0][1].targetUrl, 'https://www.crunchyroll.com', 'El push debe abrir Crunchyroll');
   } finally {
     restored();
   }
