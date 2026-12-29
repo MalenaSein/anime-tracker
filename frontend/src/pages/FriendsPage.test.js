@@ -338,6 +338,47 @@ test('FriendsPage abre el perfil al tocar el nombre en la cabecera del chat priv
   expect(container.textContent).toContain('Perfil de @beto');
 });
 
+test('FriendsPage muestra el contador de no leídos junto al menú y lo limita a 9+', async () => {
+  socialAPI.getDirectThreads.mockResolvedValue({ threads: [{ friend_id: 2, unread: 12 }] });
+
+  mount(<FriendsPage user={{ id: 1, username: 'ana' }} onBack={jest.fn()} />);
+  await flush();
+
+  const actions = container.querySelector('.wa-friend-actions');
+  const badge = actions.querySelector('.wa-unread-badge');
+  expect(badge).not.toBeNull();
+  expect(badge.textContent).toBe('9+');
+  expect(container.querySelector('.wa-friend-item').classList.contains('wa-friend-unread')).toBe(true);
+});
+
+test('FriendsPage limpia el contador al abrir el chat y recarga los hilos al cerrarlo', async () => {
+  socialAPI.getDirectThreads
+    .mockResolvedValueOnce({ threads: [{ friend_id: 2, unread: 1 }] })
+    .mockResolvedValue({ threads: [{ friend_id: 2, unread: 0 }] });
+
+  mount(<FriendsPage user={{ id: 1, username: 'ana' }} onBack={jest.fn()} />);
+  await flush();
+
+  expect(container.querySelector('.wa-unread-badge').textContent).toBe('1');
+
+  await act(async () => {
+    container.querySelector('.wa-friend-item').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(container.querySelector('.wa-unread-badge')).toBeNull();
+
+  await act(async () => {
+    container.querySelector('.direct-chat-modal .anime-details-close').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(socialAPI.getDirectThreads).toHaveBeenCalledTimes(2);
+  expect(container.querySelector('.wa-unread-badge')).toBeNull();
+});
+
 test('FriendsPage muestra la imagen y una sola barra de reacciones por post, y abre el visor', async () => {
   const imageUrl = 'https://api.example.com/uploads/club-posts/5-abc.png';
   clubAPI.getPosts.mockResolvedValue({

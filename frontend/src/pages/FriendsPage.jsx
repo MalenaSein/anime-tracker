@@ -193,6 +193,22 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     setFriendsData(data);
   };
 
+  const refreshThreads = async () => {
+    const data = await socialAPI.getDirectThreads().catch(() => ({ threads: [] }));
+    setThreads(data.threads || []);
+  };
+
+  const openChat = (friend) => {
+    // Al abrir el chat, el backend marcará los mensajes como leídos; limpiamos
+    // el contador localmente para que el badge desaparezca de inmediato.
+    setThreads((previous) => previous.map((thread) => (
+      Number(thread.friend_id) === Number(friend.user_id)
+        ? { ...thread, unread: 0 }
+        : thread
+    )));
+    setChatFriend(friend);
+  };
+
   const loadClubs = async (append = false) => {
     try {
       const data = await clubAPI.getAll(clubQuery, { limit: 20, offset: append ? clubsOffset : 0 });
@@ -642,7 +658,7 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
     );
     if (!friend) return;
     initialChatHandledRef.current = true;
-    setChatFriend(friend);
+    openChat(friend);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [friendsWithUnread, initialChatFriendId]);
 
@@ -943,16 +959,18 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
                           <li
                             key={friend.friendship_id}
                             className={`social-item wa-friend-item ${unread > 0 ? 'wa-friend-unread' : ''}`}
-                            onClick={() => setChatFriend(friend)}
+                            onClick={() => openChat(friend)}
                           >
                             <div className="wa-friend-left">
                               <Avatar url={friend.avatar_url} alt={friend.username} size={44} />
                               <div className="wa-friend-info" style={{ marginLeft: '0.5rem' }}>
                                 <div className="wa-friend-name">{friend.username}</div>
-                                {unread > 0 && <span className="wa-unread-badge">{unread}</span>}
                               </div>
                             </div>
                         <div className="wa-friend-actions">
+                          {unread > 0 && (
+                            <span className="wa-unread-badge">{unread > 9 ? '9+' : unread}</span>
+                          )}
                           <div className="wa-menu">
                             <button
                               type="button"
@@ -1288,9 +1306,10 @@ const FriendsPage = ({ user, onBack, onOpenClubs, initialTab = 'amigos', initial
       {chatFriend && (
         <DirectChatModal
           friend={chatFriend}
-          onClose={() => setChatFriend(null)}
+          onClose={() => { setChatFriend(null); refreshThreads(); }}
           onOpenProfile={(username) => {
             setChatFriend(null);
+            refreshThreads();
             setProfileUsername(username);
           }}
         />
