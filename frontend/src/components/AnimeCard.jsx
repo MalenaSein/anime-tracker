@@ -11,6 +11,8 @@ const parseCapitulos = (value) => {
   return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 0;
 };
 
+const CAPS_SAVE_DELAY = 400;
+
 const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) => {
   const { t } = useI18n();
   const [showMenu, setShowMenu] = useState(false);
@@ -18,15 +20,103 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
   const [showDetails, setShowDetails] = useState(false);
   const [rating, setRating] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
-  const [updatingCaps, setUpdatingCaps] = useState(false);
+  const [capsDraft, setCapsDraft] = useState(null);
+  const [editingCaps, setEditingCaps] = useState(false);
+  const [capsInput, setCapsInput] = useState('');
   const [menuHeight, setMenuHeight] = useState(200);
   const menuButtonRef = useRef(null);
   const menuRef = useRef(null);
   const menuActionTimerRef = useRef(null);
+  const animeRef = useRef(anime);
+  const onUpdateRef = useRef(onUpdate);
+  const capsDraftRef = useRef(null);
+  const capsSaveTimerRef = useRef(null);
+  const capsSaveInFlightRef = useRef(false);
+  const capsSavePendingRef = useRef(false);
+  const capsEditingRef = useRef(false);
+
+  useEffect(() => {
+    animeRef.current = anime;
+    onUpdateRef.current = onUpdate;
+  }, [anime, onUpdate]);
+
+  const flushCapsSave = useCallback(async () => {
+    if (capsDraftRef.current === null) return;
+    if (capsSaveInFlightRef.current) {
+      capsSavePendingRef.current = true;
+      return;
+    }
+    const value = capsDraftRef.current;
+    capsSaveInFlightRef.current = true;
+    capsSavePendingRef.current = false;
+    const current = animeRef.current;
+    let success = true;
+    try {
+      success = await onUpdateRef.current(current.id, {
+        capitulos_vistos: value,
+        estado: current.estado,
+        calificacion: current.calificacion,
+        nombre: current.nombre
+      });
+      if (success === undefined) success = true;
+    } catch (err) {
+      success = false;
+    } finally {
+      capsSaveInFlightRef.current = false;
+    }
+
+    if (success === false) {
+      if (capsDraftRef.current === value) {
+        capsDraftRef.current = null;
+        setCapsDraft(null);
+      }
+      if (capsSavePendingRef.current || (capsDraftRef.current !== null && capsDraftRef.current !== value)) {
+        capsSavePendingRef.current = false;
+        await flushCapsSave();
+      }
+      return;
+    }
+
+    if (capsDraftRef.current !== null && capsDraftRef.current !== value) {
+      await flushCapsSave();
+      return;
+    }
+    capsSavePendingRef.current = false;
+    capsDraftRef.current = null;
+    setCapsDraft(null);
+  }, []);
+
+  const scheduleCapsSave = useCallback((immediate = false) => {
+    if (capsSaveTimerRef.current) {
+      clearTimeout(capsSaveTimerRef.current);
+      capsSaveTimerRef.current = null;
+    }
+    if (immediate) {
+      void flushCapsSave();
+      return;
+    }
+    capsSaveTimerRef.current = setTimeout(() => {
+      capsSaveTimerRef.current = null;
+      void flushCapsSave();
+    }, CAPS_SAVE_DELAY);
+  }, [flushCapsSave]);
+
+  const setPendingCaps = useCallback((value, immediate = false) => {
+    capsDraftRef.current = value;
+    setCapsDraft(value);
+    scheduleCapsSave(immediate);
+  }, [scheduleCapsSave]);
 
   useEffect(() => () => {
     if (menuActionTimerRef.current) clearTimeout(menuActionTimerRef.current);
-  }, []);
+    if (capsSaveTimerRef.current) {
+      clearTimeout(capsSaveTimerRef.current);
+      capsSaveTimerRef.current = null;
+    }
+    if (capsDraftRef.current !== null) {
+      void flushCapsSave();
+    }
+  }, [flushCapsSave]);
 
   // Mide la altura real del menú una vez montado para decidir si abre hacia
   // arriba o hacia abajo sin asumir un alto fijo.
@@ -74,20 +164,38 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     }
   }, [showMenu]);
 
-  const handleUpdateCapitulos = async (delta) => {
-    if (updatingCaps) return;
-    setUpdatingCaps(true);
-    try {
-      const newCaps = Math.max(0, parseCapitulos(anime.capitulos_vistos) + delta);
-      await onUpdate(anime.id, {
-        capitulos_vistos: newCaps,
-        estado: anime.estado,
-        calificacion: anime.calificacion,
-        nombre: anime.nombre
-      });
-    } finally {
-      setUpdatingCaps(false);
+  const capsValue = capsDraft !== null ? capsDraft : parseCapitulos(anime.capitulos_vistos);
+
+  const handleUpdateCapitulos = (delta) => {
+    const next = Math.max(0, capsValue + delta);
+    if (next === capsValue) return;
+    setPendingCaps(next);
+  };
+
+  const startEditCaps = (event) => {
+    event.stopPropagation();
+    capsEditingRef.current = true;
+    setCapsInput(String(capsValue));
+    setEditingCaps(true);
+  };
+
+  const commitCapsEdit = () => {
+    if (!capsEditingRef.current) return;
+    capsEditingRef.current = false;
+    setEditingCaps(false);
+    const raw = capsInput.trim();
+    if (raw === '') return;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0) return;
+    const next = Math.floor(parsed);
+    if (next !== capsValue) {
+      setPendingCaps(next, true);
     }
+  };
+
+  const cancelCapsEdit = () => {
+    capsEditingRef.current = false;
+    setEditingCaps(false);
   };
 
   const handleChangeEstado = async (nuevoEstado, calificacion = null) => {
@@ -232,6 +340,16 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
         color: 'var(--text)', flexShrink: 0
       },
       capNum: { fontWeight: '700', fontSize: '0.9rem', color: 'var(--text-strong)', minWidth: '28px', textAlign: 'center' },
+      capNumBtn: {
+        minWidth: '28px', height: '30px', padding: '0 0.2rem', border: 'none', background: 'transparent',
+        color: 'var(--text-strong)', fontWeight: '700', fontSize: '0.9rem', cursor: 'text',
+        display: 'flex', alignItems: 'center', justifyContent: 'center'
+      },
+      capInput: {
+        width: '48px', height: '30px', padding: 0, border: '1px solid var(--primary)',
+        background: 'var(--sunken)', color: 'var(--text-strong)', textAlign: 'center',
+        fontWeight: '700', fontSize: '0.9rem', boxSizing: 'border-box'
+      },
       menuBtn: {
         width: '32px', height: '32px', padding: 0, border: 'none', background: 'transparent',
         cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -355,11 +473,40 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginLeft: 'auto' }}>
                   {isWatching && (
                     <div style={ms.controls}>
-                      <button onClick={() => handleUpdateCapitulos(-1)} disabled={updatingCaps} style={{ ...ms.capBtn, opacity: updatingCaps ? 0.5 : 1 }} aria-label={t('card.subtractChapter')}>
+                      <button onClick={() => handleUpdateCapitulos(-1)} style={ms.capBtn} aria-label={t('card.subtractChapter')}>
                         <ChevronDown size={17} />
                       </button>
-                      <span style={ms.capNum}>{anime.capitulos_vistos}</span>
-                      <button onClick={() => handleUpdateCapitulos(1)} disabled={updatingCaps} style={{ ...ms.capBtn, opacity: updatingCaps ? 0.5 : 1 }} aria-label={t('card.addChapter')}>
+                      {editingCaps ? (
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          inputMode="numeric"
+                          value={capsInput}
+                          onChange={(e) => setCapsInput(e.target.value)}
+                          onFocus={(e) => e.target.select()}
+                          onBlur={commitCapsEdit}
+                          onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => {
+                            e.stopPropagation();
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              commitCapsEdit();
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault();
+                              cancelCapsEdit();
+                            }
+                          }}
+                          style={ms.capInput}
+                          aria-label={t('card.editChapters')}
+                          autoFocus
+                        />
+                      ) : (
+                        <button type="button" onClick={startEditCaps} style={ms.capNumBtn} aria-label={t('card.editChapters')}>
+                          {capsValue}
+                        </button>
+                      )}
+                      <button onClick={() => handleUpdateCapitulos(1)} style={ms.capBtn} aria-label={t('card.addChapter')}>
                         <ChevronUp size={17} />
                       </button>
                     </div>
@@ -498,6 +645,15 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
     capitulosControls: { display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--sunken)', borderRadius: '0.5rem', padding: '0.25rem 0.5rem', width: 'fit-content' },
     capitulosButton: { padding: '0.25rem', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: '0.25rem', display: 'flex', alignItems: 'center', transition: 'background-color 0.2s', color: 'var(--text)' },
     capitulosNumber: { fontWeight: '600', fontSize: '1rem', minWidth: '40px', textAlign: 'center', color: 'var(--text-strong)' },
+    capitulosNumberBtn: {
+      fontWeight: '600', fontSize: '1rem', minWidth: '40px', padding: '0.15rem 0.25rem', border: 'none',
+      background: 'transparent', cursor: 'text', textAlign: 'center', color: 'var(--text-strong)'
+    },
+    capitulosInput: {
+      width: '56px', padding: '0.25rem', border: '1px solid var(--primary)', borderRadius: '0.25rem',
+      fontSize: '1rem', fontWeight: '600', background: 'var(--sunken)', color: 'var(--text-strong)',
+      textAlign: 'center', boxSizing: 'border-box'
+    },
     link: { color: 'var(--primary)', fontSize: '0.875rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.25rem' },
     starContainer: { display: 'flex', gap: '0.25rem' },
     menuButton: { padding: '0.375rem', border: 'none', background: 'transparent', cursor: 'pointer', borderRadius: '0.25rem', transition: 'background-color 0.2s' },
@@ -551,11 +707,40 @@ const AnimeCard = ({ anime, isWatching, onUpdate, onDelete, isMobile = false }) 
             <input type="number" value={editedData.capitulos_vistos} onChange={(e) => setEditedData({ ...editedData, capitulos_vistos: e.target.value })} style={styles.capsInput} min="0" />
           ) : isWatching ? (
             <div style={styles.capitulosControls}>
-              <button onClick={() => handleUpdateCapitulos(-1)} disabled={updatingCaps} aria-label={t('card.removeChapter')} style={{ ...styles.capitulosButton, opacity: updatingCaps ? 0.5 : 1 }} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
+              <button onClick={() => handleUpdateCapitulos(-1)} aria-label={t('card.removeChapter')} style={styles.capitulosButton} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
                 <ChevronDown size={18} />
               </button>
-              <span style={styles.capitulosNumber}>{anime.capitulos_vistos}</span>
-              <button onClick={() => handleUpdateCapitulos(1)} disabled={updatingCaps} aria-label={t('card.markChapter')} style={{ ...styles.capitulosButton, opacity: updatingCaps ? 0.5 : 1 }} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
+              {editingCaps ? (
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  inputMode="numeric"
+                  value={capsInput}
+                  onChange={(e) => setCapsInput(e.target.value)}
+                  onFocus={(e) => e.target.select()}
+                  onBlur={commitCapsEdit}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitCapsEdit();
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      cancelCapsEdit();
+                    }
+                  }}
+                  style={styles.capitulosInput}
+                  aria-label={t('card.editChapters')}
+                  autoFocus
+                />
+              ) : (
+                <button type="button" onClick={startEditCaps} style={styles.capitulosNumberBtn} aria-label={t('card.editChapters')}>
+                  {capsValue}
+                </button>
+              )}
+              <button onClick={() => handleUpdateCapitulos(1)} aria-label={t('card.markChapter')} style={styles.capitulosButton} onMouseOver={(e) => e.target.style.background = 'var(--border)'} onMouseOut={(e) => e.target.style.background = 'transparent'}>
                 <ChevronUp size={18} />
               </button>
             </div>

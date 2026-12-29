@@ -43,6 +43,18 @@ async function waitForMenuAction() {
   });
 }
 
+async function waitForCapsSave() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 450));
+  });
+}
+
+function setInputValue(input, value) {
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  setter.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 function findButton(text) {
   return Array.from(container.querySelectorAll('button'))
     .find((button) => button.textContent.includes(text));
@@ -134,10 +146,121 @@ test('AnimeCard suma capítulos aunque el valor llegue como string', async () =>
     plusButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     await Promise.resolve();
   });
-  await flush();
+  expect(container.textContent).toContain('11');
+  await waitForCapsSave();
 
+  expect(onUpdate).toHaveBeenCalledTimes(1);
   expect(onUpdate).toHaveBeenCalledWith(5, expect.objectContaining({
     capitulos_vistos: 11
+  }));
+  expect(container.querySelector('.anime-details-overlay')).toBeNull();
+});
+
+test('AnimeCard agrupa clics rápidos en un solo guardado', async () => {
+  const onUpdate = jest.fn().mockResolvedValue(true);
+  mount(
+    <AnimeCard
+      anime={{ id: 8, nombre: 'Luffy', tipo: 'Shonen', estado: 'viendo', capitulos_vistos: 10, calificacion: 0 }}
+      isWatching
+      onUpdate={onUpdate}
+      onDelete={jest.fn()}
+      isMobile
+    />
+  );
+
+  const plusButton = container.querySelector('button[aria-label="Sumar capítulo"]');
+  await act(async () => {
+    plusButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  await act(async () => {
+    plusButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  expect(container.textContent).toContain('12');
+  await waitForCapsSave();
+
+  expect(onUpdate).toHaveBeenCalledTimes(1);
+  expect(onUpdate).toHaveBeenCalledWith(8, expect.objectContaining({
+    capitulos_vistos: 12
+  }));
+});
+
+test('AnimeCard permite escribir el número de capítulos en móvil', async () => {
+  const onUpdate = jest.fn().mockResolvedValue(true);
+  mount(
+    <AnimeCard
+      anime={{ id: 9, nombre: 'Zoro', tipo: 'Shonen', estado: 'viendo', capitulos_vistos: 10, calificacion: 0 }}
+      isWatching
+      onUpdate={onUpdate}
+      onDelete={jest.fn()}
+      isMobile
+    />
+  );
+
+  const numberButton = container.querySelector('button[aria-label="Editar capítulos vistos"]');
+  await act(async () => {
+    numberButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  const input = container.querySelector('input[aria-label="Editar capítulos vistos"]');
+  await act(async () => {
+    setInputValue(input, '27');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(onUpdate).toHaveBeenCalledTimes(1);
+  expect(onUpdate).toHaveBeenCalledWith(9, expect.objectContaining({
+    capitulos_vistos: 27
+  }));
+  expect(container.querySelector('.anime-details-overlay')).toBeNull();
+});
+
+test('AnimeCard permite escribir el número de capítulos en escritorio y cancelar con Escape', async () => {
+  const onUpdate = jest.fn().mockResolvedValue(true);
+  mount(
+    <AnimeCard
+      anime={{ id: 10, nombre: 'Sanji', tipo: 'Shonen', estado: 'viendo', capitulos_vistos: 5, calificacion: 0 }}
+      isWatching
+      onUpdate={onUpdate}
+      onDelete={jest.fn()}
+      isMobile={false}
+    />
+  );
+
+  const numberButton = container.querySelector('button[aria-label="Editar capítulos vistos"]');
+  await act(async () => {
+    numberButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  let input = container.querySelector('input[aria-label="Editar capítulos vistos"]');
+  await act(async () => {
+    setInputValue(input, '99');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await Promise.resolve();
+  });
+  await waitForCapsSave();
+  expect(onUpdate).not.toHaveBeenCalled();
+  expect(container.querySelector('input[aria-label="Editar capítulos vistos"]')).toBeNull();
+
+  await act(async () => {
+    container.querySelector('button[aria-label="Editar capítulos vistos"]')
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await Promise.resolve();
+  });
+  input = container.querySelector('input[aria-label="Editar capítulos vistos"]');
+  await act(async () => {
+    setInputValue(input, '14');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await Promise.resolve();
+  });
+  await flush();
+
+  expect(onUpdate).toHaveBeenCalledTimes(1);
+  expect(onUpdate).toHaveBeenCalledWith(10, expect.objectContaining({
+    capitulos_vistos: 14
   }));
   expect(container.querySelector('.anime-details-overlay')).toBeNull();
 });

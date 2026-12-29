@@ -605,6 +605,7 @@
     "actions": "Anime actions",
     "subtractChapter": "Subtract chapter",
     "addChapter": "Add chapter",
+    "editChapters": "Edit watched episodes",
     "removeChapter": "Remove a watched chapter",
     "markChapter": "Mark one more chapter",
     "abandoned": "Dropped",
