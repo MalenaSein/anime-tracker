@@ -50,7 +50,8 @@ app.use(helmet({
 const defaultOrigins = [
   'http://localhost:3000',
   'http://localhost:3001',
-  'https://malenasein.github.io'
+  'https://ryoiki.com.ar',
+  'https://www.ryoiki.com.ar'
 ];
 const allowedOrigins = (process.env.CORS_ORIGIN || defaultOrigins.join(','))
   .split(',')

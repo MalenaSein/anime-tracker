@@ -4,7 +4,7 @@ Aplicación web para gestionar tu colección de anime: estados, capítulos visto
 
 - **Frontend:** React (Create React App), Firebase Auth, PWA con Service Worker (offline solo del shell).
 - **Backend:** Node.js + Express, MySQL/TiDB, Firebase Admin, Web Push.
-- **Deploy:** frontend en GitHub Pages, backend en Render.
+- **Deploy:** frontend en GitHub Pages (`https://ryoiki.com.ar`), backend en Render (`https://api.ryoiki.com.ar`).
 
 ## Estructura
 
@@ -55,13 +55,16 @@ npm start
 
 - **Backend (Render):** definir las variables de `backend/.env.example` (incluidas las
   de pagos si se habilitan) y registrar el webhook del proveedor apuntando a
-  `https://<backend>/api/billing/webhook/<proveedor>` (`mercadopago` o `stripe`). El endpoint `GET /ping` sirve para mantenerlo
+  `https://api.ryoiki.com.ar/api/billing/webhook/<proveedor>` (`mercadopago` o `stripe`). El endpoint `GET /ping` sirve para mantenerlo
   despierto con UptimeRobot.
   - Si el servicio usa la raíz del repo: build `npm install`, start `npm start`.
     El `postinstall` de la raíz instala las dependencias de `backend/`.
   - Si el servicio usa `backend/` como Root Directory: build `npm ci`, start `npm start`.
+  - Custom domain: agregar `api.ryoiki.com.ar` en Render y crear el `CNAME` correspondiente en el DNS.
 - **Frontend (GitHub Pages):** el workflow `.github/workflows/deploy.yml` compila y
   publica `frontend/build`. Requiere los secrets `REACT_APP_FIREBASE_*`.
+  - Custom domain: `ryoiki.com.ar` en Settings → Pages, con registros `A` en el apex (NIC.ar)
+    y `CNAME` para `www`. En Firebase Console, agregar `ryoiki.com.ar` a los dominios autorizados.
 
 ### Persistencia de imágenes
 
@@ -173,7 +176,7 @@ defecto es **Mercado Pago Suscripciones** (`preapproval` sin plan asociado):
    - `BILLING_PROVIDER=mercadopago`
    - `MERCADOPAGO_ACCESS_TOKEN=APP_USR-...` (o `TEST-...` para sandbox)
    - `MERCADOPAGO_WEBHOOK_SECRET=...`
-   - `PUBLIC_APP_URL=https://<tu-frontend>/` (por ejemplo `https://malenasein.github.io/anime-tracker/`)
+   - `PUBLIC_APP_URL=https://ryoiki.com.ar/`
    - `PREMIUM_PRICE_CENTAVOS` y `PREMIUM_CURRENCY=ARS` (por ejemplo `499900` = ARS 4.999)
    - Opcional: `MERCADOPAGO_SANDBOX=true` para forzar `sandbox_init_point`; también se
      detecta automáticamente si el token empieza con `TEST-`.

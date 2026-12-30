@@ -22,7 +22,7 @@ jobs:
     steps:
       - name: Disparar scheduler
         env:
-          BACKEND_URL: ${{ secrets.BACKEND_URL || 'https://anime-tracker-yape.onrender.com' }}
+          BACKEND_URL: ${{ secrets.BACKEND_URL || 'https://api.ryoiki.com.ar' }}
           INTERNAL_CRON_SECRET: ${{ secrets.INTERNAL_CRON_SECRET }}
         run: |
           if [ -z "$INTERNAL_CRON_SECRET" ]; then

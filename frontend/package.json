@@ -2,7 +2,7 @@
   "name": "anime-tracker-frontend",
   "version": "2.0.0",
   "private": true,
-  "homepage": "https://MalenaSein.github.io/anime-tracker",
+  "homepage": "https://ryoiki.com.ar",
   "dependencies": {
     "firebase": "^12.11.0",
     "lucide-react": "^0.263.1",

@@ -282,15 +282,15 @@ test('buildNotificationLinks usa la URL de streaming o cae al calendario de la a
   const previousAppUrl = process.env.PUBLIC_APP_URL;
   try {
     delete process.env.PUBLIC_APP_URL;
-    assert.equal(getAppBaseUrl(), 'https://malenasein.github.io/anime-tracker/');
+    assert.equal(getAppBaseUrl(), 'https://ryoiki.com.ar/');
 
     const fallback = buildNotificationLinks('http://insegura.example/anime');
     assert.equal(fallback.targetUrl, '?view=calendar');
-    assert.equal(fallback.fallbackUrl, 'https://malenasein.github.io/anime-tracker/?view=calendar');
+    assert.equal(fallback.fallbackUrl, 'https://ryoiki.com.ar/?view=calendar');
 
     const valid = buildNotificationLinks('https://www.crunchyroll.com/watch/123');
     assert.equal(valid.targetUrl, 'https://www.crunchyroll.com/watch/123');
-    assert.equal(valid.fallbackUrl, 'https://malenasein.github.io/anime-tracker/?view=calendar');
+    assert.equal(valid.fallbackUrl, 'https://ryoiki.com.ar/?view=calendar');
 
     const home = buildNotificationLinks('https://www.crunchyroll.com');
     assert.equal(home.targetUrl, 'https://www.crunchyroll.com');

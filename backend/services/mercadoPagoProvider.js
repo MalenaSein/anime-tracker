@@ -14,7 +14,7 @@ function providerError(message, statusCode, code) {
 }
 
 function getAppBaseUrl() {
-  return (process.env.PUBLIC_APP_URL || 'https://malenasein.github.io/anime-tracker').replace(/\/+$/, '');
+  return (process.env.PUBLIC_APP_URL || 'https://ryoiki.com.ar').replace(/\/+$/, '');
 }
 
 // URL pública del backend para autoregistrar el webhook de la suscripción.

@@ -128,7 +128,7 @@ test('createCheckoutSession de Mercado Pago crea preapproval pendiente y quita a
     BILLING_PROVIDER: 'mercadopago',
     MERCADOPAGO_ACCESS_TOKEN: 'APP_USR-token',
     MERCADOPAGO_WEBHOOK_SECRET: 'mp_secret',
-    PUBLIC_APP_URL: 'https://malenasein.github.io/anime-tracker/',
+    PUBLIC_APP_URL: 'https://ryoiki.com.ar/',
     PREMIUM_PRICE_CENTAVOS: '4999',
     PREMIUM_CURRENCY: 'ARS'
   });
@@ -154,7 +154,7 @@ test('createCheckoutSession de Mercado Pago crea preapproval pendiente y quita a
     assert.equal(payload.status, 'pending');
     assert.equal(payload.external_reference, '7');
     assert.equal(payload.payer_email, 'ana@example.com');
-    assert.equal(payload.back_url, 'https://malenasein.github.io/anime-tracker/?billing=success');
+    assert.equal(payload.back_url, 'https://ryoiki.com.ar/?billing=success');
     assert.deepEqual(payload.auto_recurring, {
       frequency: 1,
       frequency_type: 'months',

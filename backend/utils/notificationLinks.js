@@ -1,6 +1,6 @@
 const { isValidHttpsUrl } = require('./validation');
 
-const DEFAULT_APP_URL = 'https://malenasein.github.io/anime-tracker/';
+const DEFAULT_APP_URL = 'https://ryoiki.com.ar/';
 const DEFAULT_FALLBACK_LINK = '?view=calendar';
 
 function getAppBaseUrl() {
