@@ -8,7 +8,7 @@ async function seedHouseAdCampaign() {
   const clickUrl = process.env.ADS_HOUSE_LINK_URL;
   if (!clickUrl || !/^https:\/\//i.test(clickUrl)) return;
 
-  const title = (process.env.ADS_HOUSE_TITLE || 'Anime Tracker Premium').slice(0, 120);
+  const title = (process.env.ADS_HOUSE_TITLE || 'Ryoiki Premium').slice(0, 120);
   const body = process.env.ADS_HOUSE_BODY ? process.env.ADS_HOUSE_BODY.slice(0, 255) : null;
   const imageUrl = process.env.ADS_HOUSE_IMAGE_URL || null;
 

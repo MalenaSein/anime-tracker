@@ -47,7 +47,7 @@ test('ScheduleCalendar crea un horario para un anime', async () => {
   });
 
   // Fija el día mostrado en Lunes (0) para que el test no dependa de la fecha.
-  window.sessionStorage.setItem('animeTracker:calendarDay', '0');
+  window.sessionStorage.setItem('ryoiki:calendarDay', '0');
   window.innerWidth = 480;
   mount(<ScheduleCalendar animes={[{ id: 5, nombre: 'One Piece', estado: 'viendo' }]} />);
   await flush();
@@ -98,7 +98,7 @@ test('ScheduleCalendar permite editar un horario existente', async () => {
   });
 
   // Fija el día mostrado en Lunes (0) para que el test no dependa de la fecha.
-  window.sessionStorage.setItem('animeTracker:calendarDay', '0');
+  window.sessionStorage.setItem('ryoiki:calendarDay', '0');
   window.innerWidth = 480;
   mount(<ScheduleCalendar animes={[{ id: 5, nombre: 'One Piece', estado: 'viendo' }]} />);
   await flush();
@@ -149,12 +149,12 @@ test('en mobile el calendario abre en el día actual y lo marca como Hoy', async
   const index = todayIndex();
   expect(container.textContent).toContain(DAY_NAMES[index]);
   expect(container.textContent).toContain('Hoy');
-  expect(window.sessionStorage.getItem('animeTracker:calendarDay')).toBe(String(index));
+  expect(window.sessionStorage.getItem('ryoiki:calendarDay')).toBe(String(index));
 });
 
 test('en mobile el calendario conserva el día guardado en sessionStorage', async () => {
   const stored = (todayIndex() + 1) % 7;
-  window.sessionStorage.setItem('animeTracker:calendarDay', String(stored));
+  window.sessionStorage.setItem('ryoiki:calendarDay', String(stored));
   scheduleAPI.getAll.mockResolvedValue([]);
 
   window.innerWidth = 480;
@@ -179,5 +179,5 @@ test('en mobile al navegar se persiste el nuevo día', async () => {
     nextButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 
-  expect(window.sessionStorage.getItem('animeTracker:calendarDay')).toBe(String(next));
+  expect(window.sessionStorage.getItem('ryoiki:calendarDay')).toBe(String(next));
 });

@@ -24,7 +24,7 @@ export const NAV_QUERY_KEYS = ['view', 'social', 'tab', 'club', 'chat'];
 
 // Claves de sessionStorage usadas para conservar subestados de navegación
 // (sobreviven a la recarga, se limpian al cerrar la pestaña y al cerrar sesión).
-export const CALENDAR_DAY_KEY = 'animeTracker:calendarDay';
+export const CALENDAR_DAY_KEY = 'ryoiki:calendarDay';
 export const NAV_STORAGE_KEYS = [CALENDAR_DAY_KEY];
 
 export const readStoredDay = () => {

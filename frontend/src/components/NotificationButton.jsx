@@ -3,7 +3,7 @@ import { Bell, BellOff, BellRing, Loader2 } from 'lucide-react';
 import { apiFetch } from '../services/api';
 import { useI18n } from '../i18n';
 
-// PUBLIC_URL es /anime-tracker en GitHub Pages, '' en localhost
+// PUBLIC_URL es la base del sitio ('' en la raíz de producción y en localhost)
 const SW_URL = (process.env.PUBLIC_URL || '') + '/sw-anime.js';
 
 function urlBase64ToUint8Array(base64String) {

@@ -1,4 +1,4 @@
-# Plan de auditoría y correcciones — Anime Tracker
+# Plan de auditoría y correcciones — Ryoiki
 
 Fecha: 2026-12-27.
 Alcance: revisión completa de `backend/` y `frontend/src/`, esquema de base de datos, tests y build de producción. No se ejecutaron pruebas E2E contra la base de producción ni pagos reales.
@@ -211,7 +211,7 @@ cd frontend && CI=true node node_modules/react-scripts/bin/react-scripts.js test
 cd frontend && CI=false node node_modules/react-scripts/bin/react-scripts.js build
 
 # Health de producción
-curl -s https://anime-tracker-yape.onrender.com/health
+curl -s https://api.ryoiki.com.ar/health
 ```
 
 ---

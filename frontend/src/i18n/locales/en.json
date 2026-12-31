@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Anime Tracker",
+    "name": "Ryoiki",
     "tagline": "Manage your anime collection"
   },
   "common": {
@@ -84,7 +84,7 @@
     "verify": {
       "title": "Verify your email",
       "subtitle": "We sent a link to {email}. Confirm it to activate your account.",
-      "info": "If you had a previous Anime Tracker account with this same email, verifying it links it automatically. You can also sign in with Google using that email. Didn't get the email? Check spam or resend it.",
+      "info": "If you had a previous Ryoiki account with this same email, verifying it links it automatically. You can also sign in with Google using that email. Didn't get the email? Check spam or resend it.",
       "check": "I've verified my email",
       "checking": "Checking...",
       "resend": "Resend verification email",

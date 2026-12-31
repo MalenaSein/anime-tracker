@@ -102,7 +102,7 @@ test('usa Kitsu como fallback cuando AniList no encuentra el título', async () 
   assert.equal(data.season, 'SPRING');
   assert.equal(data.season_year, 2019);
   const kitsuCall = fetchCalls.find((call) => call.url.includes('kitsu'));
-  assert.equal(kitsuCall.options.headers['User-Agent'].startsWith('anime-tracker/'), true);
+  assert.equal(kitsuCall.options.headers['User-Agent'].startsWith('ryoiki/'), true);
   assert.equal(fetchCalls.filter((call) => call.url.includes('jikan')).length, 0);
 });
 

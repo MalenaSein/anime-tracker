@@ -1,7 +1,7 @@
 // ============================================
 // SERVICE WORKER REGISTRATION
 // Fix: apunta a sw-anime.js (no a service-worker.js)
-// Fix: scope correcto para GitHub Pages /anime-tracker/
+// Fix: scope correcto para GitHub Pages (base raíz /)
 // ============================================
 
 const isLocalhost = Boolean(
@@ -18,7 +18,7 @@ export function register(config) {
 
   window.addEventListener('load', () => {
     // Fix crítico #1: el nombre correcto es sw-anime.js, no service-worker.js
-    // Fix crítico #2: PUBLIC_URL da el base path correcto (/anime-tracker en producción)
+    // Fix crítico #2: PUBLIC_URL da el base path correcto ('' en la raíz de producción)
     const swUrl = `${process.env.PUBLIC_URL || ''}/sw-anime.js`;
 
     if (isLocalhost) {

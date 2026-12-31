@@ -1,4 +1,4 @@
-# Anime Tracker
+# Ryoiki
 
 Aplicación web para gestionar tu colección de anime: estados, capítulos vistos, calificaciones, estadísticas, calendario de emisión y notificaciones push.
 

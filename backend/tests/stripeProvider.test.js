@@ -48,7 +48,7 @@ const STRIPE_ENV = {
   STRIPE_SECRET_KEY: 'sk_test_123',
   STRIPE_PRICE_PREMIUM: 'price_premium',
   STRIPE_WEBHOOK_SECRET: 'whsec_test',
-  PUBLIC_APP_URL: 'https://example.com/anime-tracker'
+  PUBLIC_APP_URL: 'https://example.com/ryoiki'
 };
 
 // Stub de db.query que responde a las consultas que hace syncSubscription y el

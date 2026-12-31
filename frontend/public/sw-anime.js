@@ -1,13 +1,13 @@
 // ============================================
-// SERVICE WORKER - ANIME TRACKER PWA
-// Fix: rutas corregidas para GitHub Pages (/anime-tracker/)
+// SERVICE WORKER - RYOIKI PWA
+// Fix: rutas corregidas para GitHub Pages (base raíz /)
 // Fix: push notifications funcionan con app cerrada
 // ============================================
 
-const CACHE_NAME = 'anime-tracker-v5';
-const RUNTIME_CACHE = 'anime-tracker-runtime-v5';
+const CACHE_NAME = 'ryoiki-v6';
+const RUNTIME_CACHE = 'ryoiki-runtime-v6';
 
-// Base path dinámico: funciona en GitHub Pages (/anime-tracker),
+// Base path dinámico: funciona en GitHub Pages (base raíz),
 // en localhost y en cualquier dominio raíz.
 const BASE_PATH = (() => {
   try {
@@ -166,7 +166,7 @@ self.addEventListener('push', (event) => {
   console.log('📩 Push recibido (app puede estar cerrada)');
 
   let data = {
-    title: '🎬 Anime Tracker',
+    title: '🎬 Ryoiki',
     body: 'Nuevo episodio disponible',
     icon: `${BASE_PATH}/icons/icon-192x192.png`,
     badge: `${BASE_PATH}/icons/icon-192x192.png`,

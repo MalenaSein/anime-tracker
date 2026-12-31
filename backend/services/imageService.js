@@ -134,7 +134,7 @@ async function obtenerDatosKitsu(nombreAnime) {
     const response = await fetchWithRetries(searchUrl, {
       headers: {
         Accept: 'application/vnd.api+json',
-        'User-Agent': 'anime-tracker/2.0 (+https://github.com/MalenaSein/anime-tracker)'
+        'User-Agent': 'ryoiki/2.0 (+https://ryoiki.com.ar)'
       }
     });
 

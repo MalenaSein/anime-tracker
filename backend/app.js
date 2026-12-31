@@ -231,7 +231,7 @@ app.get('/health', (req, res) => {
 // ============================================
 app.get('/', (req, res) => {
   res.json({
-    message: 'API de Anime Tracker funcionando',
+    message: 'API de Ryoiki funcionando',
     version: '2.0.0',
     commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'unknown',
     db: dbState.ready ? 'ready' : 'unavailable',

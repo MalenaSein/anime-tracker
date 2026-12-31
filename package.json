@@ -1,8 +1,8 @@
 {
-  "name": "anime-tracker",
+  "name": "ryoiki",
   "version": "2.0.0",
   "private": true,
-  "description": "Monorepo de Anime Tracker: backend Express + frontend React",
+  "description": "Monorepo de Ryoiki: backend Express + frontend React",
   "engines": {
     "node": ">=20"
   },

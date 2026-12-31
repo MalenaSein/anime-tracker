@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "2.0.0",
-  "description": "Backend para Anime Tracker con MySQL y notificaciones push",
+  "description": "Backend para Ryoiki con MySQL y notificaciones push",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -26,7 +26,7 @@ if (!pushConfigured) {
   logger.warn('   Ejecuta: npx web-push generate-vapid-keys');
 } else {
   webpush.setVapidDetails(
-    process.env.VAPID_EMAIL || 'mailto:admin@animetracker.com',
+    process.env.VAPID_EMAIL || 'mailto:admin@ryoiki.com.ar',
     process.env.VAPID_PUBLIC_KEY,
     process.env.VAPID_PRIVATE_KEY
   );
@@ -154,9 +154,9 @@ const sendPushToUser = async (userId, notification = {}) => {
     }
 
     const payload = JSON.stringify({
-      title: notification.title || '🔔 Anime Tracker',
+      title: notification.title || '🔔 Ryoiki',
       body: notification.body || '',
-      tag: notification.tag || `anime-tracker-${Date.now()}`,
+      tag: notification.tag || `ryoiki-${Date.now()}`,
       icon: notification.icon || undefined,
       badge: notification.badge || undefined,
       data: {

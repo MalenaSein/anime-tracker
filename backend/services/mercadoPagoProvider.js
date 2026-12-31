@@ -161,7 +161,7 @@ async function createCheckoutSession(userId, options = {}) {
   const amount = dbPrice > 0 ? dbPrice / 100 : getPremiumAmount();
   const currency = (plans[0]?.moneda || process.env.PREMIUM_CURRENCY || 'ARS').trim().toUpperCase();
   const preapprovalBody = {
-    reason: 'Anime Tracker Premium',
+    reason: 'Ryoiki Premium',
     external_reference: String(userId),
     payer_email: options.email,
     back_url: `${config.appBaseUrl}/?billing=success`,
