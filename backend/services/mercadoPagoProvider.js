@@ -256,18 +256,19 @@ async function resolveSubscriptionUser(connection, existingUserId, externalRefer
 }
 
 async function upsertSubscription(connection, preapproval) {
-  if (!preapproval?.id) return;
+  if (!preapproval?.id) return null;
 
   const providerSubscriptionId = String(preapproval.id);
 
   const [existing] = await connection.query(
-    `SELECT id, user_id
+    `SELECT id, user_id, status
      FROM subscriptions
      WHERE provider = 'mercadopago' AND provider_subscription_id = ?
      LIMIT 1`,
     [providerSubscriptionId]
   );
 
+  const previousStatus = existing[0]?.status || null;
   const userId = await resolveSubscriptionUser(
     connection,
     existing[0]?.user_id,
@@ -276,7 +277,7 @@ async function upsertSubscription(connection, preapproval) {
 
   if (!userId) {
     logger.warn(`⚠️ Webhook de Mercado Pago sin usuario asociado para suscripción ${preapproval.id}`);
-    return;
+    return null;
   }
 
   const plan = await getPremiumPlan(connection);
@@ -299,6 +300,16 @@ async function upsertSubscription(connection, preapproval) {
        updated_at = CURRENT_TIMESTAMP`,
     [userId, plan.id, status, providerSubscriptionId, customerId, periodEnd]
   );
+
+  return {
+    userId,
+    provider: 'mercadopago',
+    providerSubscriptionId,
+    planId: plan.id,
+    previousStatus,
+    status,
+    currentPeriodEnd: periodEnd
+  };
 }
 
 function extractPreapprovalId(resource) {
@@ -348,11 +359,21 @@ async function resolvePreapprovalForPayment(config, eventType, dataId) {
   return findPreapprovalByExternalReference(config, extractExternalReference(resource));
 }
 
+// Marca la transición como renovación cuando ya había una suscripción activa
+// (es decir, el cobro corresponde a un ciclo recurrente, no al alta).
+function markRenewalIfRecurring(transition) {
+  if (!transition) return transition;
+  if (transition.previousStatus === 'active' || transition.previousStatus === 'trialing') {
+    transition.reason = 'renewal';
+  }
+  return transition;
+}
+
 async function processWebhookEvent(connection, eventType, dataId, config) {
   if (eventType === 'subscription_preapproval' || eventType === 'preapproval') {
     const preapproval = await mpRequest(config, `/preapproval/${encodeURIComponent(dataId)}`);
-    await upsertSubscription(connection, preapproval);
-    return;
+    const transition = await upsertSubscription(connection, preapproval);
+    return transition ? [transition] : [];
   }
 
   if (eventType === 'subscription_authorized_payment' || eventType === 'authorized_payment') {
@@ -362,21 +383,44 @@ async function processWebhookEvent(connection, eventType, dataId, config) {
       || payment.auto_recurring?.preapproval_id;
     if (preapprovalId) {
       const preapproval = await mpRequest(config, `/preapproval/${encodeURIComponent(preapprovalId)}`);
-      await upsertSubscription(connection, preapproval);
+      const transition = markRenewalIfRecurring(await upsertSubscription(connection, preapproval));
+      return transition ? [transition] : [];
     }
-    return;
+    return [];
   }
 
   if (eventType === 'payment' || eventType === 'merchant_order') {
     const preapproval = await resolvePreapprovalForPayment(config, eventType, dataId);
     if (preapproval) {
-      await upsertSubscription(connection, preapproval);
-      return;
+      const transition = markRenewalIfRecurring(await upsertSubscription(connection, preapproval));
+      return transition ? [transition] : [];
     }
     // Pago sin suscripción asociada (pago único): queda registrado en
     // billing_events para auditoría pero no cambia entitlements.
     logger.info(`ℹ️ Webhook de Mercado Pago "${eventType}" registrado (pago único sin suscripción)`);
+    return [];
+  }
+
+  return [];
+}
+
+// Envía los correos derivados de las transiciones, fuera de la transacción y
+// sin bloquear la respuesta del webhook. Es best-effort.
+function dispatchTransitions(transitions) {
+  if (!Array.isArray(transitions) || transitions.length === 0) return;
+
+  let handleTransition;
+  try {
+    ({ handleTransition } = require('./billingEmails'));
+  } catch (error) {
+    logger.warn('⚠️ No se pudo cargar el servicio de correos:', error.message);
     return;
+  }
+
+  for (const transition of transitions) {
+    Promise.resolve()
+      .then(() => handleTransition(transition))
+      .catch((error) => logger.warn('⚠️ No se pudo enviar el correo de suscripción:', error.message));
   }
 }
 
@@ -426,8 +470,9 @@ async function handleWebhook(req) {
       [eventId, eventType || 'unknown', serializeBillingPayload(body)]
     );
 
-    await processWebhookEvent(connection, eventType, dataId, config);
+    const transitions = await processWebhookEvent(connection, eventType, dataId, config);
     await connection.commit();
+    dispatchTransitions(transitions);
     return { received: true, duplicate: false };
   } catch (error) {
     await connection.rollback().catch(() => {});
@@ -456,7 +501,8 @@ async function syncSubscription(userId) {
   const status = mapMercadoPagoStatus(preapproval.status);
   if (status !== 'active') return { synced: false, status };
 
-  await upsertSubscription(db, preapproval);
+  const transition = await upsertSubscription(db, preapproval);
+  dispatchTransitions(transition ? [transition] : []);
   return { synced: true, status };
 }
 
@@ -474,6 +520,7 @@ module.exports = {
   createPortalSession,
   handleWebhook,
   syncSubscription,
+  upsertSubscription,
   verifyMercadoPagoSignature,
   mapMercadoPagoStatus,
   normalizeMercadoPagoCheckoutUrl,

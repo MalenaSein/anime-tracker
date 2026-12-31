@@ -208,12 +208,41 @@ con una entidad de EE. UU. u otro país soportado por Stripe; no sirve para una 
 argentina local. Para usarla: `BILLING_ENABLED=true`, `BILLING_PROVIDER=stripe`,
 `STRIPE_SECRET_KEY`, `STRIPE_PRICE_PREMIUM`, `STRIPE_WEBHOOK_SECRET`, `PUBLIC_APP_URL`, y
 registrar el webhook con `checkout.session.completed`, `customer.subscription.created`,
-`customer.subscription.updated`, `customer.subscription.deleted` e
-`invoice.payment_failed`.
+`customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`
+e `invoice.paid` (o `invoice.payment_succeeded`), estos últimos para los correos de renovación.
 
 El frontend usa `useEntitlements`, abre el checkout desde el panel **Premium** del perfil,
 permite cancelar/gestionar la suscripción y muestra el estado de configuración. `AdSlot`
 no renderiza nada mientras `adsEnabled` sea falso.
+
+### Emails de suscripción (Resend)
+
+Los cambios de estado de la suscripción disparan correos transaccionales con **Resend**
+(HTML inline, en el idioma del usuario):
+
+- **Alta Premium**: al pasar de gratis/cancelado/pago fallido a `active`/`trialing`.
+- **Renovación**: en cada cobro recurrente exitoso (Stripe `invoice.paid`/`invoice.payment_succeeded`
+  con `billing_reason = subscription_cycle`; Mercado Pago `authorized_payment`, o `payment`
+  cuando ya había una suscripción activa).
+- **Pago fallido**: al pasar a `past_due`.
+- **Cancelación**: al pasar a `canceled`.
+- **Recordatorio de vencimiento**: un correo diario a quienes están a punto de renovar
+  (`RENEWAL_REMINDER_DAYS`, por defecto 3).
+
+Para activarlos:
+
+1. Creá una cuenta en Resend y **verificá el dominio** (DKIM/SPF).
+2. Definí `RESEND_API_KEY` y `EMAIL_FROM` (con el dominio verificado, ej.
+   `Ryoiki <premium@ryoiki.com.ar>`). Opcional: `EMAIL_REPLY_TO`.
+3. Sin estas variables los correos se omiten (no rompen los webhooks).
+
+Los correos se envían **fuera de la transacción** del webhook y en modo *best-effort*: si
+Resend falla, se registra y el webhook sigue OK. La tabla `email_events` evita reenvíos
+(idempotencia por suscripción/período) y sirve de auditoría. El envío usa `idempotencyKey`
+de Resend como segunda barrera. `GET /health` expone `email.configured`.
+
+El recordatorio diario corre dentro del proceso (10:00, `SCHEDULER_TIMEZONE`) y también se
+dispara desde `POST /api/internal/run-scheduler` para hosts que suspenden el servicio.
 
 ## Amigos, clubes y notificaciones
 
@@ -260,7 +289,8 @@ duerme**. Para garantizarlo hay un endpoint interno que dispara una pasada:
 - El workflow `.github/workflows/keep-alive.yml` lo llama cada 5 minutos (requiere los secrets
   `INTERNAL_CRON_SECRET` y, opcionalmente, `BACKEND_URL`). Además de disparar el scheduler,
   mantiene despierto al servicio.
-- `GET /health` expone `push.configured` y `push.schedulerRunning` para diagnóstico rápido.
+- `GET /health` expone `push.configured` y `push.schedulerRunning` para diagnóstico rápido
+  (y `email.configured` para los correos de suscripción).
 - Los episodios también se registran como notificación in-app (`type: calendar`), visibles en la
   campanita aunque el push falle.
 

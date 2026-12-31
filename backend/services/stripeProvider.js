@@ -176,7 +176,8 @@ async function syncSubscription(userId) {
   const status = mapStripeStatus(subscription.status);
   if (status !== 'active' && status !== 'trialing') return { synced: false, status };
 
-  await upsertSubscription(db, subscription, reference);
+  const transition = await upsertSubscription(db, subscription, reference);
+  dispatchTransitions(transition ? [transition] : []);
   return { synced: true, status };
 }
 
@@ -198,26 +199,27 @@ function getSubscriptionUserId(subscription, fallbackUserId) {
 }
 
 async function upsertSubscription(connection, subscription, fallbackUserId) {
-  if (!subscription?.id) return;
+  if (!subscription?.id) return null;
 
   const [existing] = await connection.query(
-    `SELECT id, user_id FROM subscriptions
+    `SELECT id, user_id, status FROM subscriptions
      WHERE provider = 'stripe' AND provider_subscription_id = ?
      LIMIT 1`,
     [subscription.id]
   );
 
+  const previousStatus = existing[0]?.status || null;
   const userId = existing[0]?.user_id || getSubscriptionUserId(subscription, fallbackUserId);
   if (!userId) {
     logger.warn(`⚠️ Webhook de Stripe sin usuario asociado para suscripción ${subscription.id}`);
-    return;
+    return null;
   }
 
   // Validar que el usuario exista antes de insertar (la FK fallaría si no).
   const [userRows] = await connection.query('SELECT id FROM usuarios WHERE id = ? LIMIT 1', [userId]);
   if (userRows.length === 0) {
     logger.warn(`⚠️ Webhook de Stripe con usuario inexistente ${userId} para suscripción ${subscription.id}`);
-    return;
+    return null;
   }
 
   const planId = await getPremiumPlanId(connection);
@@ -243,8 +245,20 @@ async function upsertSubscription(connection, subscription, fallbackUserId) {
        updated_at = CURRENT_TIMESTAMP`,
     [userId, planId, status, subscription.id, customerId, periodEnd]
   );
+
+  return {
+    userId,
+    provider: 'stripe',
+    providerSubscriptionId: String(subscription.id),
+    planId,
+    previousStatus,
+    status,
+    currentPeriodEnd: periodEnd
+  };
 }
 
+// Procesa un evento del webhook y devuelve las transiciones de suscripción que
+// puedan ameritar un correo (vacío si nada cambió).
 async function processWebhookEvent(connection, event, config) {
   const object = event.data?.object || {};
 
@@ -252,30 +266,86 @@ async function processWebhookEvent(connection, event, config) {
     const subscriptionId = typeof object.subscription === 'string'
       ? object.subscription
       : object.subscription?.id;
-    if (!subscriptionId) return;
+    if (!subscriptionId) return [];
     const subscription = await stripeRequest(config, `/subscriptions/${subscriptionId}`, { method: 'GET' });
-    await upsertSubscription(connection, subscription, object.client_reference_id);
-    return;
+    const transition = await upsertSubscription(connection, subscription, object.client_reference_id);
+    return transition ? [transition] : [];
   }
 
   if (event.type === 'customer.subscription.created'
     || event.type === 'customer.subscription.updated'
     || event.type === 'customer.subscription.deleted') {
-    await upsertSubscription(connection, object);
-    return;
+    const transition = await upsertSubscription(connection, object);
+    return transition ? [transition] : [];
+  }
+
+  if (event.type === 'invoice.paid' || event.type === 'invoice.payment_succeeded') {
+    const subscriptionId = typeof object.subscription === 'string'
+      ? object.subscription
+      : object.subscription?.id || object.parent?.subscription_details?.subscription;
+    if (!subscriptionId) return [];
+    const subscription = await stripeRequest(config, `/subscriptions/${subscriptionId}`, { method: 'GET' });
+    const transition = await upsertSubscription(connection, subscription, object.client_reference_id);
+    // Solo avisamos de renovación en cobros de ciclo; la primera alta ya se
+    // notifica desde checkout.session.completed / customer.subscription.created.
+    if (transition && object.billing_reason === 'subscription_cycle') {
+      transition.reason = 'renewal';
+      return [transition];
+    }
+    return [];
   }
 
   if (event.type === 'invoice.payment_failed') {
     const subscriptionId = typeof object.subscription === 'string'
       ? object.subscription
       : object.subscription?.id || object.parent?.subscription_details?.subscription;
-    if (subscriptionId) {
-      await connection.query(
-        `UPDATE subscriptions SET status = 'past_due', updated_at = CURRENT_TIMESTAMP
-         WHERE provider = 'stripe' AND provider_subscription_id = ?`,
-        [subscriptionId]
-      );
-    }
+    if (!subscriptionId) return [];
+
+    await connection.query(
+      `UPDATE subscriptions SET status = 'past_due', updated_at = CURRENT_TIMESTAMP
+       WHERE provider = 'stripe' AND provider_subscription_id = ?`,
+      [subscriptionId]
+    );
+
+    const [rows] = await connection.query(
+      `SELECT user_id, plan_id, current_period_end FROM subscriptions
+       WHERE provider = 'stripe' AND provider_subscription_id = ?
+       LIMIT 1`,
+      [subscriptionId]
+    );
+    if (!rows[0]) return [];
+
+    return [{
+      userId: rows[0].user_id,
+      provider: 'stripe',
+      providerSubscriptionId: String(subscriptionId),
+      planId: rows[0].plan_id,
+      previousStatus: 'active',
+      status: 'past_due',
+      currentPeriodEnd: rows[0].current_period_end
+    }];
+  }
+
+  return [];
+}
+
+// Envía los correos derivados de las transiciones, fuera de la transacción y
+// sin bloquear la respuesta del webhook. Es best-effort.
+function dispatchTransitions(transitions) {
+  if (!Array.isArray(transitions) || transitions.length === 0) return;
+
+  let handleTransition;
+  try {
+    ({ handleTransition } = require('./billingEmails'));
+  } catch (error) {
+    logger.warn('⚠️ No se pudo cargar el servicio de correos:', error.message);
+    return;
+  }
+
+  for (const transition of transitions) {
+    Promise.resolve()
+      .then(() => handleTransition(transition))
+      .catch((error) => logger.warn('⚠️ No se pudo enviar el correo de suscripción:', error.message));
   }
 }
 
@@ -321,8 +391,9 @@ async function handleWebhook(req) {
       [event.id, event.type, serializeBillingPayload(event)]
     );
 
-    await processWebhookEvent(connection, event, config);
+    const transitions = await processWebhookEvent(connection, event, config);
     await connection.commit();
+    dispatchTransitions(transitions);
     return { received: true, duplicate: false };
   } catch (error) {
     await connection.rollback().catch(() => {});
@@ -349,6 +420,7 @@ module.exports = {
   createPortalSession,
   syncSubscription,
   handleWebhook,
+  upsertSubscription,
   verifyStripeSignature,
   mapStripeStatus,
   isBillingConfigured

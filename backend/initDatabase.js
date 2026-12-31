@@ -46,7 +46,7 @@ async function initDatabase() {
           'usuarios', 'animes', 'schedules', 'push_subscriptions',
           'anime_ratings', 'streaming_services', 'anime_streaming',
           'user_profiles', 'user_stats', 'xp_events', 'achievements', 'user_achievements',
-          'plans', 'subscriptions', 'billing_events',
+          'plans', 'subscriptions', 'billing_events', 'email_events',
           'friendships', 'clubs', 'club_members', 'notifications',
           'club_posts', 'club_post_reactions', 'club_messages', 'club_invitations', 'notification_settings',
           'schedule_notifications', 'ad_campaigns', 'ad_impressions',
@@ -687,6 +687,31 @@ async function initDatabase() {
       logger.info('✅ Tabla "billing_events" creada');
     } else {
       logger.info('✅ Tabla "billing_events" verificada');
+    }
+
+    // ============================================
+    // TABLA EMAIL_EVENTS (idempotencia y auditoría de correos)
+    // ============================================
+    // Registra cada correo transaccional enviado. El UNIQUE de dedupe_key evita
+    // reenviar el mismo correo (reintentos de webhook, recordatorios, syncs).
+    if (!tableExists('email_events')) {
+      await db.query(`
+        CREATE TABLE email_events (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          user_id INT NULL,
+          type VARCHAR(40) NOT NULL,
+          provider VARCHAR(30) NULL,
+          provider_subscription_id VARCHAR(255) NULL,
+          dedupe_key VARCHAR(255) NOT NULL,
+          sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_email_event (dedupe_key),
+          INDEX idx_email_events_user (user_id, sent_at),
+          FOREIGN KEY (user_id) REFERENCES usuarios(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      logger.info('✅ Tabla "email_events" creada');
+    } else {
+      logger.info('✅ Tabla "email_events" verificada');
     }
 
     // ============================================

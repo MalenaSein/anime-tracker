@@ -4,6 +4,7 @@ const { app, dbState, missingEnv, DB_RETRY_MS } = require('./app');
 const initDatabase = require('./initDatabase');
 const { scheduleNotifications } = require('./jobs/notificationScheduler');
 const { scheduleMetadataEnrichment } = require('./jobs/metadataScheduler');
+const { scheduleBillingEmails } = require('./jobs/billingEmailScheduler');
 const logger = require('./utils/logger');
 
 // JWT_SECRET solo es necesario para los usuarios legacy (token propio).
@@ -42,6 +43,7 @@ async function initializeDatabase() {
     dbState.lastError = null;
     scheduleNotifications();
     scheduleMetadataEnrichment();
+    scheduleBillingEmails();
   } catch (error) {
     dbState.ready = false;
     dbState.lastError = describeDbError(error);

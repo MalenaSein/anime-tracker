@@ -190,3 +190,51 @@ test('billingProvider sin proveedor reconcilia todos los configurados', async ()
     restoreEnv();
   }
 });
+
+function fakeConnection(existingRow) {
+  return {
+    async query(sql) {
+      if (sql.includes('SELECT id, user_id, status FROM subscriptions')) {
+        return [existingRow ? [existingRow] : []];
+      }
+      if (sql.includes('SELECT id FROM usuarios')) return [[{ id: 7 }]];
+      if (sql.includes('FROM plans')) return [[{ id: 2 }]];
+      if (sql.includes('INSERT INTO subscriptions')) return [{ insertId: 1 }];
+      return [[]];
+    }
+  };
+}
+
+test('upsertSubscription devuelve la transición con el estado previo', async () => {
+  const restoreEnv = withEnv(STRIPE_ENV);
+  try {
+    const transition = await stripeProvider.upsertSubscription(
+      fakeConnection({ id: 1, user_id: 7, status: 'past_due' }),
+      subscriptionResponse(),
+      '7'
+    );
+    assert.equal(transition.userId, 7);
+    assert.equal(transition.provider, 'stripe');
+    assert.equal(transition.providerSubscriptionId, 'sub_1');
+    assert.equal(transition.previousStatus, 'past_due');
+    assert.equal(transition.status, 'active');
+    assert.ok(transition.currentPeriodEnd instanceof Date);
+  } finally {
+    restoreEnv();
+  }
+});
+
+test('upsertSubscription de una suscripción nueva no tiene estado previo', async () => {
+  const restoreEnv = withEnv(STRIPE_ENV);
+  try {
+    const transition = await stripeProvider.upsertSubscription(
+      fakeConnection(null),
+      subscriptionResponse(),
+      '7'
+    );
+    assert.equal(transition.previousStatus, null);
+    assert.equal(transition.status, 'active');
+  } finally {
+    restoreEnv();
+  }
+});

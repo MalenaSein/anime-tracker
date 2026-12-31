@@ -29,6 +29,7 @@ const internalRoutes = require('./routes/internalRoutes');
 const adsRoutes = require('./routes/adsRoutes');
 const listRoutes = require('./routes/listRoutes');
 const { isPushConfigured } = require('./services/pushNotificationService');
+const { isEmailConfigured } = require('./services/emailService');
 const { isSchedulerRunning } = require('./jobs/notificationScheduler');
 const { UPLOAD_DIR, PUBLIC_UPLOAD_PATH, MEDIA_FOLDERS } = require('./config/storage');
 const db = require('./config/database');
@@ -203,6 +204,7 @@ app.get('/ping', (req, res) => {
     uptime: Math.floor(process.uptime()) + 's',
     db: dbState.ready ? 'ready' : 'unavailable',
     pushConfigured: isPushConfigured(),
+    emailConfigured: isEmailConfigured(),
     schedulerRunning: isSchedulerRunning()
   });
 });
@@ -222,6 +224,9 @@ app.get('/health', (req, res) => {
     push: {
       configured: isPushConfigured(),
       schedulerRunning: isSchedulerRunning()
+    },
+    email: {
+      configured: isEmailConfigured()
     }
   });
 });

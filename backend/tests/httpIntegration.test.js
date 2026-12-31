@@ -39,11 +39,12 @@ function legacyToken(payload = { id: 1, username: 'tester' }, options = {}) {
 test('/health no filtra datos internos y devuelve solo el estado público', async () => {
   const res = await request(server, 'GET', '/health');
   assert.equal(res.status, 503);
-  assert.deepEqual(Object.keys(res.body).sort(), ['commit', 'db', 'push', 'status', 'uptime']);
+  assert.deepEqual(Object.keys(res.body).sort(), ['commit', 'db', 'email', 'push', 'status', 'uptime']);
   assert.equal(typeof res.body.db.ready, 'boolean');
   assert.equal(typeof res.body.db.initializing, 'boolean');
   assert.equal(typeof res.body.push.configured, 'boolean');
   assert.equal(typeof res.body.push.schedulerRunning, 'boolean');
+  assert.equal(typeof res.body.email.configured, 'boolean');
 
   const raw = JSON.stringify(res.body);
   for (const leak of ['missingEnv', 'lastError', 'DB_HOST', 'attempts', 'lastAttemptAt']) {

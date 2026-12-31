@@ -461,3 +461,40 @@ test('syncSubscription de Mercado Pago reconcilia una suscripción autorizada', 
     restoreEnv();
   }
 });
+
+function fakeConnection(existingRow) {
+  return {
+    async query(sql) {
+      if (sql.includes('FROM subscriptions') && sql.includes("provider = 'mercadopago'")) {
+        return [existingRow ? [existingRow] : []];
+      }
+      if (sql.includes('FROM usuarios')) return [[{ id: 7 }]];
+      if (sql.includes('FROM plans') && sql.includes("code = 'premium'")) {
+        return [[{ id: 2, precio_centavos: 4999, moneda: 'ARS' }]];
+      }
+      if (sql.startsWith('INSERT INTO subscriptions')) return [{ insertId: 5 }];
+      return [[]];
+    }
+  };
+}
+
+test('upsertSubscription de Mercado Pago devuelve la transición con estado previo', async () => {
+  const transition = await mercadoPagoProvider.upsertSubscription(
+    fakeConnection({ id: 1, user_id: 7, status: 'active' }),
+    preapprovalResponse
+  );
+  assert.equal(transition.userId, 7);
+  assert.equal(transition.provider, 'mercadopago');
+  assert.equal(transition.providerSubscriptionId, 'pre_1');
+  assert.equal(transition.previousStatus, 'active');
+  assert.equal(transition.status, 'active');
+});
+
+test('upsertSubscription de Mercado Pago de una suscripción nueva no tiene estado previo', async () => {
+  const transition = await mercadoPagoProvider.upsertSubscription(
+    fakeConnection(null),
+    preapprovalResponse
+  );
+  assert.equal(transition.previousStatus, null);
+  assert.equal(transition.status, 'active');
+});

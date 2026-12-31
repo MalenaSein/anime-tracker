@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const { runScheduledNotifications } = require('../jobs/notificationScheduler');
 const { runMetadataEnrichment } = require('../jobs/metadataScheduler');
+const { runBillingReminders } = require('../jobs/billingEmailScheduler');
 const logger = require('../utils/logger');
 
 // ============================================
@@ -44,6 +45,7 @@ router.post('/run-scheduler', requireInternalToken, async (req, res) => {
   try {
     await runScheduledNotifications();
     await runMetadataEnrichment();
+    await runBillingReminders();
     res.json({ ok: true });
   } catch (error) {
     logger.error('❌ Error ejecutando el scheduler vía endpoint interno:', error);

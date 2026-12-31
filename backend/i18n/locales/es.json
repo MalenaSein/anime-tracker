@@ -55,5 +55,41 @@
       "title": "🎬 Nuevo episodio: {anime}",
       "body": "\"{anime}\" empieza ahora según tu calendario."
     }
+  },
+  "emails": {
+    "brand": "Ryoiki",
+    "greeting": "Hola {username},",
+    "footer": "Recibís este correo porque tenés una suscripción Premium en Ryoiki.",
+    "expiresLabel": "Próximo cobro",
+    "activated": {
+      "subject": "¡Ya sos Premium en Ryoiki! 🎉",
+      "heading": "¡Bienvenido a Premium!",
+      "intro": "Tu suscripción {plan} se confirmó correctamente. Ya tenés sin anuncios y todas las funciones extra.",
+      "cta": "Ir a Ryoiki"
+    },
+    "renewal": {
+      "subject": "Tu Premium se renovó",
+      "heading": "Renovación exitosa",
+      "intro": "Tu suscripción {plan} se renovó correctamente. ¡Gracias por seguir con nosotros!",
+      "cta": "Ir a Ryoiki"
+    },
+    "paymentFailed": {
+      "subject": "No pudimos cobrar tu Premium",
+      "heading": "Hubo un problema con tu pago",
+      "intro": "No pudimos procesar el pago de tu suscripción {plan}. Actualizá tu medio de pago para no perder los beneficios de Premium.",
+      "cta": "Actualizar medio de pago"
+    },
+    "canceled": {
+      "subject": "Tu suscripción Premium se canceló",
+      "heading": "Suscripción cancelada",
+      "intro": "Tu suscripción {plan} quedó cancelada. Seguís teniendo Premium hasta el {expiresAt}.",
+      "cta": "Reactivar Premium"
+    },
+    "renewalReminder": {
+      "subject": "Tu Premium se renueva pronto",
+      "heading": "Tu suscripción se renueva pronto",
+      "intro": "Tu suscripción {plan} se renueva el {expiresAt}. Todo listo para seguir disfrutando de Ryoiki.",
+      "cta": "Ver mi suscripción"
+    }
   }
 }

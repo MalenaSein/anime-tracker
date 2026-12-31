@@ -55,5 +55,41 @@
       "title": "🎬 New episode: {anime}",
       "body": "\"{anime}\" is starting now according to your calendar."
     }
+  },
+  "emails": {
+    "brand": "Ryoiki",
+    "greeting": "Hi {username},",
+    "footer": "You received this email because you have a Premium subscription on Ryoiki.",
+    "expiresLabel": "Next charge",
+    "activated": {
+      "subject": "You're Premium on Ryoiki now! 🎉",
+      "heading": "Welcome to Premium!",
+      "intro": "Your {plan} subscription was confirmed successfully. You now have ad-free browsing and all the extra features.",
+      "cta": "Go to Ryoiki"
+    },
+    "renewal": {
+      "subject": "Your Premium was renewed",
+      "heading": "Renewal successful",
+      "intro": "Your {plan} subscription was renewed successfully. Thanks for sticking with us!",
+      "cta": "Go to Ryoiki"
+    },
+    "paymentFailed": {
+      "subject": "We couldn't charge your Premium",
+      "heading": "There was a problem with your payment",
+      "intro": "We couldn't process the payment for your {plan} subscription. Update your payment method so you don't lose your Premium benefits.",
+      "cta": "Update payment method"
+    },
+    "canceled": {
+      "subject": "Your Premium subscription was canceled",
+      "heading": "Subscription canceled",
+      "intro": "Your {plan} subscription was canceled. You'll keep Premium until {expiresAt}.",
+      "cta": "Reactivate Premium"
+    },
+    "renewalReminder": {
+      "subject": "Your Premium renews soon",
+      "heading": "Your subscription renews soon",
+      "intro": "Your {plan} subscription renews on {expiresAt}. Everything is ready to keep enjoying Ryoiki.",
+      "cta": "View my subscription"
+    }
   }
 }
