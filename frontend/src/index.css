@@ -2022,6 +2022,49 @@ button, a {
   color: var(--text-muted);
 }
 
+/* Anuncio: riel izquierdo (solo pantallas anchas, para no tapar el contenido) */
+.ad-rail {
+  display: none;
+  position: fixed;
+  left: 16px;
+  top: 96px;
+  width: 160px;
+  max-width: 160px;
+  z-index: 4;
+}
+
+.ad-rail-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-subtle);
+}
+
+@media (min-width: 1024px) {
+  .ad-rail--auth {
+    display: block;
+  }
+}
+
+@media (min-width: 1660px) {
+  .ad-rail--app {
+    display: block;
+  }
+}
+
+/* Anuncio in-feed: se intercala entre los animes (altura variable) */
+.ad-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.85rem 1rem;
+  min-height: 120px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
 /* Ficha del anime en modal de detalle */
 .anime-details-info {
   display: flex;

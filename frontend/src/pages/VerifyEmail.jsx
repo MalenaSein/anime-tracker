@@ -3,6 +3,7 @@ import { sendEmailVerification } from 'firebase/auth';
 import { MailCheck, RefreshCw, LogOut } from 'lucide-react';
 import { auth } from '../config/firebase';
 import ThemeToggle from '../components/ThemeToggle';
+import DesktopSideAd from '../components/DesktopSideAd';
 import { useI18n } from '../i18n';
 
 const VerifyEmail = ({ user, onVerified, onLogout }) => {
@@ -61,6 +62,7 @@ const VerifyEmail = ({ user, onVerified, onLogout }) => {
   return (
     <div className="auth-shell">
       <ThemeToggle className="auth-theme-toggle" />
+      <DesktopSideAd variant="auth" />
       <div className="auth-card">
         <div className="auth-header">
           <div className="auth-eyebrow">{t('app.name')}</div>

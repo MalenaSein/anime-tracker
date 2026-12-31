@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { MailCheck } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import ThemeToggle from '../components/ThemeToggle';
+import DesktopSideAd from '../components/DesktopSideAd';
 import { useI18n } from '../i18n';
 
 const ForgotPassword = ({ onBack }) => {
@@ -35,6 +36,7 @@ const ForgotPassword = ({ onBack }) => {
   return (
     <div className="auth-shell">
       <ThemeToggle className="auth-theme-toggle" />
+      <DesktopSideAd variant="auth" />
       <div className="auth-card">
         <div className="auth-header">
           <div className="auth-eyebrow">{t('app.name')}</div>

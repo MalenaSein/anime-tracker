@@ -38,7 +38,8 @@ jest.mock('../components/MobileNav', () => (props) => require('react').createEle
 ));
 jest.mock('../components/SearchAnime', () => () => require('react').createElement('div', { 'data-view': 'search' }));
 jest.mock('../components/AnimeListsModal', () => () => null);
-jest.mock('../components/AdSlot', () => () => null);
+jest.mock('../components/DesktopSideAd', () => () => null);
+jest.mock('../components/InlineAd', () => () => null);
 jest.mock('./ProfilePage', () => () => require('react').createElement('div', { 'data-view': 'profile' }));
 jest.mock('./SettingsPage', () => () => null);
 jest.mock('./FriendsPage', () => () => require('react').createElement('div', { 'data-view': 'friends' }));

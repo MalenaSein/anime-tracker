@@ -16,7 +16,8 @@ import SettingsPage from './SettingsPage';
 import FriendsPage from './FriendsPage';
 import SearchAnime from '../components/SearchAnime';
 import AnimeListsModal from '../components/AnimeListsModal';
-import AdSlot from '../components/AdSlot';
+import DesktopSideAd from '../components/DesktopSideAd';
+import InlineAd from '../components/InlineAd';
 import useEntitlements from '../hooks/useEntitlements';
 import { parseNavState, buildNavQuery } from '../utils/navigation';
 import { useI18n } from '../i18n';
@@ -362,6 +363,31 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
 
   const filteredAnimes = getFilteredAnimes();
 
+  // Renderiza la lista intercalando un anuncio in-feed cada 8 animes (nunca
+  // como último ítem). Solo cuando el usuario no es Premium.
+  const AD_EVERY = 8;
+
+  const renderAnimes = (list, mobile) => {
+    const nodes = [];
+    list.forEach((anime, index) => {
+      nodes.push(
+        <AnimeCard
+          key={anime.id}
+          anime={anime}
+          isWatching={activeTab === 'viendo'}
+          onUpdate={updateAnime}
+          onDelete={deleteAnime}
+          isMobile={mobile}
+        />
+      );
+      const position = index + 1;
+      if (entitlements?.adsEnabled && position % AD_EVERY === 0 && position < list.length) {
+        nodes.push(<InlineAd key={`inline-ad-${anime.id}`} entitlements={entitlements} />);
+      }
+    });
+    return nodes;
+  };
+
   // Tabs configuración
   const tabs = [
     { id: 'viendo', label: t('dashboard.tabViendo') },
@@ -382,6 +408,7 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
 
   return (
     <div className="page-root">
+      <DesktopSideAd variant="app" entitlements={entitlements} />
       <div className="page-content dashboard-content">
         <Navbar
           user={currentUser}
@@ -409,8 +436,6 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
             <span>{message.text}</span>
           </div>
         )}
-
-        <AdSlot slot="dashboard-top" entitlements={entitlements} />
 
         {/* Tabs */}
         {(isListTab || showSearch || showStatistics || ((showSchedule || showFriends) && !isMobile)) && (
@@ -572,23 +597,9 @@ const Dashboard = ({ user, onLogout, onUserUpdated }) => {
                     )}
                 </div>
               ) : isMobile ? (
-                <div>
-                  {filteredAnimes.map(anime => (
-                    <AnimeCard
-                      key={anime.id} anime={anime}
-                      isWatching={activeTab === 'viendo'}
-                      onUpdate={updateAnime} onDelete={deleteAnime} isMobile={true}
-                    />
-                  ))}
-                </div>
+                <div>{renderAnimes(filteredAnimes, true)}</div>
               ) : (
-                filteredAnimes.map(anime => (
-                  <AnimeCard
-                    key={anime.id} anime={anime}
-                    isWatching={activeTab === 'viendo'}
-                    onUpdate={updateAnime} onDelete={deleteAnime} isMobile={false}
-                  />
-                ))
+                renderAnimes(filteredAnimes, false)
               )}
             </div>
           </>

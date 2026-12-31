@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import ThemeToggle from '../components/ThemeToggle';
+import DesktopSideAd from '../components/DesktopSideAd';
 import { usernameFromEmail } from '../utils/user';
 import { useI18n } from '../i18n';
 
@@ -107,6 +108,7 @@ const Register = ({ onRegister, onSwitchToLogin }) => {
   return (
     <div className="auth-shell">
       <ThemeToggle className="auth-theme-toggle" />
+      <DesktopSideAd variant="auth" />
       <div className="auth-card">
         <div className="auth-header">
           <div className="auth-eyebrow">{t('app.name')}</div>
